@@ -1,0 +1,331 @@
+import { Link } from 'expo-router'
+import { useState } from 'react'
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { colors, mono, ui, usd } from '@/constants/theme'
+import { AppFrame } from './app-frame'
+import { stocks, Stock } from './sample-data'
+import {
+  Change,
+  Chips,
+  EmptyResults,
+  Icon,
+  Metric,
+  OrbitArtwork,
+  Pill,
+  SearchField,
+  SolanaMark,
+  Sparkline,
+  TokenMark,
+} from './ui'
+
+export function StonksScreen() {
+  const { width } = useWindowDimensions()
+  const compact = width < 900
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useState('24h volume')
+  const ranked = [...stocks].sort((a, b) =>
+    sort === 'Meme market cap'
+      ? b.marketCap - a.marketCap
+      : sort === 'Liquidity'
+        ? b.liquidity - a.liquidity
+        : b.volume - a.volume,
+  )
+  const visible = ranked.filter((stock) =>
+    `${stock.name} ${stock.ticker}`.toLowerCase().includes(query.toLowerCase().trim()),
+  )
+  const leader = stocks[0]
+  const primary = (stock: Stock) =>
+    sort === 'Meme market cap' ? stock.marketCap : sort === 'Liquidity' ? stock.liquidity : stock.volume
+
+  return (
+    <AppFrame>
+      <View style={[s.hero, compact && { flexDirection: 'column', gap: 28 }]}>
+        <View style={[s.heroIntro, compact && { gap: 18 }]}>
+          <View style={[ui.row, { gap: 10 }]}>
+            <View style={s.eyebrowLine} />
+            <Text style={ui.label}>WHERE STOCKS MEET CULTURE</Text>
+          </View>
+          <Text accessibilityRole="header" style={[s.headline, compact && { fontSize: 34, lineHeight: 38 }]}>
+            Wall Street.{'\n'}
+            <Text style={{ color: colors.lime }}>Meet meme street.</Text>
+          </Text>
+          <Text style={[ui.body, { maxWidth: 380, fontSize: 15 }]}>
+            Follow the stocks pulling memecoins into their orbit. See the action. Find the pairings.
+          </Text>
+          <View style={[ui.row, { gap: 8, marginTop: 5 }]}>
+            <SolanaMark />
+            <Text style={{ color: colors.muted, fontSize: 11 }}>Solana only</Text>
+            <Text style={{ color: colors.dim, marginHorizontal: 5 }}>·</Text>
+            <Text style={{ color: colors.muted, fontSize: 11 }}>No wallet needed</Text>
+          </View>
+        </View>
+        <Link href="/stonks/spacex" asChild>
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="Explore SpaceX pairings"
+            style={StyleSheet.flatten([s.leaderCard, compact && { width: '100%', minHeight: 230 }])}
+          >
+            {width >= 360 && (
+              <View style={s.orbit}>
+                <OrbitArtwork />
+              </View>
+            )}
+            <View style={[ui.row, { gap: 7 }]}>
+              <View style={s.leaderDot} />
+              <Text style={s.leaderLabel}>MOST MEME ACTION</Text>
+            </View>
+            <View style={[ui.row, { gap: 12, marginTop: 20 }]}>
+              <TokenMark {...leader} size={44} />
+              <View>
+                <Text style={s.leaderName}>SpaceX</Text>
+                <Text style={s.leaderSymbol}>SPCX · 24 paired memes</Text>
+              </View>
+            </View>
+            <View style={{ marginTop: 25, gap: 5 }}>
+              <Text style={s.leaderLabel}>PAIRED-MEME VOLUME · 24H</Text>
+              <Text style={s.leaderValue}>$16.6M</Text>
+            </View>
+            <View style={[ui.between, { marginTop: 16 }]}>
+              <Text style={s.leaderGrowth}>+28.42% vs. previous 24h</Text>
+              <View style={s.leaderArrow}>
+                <Icon name="arrow" color={colors.lime} size={18} />
+              </View>
+            </View>
+          </Pressable>
+        </Link>
+      </View>
+
+      <View style={[s.summary, compact && { marginTop: 26, paddingVertical: 20, gap: 12 }]}>
+        <Metric
+          label={compact ? 'MEME VOLUME' : 'PAIRED-MEME VOLUME · 24H'}
+          value={usd(stocks.reduce((sum, stock) => sum + stock.volume, 0))}
+        />
+        <View style={s.summaryDivider} />
+        <Metric label="MEME PAIRS" value={String(stocks.reduce((sum, stock) => sum + stock.pairCount, 0))} />
+        <View style={s.summaryDivider} />
+        <Metric label={compact ? 'STOCKS' : 'STOCKS IN ORBIT'} value="06" />
+        {!compact && (
+          <View style={{ alignSelf: 'center' }}>
+            <Pill>ILLUSTRATIVE SNAPSHOT</Pill>
+          </View>
+        )}
+      </View>
+
+      <View style={[ui.between, { marginTop: 32, marginBottom: 18, gap: 20 }]}>
+        <View style={[ui.row, { gap: 10 }]}>
+          <Text accessibilityRole="header" style={ui.title}>
+            The stonks board
+          </Text>
+          <Text style={s.count}>{stocks.length}</Text>
+        </View>
+        {!compact && (
+          <View style={{ width: 250 }}>
+            <SearchField value={query} onChangeText={setQuery} placeholder="Find a stock or ticker" />
+          </View>
+        )}
+      </View>
+      {compact && (
+        <View style={{ marginBottom: 12 }}>
+          <SearchField value={query} onChangeText={setQuery} placeholder="Find a stock or ticker" />
+        </View>
+      )}
+      <View style={[ui.between, { gap: 12, marginBottom: 14 }]}>
+        <Chips options={['24h volume', 'Meme market cap', 'Liquidity']} value={sort} onChange={setSort} />
+        {!compact && <Text style={[ui.label, { fontSize: 9 }]}>HIGH TO LOW</Text>}
+      </View>
+      <View style={s.board}>
+        <View style={[s.tableHeader, compact && { paddingHorizontal: 12 }]}>
+          <Text style={[ui.label, { width: compact ? 25 : 40 }]}>#</Text>
+          <Text style={[ui.label, { flex: 1 }]}>STOCK</Text>
+          {!compact && (
+            <>
+              <Text style={[ui.label, { width: 132 }]}>TOP MEMES</Text>
+              <Text style={[ui.label, s.dataColumn]}>24H VOLUME</Text>
+              <Text style={[ui.label, s.dataColumn]}>MEME MCAP</Text>
+              <Text style={[ui.label, { width: 98, textAlign: 'right' }]}>ACTIVITY · 7D</Text>
+              <View style={{ width: 35 }} />
+            </>
+          )}
+          {compact && <Text style={[ui.label, { textAlign: 'right', fontSize: 9 }]}>{sort.toUpperCase()}</Text>}
+        </View>
+        {visible.map((stock) => (
+          <StockRow
+            key={stock.slug}
+            stock={stock}
+            rank={ranked.indexOf(stock) + 1}
+            compact={compact}
+            value={primary(stock)}
+          />
+        ))}
+        {visible.length === 0 && (
+          <EmptyResults
+            onReset={() => {
+              setQuery('')
+              setSort('24h volume')
+            }}
+          />
+        )}
+      </View>
+      <View style={[ui.row, { alignItems: 'flex-start', gap: 9, marginTop: 18 }]}>
+        <Icon name="info" size={15} />
+        <Text style={{ flex: 1, color: colors.dim, fontSize: 11, lineHeight: 18 }}>
+          Meme action is based on coins whose main liquidity pairs with a tokenized stock. Pairing is not backing or
+          company endorsement. All figures here are sample data.
+        </Text>
+      </View>
+    </AppFrame>
+  )
+}
+
+function StockRow({ stock, rank, compact, value }: { stock: Stock; rank: number; compact: boolean; value: number }) {
+  const [hovered, setHovered] = useState(false)
+  return (
+    <Link href={{ pathname: '/stonks/[slug]', params: { slug: stock.slug } }} asChild>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={`View ${stock.name} paired memecoins`}
+        onHoverIn={() => setHovered(true)}
+        onHoverOut={() => setHovered(false)}
+        style={StyleSheet.flatten([
+          s.stockRow,
+          compact && { paddingHorizontal: 12 },
+          hovered && { backgroundColor: '#20271C' },
+        ])}
+      >
+        <Text style={[s.rank, { width: compact ? 25 : 40 }, rank === 1 && { color: colors.lime }]}>
+          {String(rank).padStart(2, '0')}
+        </Text>
+        <View style={[ui.row, { flex: 1, gap: compact ? 10 : 13, minWidth: 0 }]}>
+          <TokenMark {...stock} size={compact ? 37 : 42} />
+          <View style={{ flexShrink: 1, gap: 5 }}>
+            <Text numberOfLines={1} style={s.stockName}>
+              {stock.name}
+            </Text>
+            <Text style={s.stockSymbol}>
+              {stock.ticker}
+              <Text style={{ color: colors.dim, fontFamily: undefined }}> · {stock.pairCount} memes</Text>
+            </Text>
+          </View>
+        </View>
+        {!compact && (
+          <>
+            <View style={[ui.row, { width: 132 }]}>
+              {stock.memes.slice(0, 3).map((name, index) => (
+                <View
+                  key={name}
+                  style={{
+                    marginLeft: index ? -7 : 0,
+                    borderRadius: 30,
+                    borderWidth: 3,
+                    borderColor: hovered ? '#20271C' : colors.panel,
+                  }}
+                >
+                  <TokenMark
+                    mark={name[0]}
+                    color={['#D9BE94', '#BDB0D0', '#A9C6BE'][index]}
+                    ink="#35402D"
+                    size={27}
+                    round
+                  />
+                </View>
+              ))}
+              <Text style={{ color: colors.dim, fontSize: 10, marginLeft: 5 }}>+{stock.pairCount - 3}</Text>
+            </View>
+            <View style={[s.dataColumn, { gap: 6 }]}>
+              <Text style={s.dataText}>{usd(stock.volume)}</Text>
+              <Change small value={stock.change} />
+            </View>
+            <Text style={[s.dataText, s.dataColumn]}>{usd(stock.marketCap)}</Text>
+            <View style={{ width: 82, marginLeft: 16 }}>
+              <Sparkline data={stock.trend} positive={stock.change >= 0} height={32} />
+            </View>
+            <View style={{ width: 35, alignItems: 'flex-end' }}>
+              <Icon name="chevron" size={15} />
+            </View>
+          </>
+        )}
+        {compact && (
+          <View style={{ alignItems: 'flex-end', gap: 7, paddingLeft: 8 }}>
+            <Text style={s.dataText}>{usd(value)}</Text>
+            <Change small value={stock.change} />
+          </View>
+        )}
+      </Pressable>
+    </Link>
+  )
+}
+
+const s = StyleSheet.create({
+  hero: { flexDirection: 'row', alignItems: 'stretch', gap: 50 },
+  heroIntro: { flex: 1.2, justifyContent: 'center', gap: 20 },
+  eyebrowLine: { width: 22, height: 2, backgroundColor: colors.lime },
+  headline: { color: colors.text, fontSize: 54, lineHeight: 59, letterSpacing: -2.5, fontWeight: '700' },
+  leaderCard: {
+    flex: 1,
+    backgroundColor: colors.lime,
+    borderRadius: 18,
+    padding: 24,
+    minHeight: 272,
+    overflow: 'hidden',
+  },
+  orbit: { position: 'absolute', right: -15, top: 25, width: '57%', height: 210, opacity: 0.88 },
+  leaderDot: { width: 5, height: 5, borderRadius: 5, backgroundColor: colors.ink },
+  leaderLabel: { color: '#4A5C32', fontSize: 9, fontWeight: '700', letterSpacing: 1.4 },
+  leaderName: { color: colors.ink, fontSize: 27, fontWeight: '700', letterSpacing: -1 },
+  leaderSymbol: { color: '#4A5C32', fontSize: 10, marginTop: 4 },
+  leaderValue: { color: colors.ink, fontSize: 39, fontWeight: '600', letterSpacing: -1.5 },
+  leaderGrowth: { color: '#405529', fontSize: 10, fontWeight: '500' },
+  leaderArrow: {
+    backgroundColor: colors.ink,
+    borderRadius: 28,
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  summary: {
+    marginTop: 35,
+    flexDirection: 'row',
+    gap: 28,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: 25,
+  },
+  summaryDivider: { width: 1, backgroundColor: colors.border, marginVertical: 3 },
+  count: {
+    backgroundColor: colors.raised,
+    borderRadius: 6,
+    color: colors.muted,
+    fontSize: 11,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  board: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: colors.panel,
+  },
+  tableHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 22,
+    paddingVertical: 16,
+    backgroundColor: '#151914',
+  },
+  stockRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 22,
+    paddingVertical: 19,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  rank: { color: colors.dim, fontSize: 11, fontFamily: mono },
+  stockName: { color: colors.text, fontSize: 14, fontWeight: '600' },
+  stockSymbol: { color: colors.muted, fontSize: 10, fontFamily: mono },
+  dataColumn: { width: 120, textAlign: 'right', alignItems: 'flex-end' },
+  dataText: { color: colors.text, fontSize: 12, fontFamily: mono },
+})

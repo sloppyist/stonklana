@@ -1,0 +1,424 @@
+import { PropsWithChildren, useId } from 'react'
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg'
+import { colors, mono, percent, ui } from '@/constants/theme'
+
+const iconPaths = {
+  arrow: 'M5 12h14m-5-5 5 5-5 5',
+  back: 'M19 12H5m5-5-5 5 5 5',
+  external: 'M14 4h6v6m0-6L10 14M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5',
+  search: 'M16 16l5 5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',
+  chart: 'M3 17l6-6 4 3 8-10m-6 0h6v6',
+  stocks: 'M4 20V10h4v10m4 0V4h4v16m4 0V8h3v12',
+  close: 'M6 6l12 12M6 18 18 6',
+  chevron: 'M9 5l7 7-7 7',
+  down: 'm6 9 6 6 6-6',
+  layers: 'm12 3 10 5-10 5L2 8l10-5Zm-10 9 10 5 10-5M2 16l10 5 10-5',
+  info: 'M12 11v6m0-10v.1M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',
+  link: 'm9 15 6-6m-8 3-2 2a4 4 0 0 0 6 6l3-3m3-5 2-2a4 4 0 0 0-6-6l-3 3',
+}
+
+export function Icon({
+  name,
+  size = 20,
+  color = colors.muted,
+}: {
+  name: keyof typeof iconPaths
+  size?: number
+  color?: string
+}) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d={iconPaths[name]} stroke={color} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  )
+}
+
+export function BrandMark({ size = 32 }: { size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 36 36" fill="none">
+      <Path
+        d="M4 25 13 16l6 6L31 9M21 9h10v10"
+        stroke={colors.lime}
+        strokeWidth={5}
+        strokeLinecap="square"
+        strokeLinejoin="miter"
+      />
+      <Path d="M4 11h8M4 17h3" stroke={colors.lime} strokeWidth={3} />
+    </Svg>
+  )
+}
+
+export function SolanaMark() {
+  return (
+    <Svg width={15} height={14} viewBox="0 0 20 16">
+      <Path d="m4 1 15 0-3 3H1Zm-3 5h15l3 3H4Zm3 5h15l-3 3H1Z" fill={colors.lime} />
+    </Svg>
+  )
+}
+
+export function Sparkline({
+  data,
+  positive = true,
+  color,
+  fill = false,
+  height = 40,
+}: {
+  data: number[]
+  positive?: boolean
+  color?: string
+  fill?: boolean
+  height?: number
+}) {
+  const id = useId().replaceAll(':', '')
+  const low = Math.min(...data) - 5
+  const range = Math.max(...data) - low + 5
+  const points = data.map((value, index) => `${(index / (data.length - 1)) * 200},${60 - ((value - low) / range) * 60}`)
+  const stroke = color ?? (positive ? colors.green : colors.red)
+  const path = `M${points.join(' L')}`
+  return (
+    <Svg width="100%" height={height} viewBox="0 0 200 64" preserveAspectRatio="none">
+      <Defs>
+        <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={stroke} stopOpacity={0.22} />
+          <Stop offset="1" stopColor={stroke} stopOpacity={0} />
+        </LinearGradient>
+      </Defs>
+      {fill && <Path d={`${path} L200,64 L0,64 Z`} fill={`url(#${id})`} />}
+      <Path
+        d={path}
+        stroke={stroke}
+        strokeWidth={2}
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
+      />
+    </Svg>
+  )
+}
+
+export function TokenMark({
+  mark,
+  color,
+  ink,
+  size = 42,
+  round = false,
+}: {
+  mark: string
+  color: string
+  ink: string
+  size?: number
+  round?: boolean
+}) {
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: round ? size / 2 : size * 0.29,
+        backgroundColor: color,
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+      }}
+    >
+      <Text style={{ color: ink, fontSize: size * 0.49, fontWeight: '800', letterSpacing: -1 }}>{mark}</Text>
+    </View>
+  )
+}
+
+export function Change({ value, small = false }: { value: number; small?: boolean }) {
+  return (
+    <Text
+      style={{
+        color: value >= 0 ? colors.green : colors.red,
+        fontFamily: mono,
+        fontSize: small ? 11 : 13,
+        fontWeight: '500',
+      }}
+    >
+      {percent(value)}
+    </Text>
+  )
+}
+
+export function Pill({ children, accent = false }: PropsWithChildren<{ accent?: boolean }>) {
+  return (
+    <View style={[s.pill, accent && { backgroundColor: colors.limeDark, borderColor: '#3D4E2B' }]}>
+      <Text style={{ fontSize: 10, color: accent ? colors.lime : colors.muted, fontWeight: '600', letterSpacing: 0.4 }}>
+        {children}
+      </Text>
+    </View>
+  )
+}
+
+export function Metric({
+  label,
+  value,
+  note,
+  light = false,
+}: {
+  label: string
+  value: string
+  note?: string
+  light?: boolean
+}) {
+  return (
+    <View style={{ gap: 8, flex: 1 }}>
+      <Text style={[ui.label, light && { color: '#4B6034' }]}>{label}</Text>
+      <Text style={[s.metric, light && { color: colors.ink }]}>{value}</Text>
+      {note && <Text style={{ color: light ? '#4B6034' : colors.dim, fontSize: 11 }}>{note}</Text>}
+    </View>
+  )
+}
+
+export function SearchField({
+  value,
+  onChangeText,
+  placeholder,
+}: {
+  value: string
+  onChangeText: (text: string) => void
+  placeholder: string
+}) {
+  return (
+    <View style={s.search}>
+      <Icon name="search" size={17} />
+      <TextInput
+        accessibilityLabel={placeholder}
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={colors.dim}
+        autoCapitalize="none"
+        autoCorrect={false}
+        selectionColor={colors.lime}
+        style={s.searchInput}
+      />
+      {value.length > 0 && (
+        <Pressable
+          accessibilityLabel="Clear search"
+          accessibilityRole="button"
+          onPress={() => onChangeText('')}
+          hitSlop={10}
+          style={s.clear}
+        >
+          <Icon name="close" size={16} />
+        </Pressable>
+      )}
+    </View>
+  )
+}
+
+export function Chips({
+  options,
+  value,
+  onChange,
+}: {
+  options: string[]
+  value: string
+  onChange: (value: string) => void
+}) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+      <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 6 }}>
+        {options.map((option) => (
+          <Pressable
+            key={option}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: option === value }}
+            onPress={() => onChange(option)}
+            style={[s.chip, option === value && s.chipActive]}
+          >
+            <Text style={{ fontSize: 12, fontWeight: '500', color: option === value ? colors.text : colors.muted }}>
+              {option}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+    </ScrollView>
+  )
+}
+
+export function Action({
+  children,
+  onPress,
+  quiet = false,
+}: PropsWithChildren<{ onPress: () => void; quiet?: boolean }>) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [s.action, quiet && { backgroundColor: colors.raised }, pressed && { opacity: 0.8 }]}
+    >
+      <Text style={{ color: quiet ? colors.text : colors.ink, fontWeight: '700', fontSize: 13 }}>{children}</Text>
+      <Icon name="arrow" size={17} color={quiet ? colors.text : colors.ink} />
+    </Pressable>
+  )
+}
+
+export function EmptyResults({ onReset }: { onReset: () => void }) {
+  return (
+    <View style={s.empty}>
+      <Icon name="search" size={28} color={colors.lime} />
+      <Text style={ui.title}>Nothing in this corner.</Text>
+      <Text style={[ui.body, { textAlign: 'center' }]}>Try another name or ticker in the sample collection.</Text>
+      <Action quiet onPress={onReset}>
+        Reset filters
+      </Action>
+    </View>
+  )
+}
+
+export function Sheet({
+  title,
+  kicker,
+  children,
+  onClose,
+}: PropsWithChildren<{ title: string; kicker: string; onClose: () => void }>) {
+  return (
+    <Modal transparent visible animationType="fade" onRequestClose={onClose}>
+      <View style={s.overlay}>
+        <Pressable accessibilityLabel="Dismiss dialog" onPress={onClose} style={StyleSheet.absoluteFill} />
+        <View accessibilityViewIsModal style={s.sheet}>
+          <View style={ui.between}>
+            <Text style={[ui.label, { color: colors.lime }]}>{kicker}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close dialog" onPress={onClose} style={s.close}>
+              <Icon name="close" />
+            </Pressable>
+          </View>
+          <Text accessibilityRole="header" style={[ui.title, { fontSize: 30, marginTop: 20 }]}>
+            {title}
+          </Text>
+          {children}
+        </View>
+      </View>
+    </Modal>
+  )
+}
+
+export function AssetPreview({ name, onClose }: { name: string; onClose: () => void }) {
+  return (
+    <Sheet kicker="COINGECKO HANDOFF · PREVIEW" title={name} onClose={onClose}>
+      <View style={s.destination}>
+        <View style={s.destinationIcon}>
+          <Icon name="external" size={24} color={colors.lime} />
+        </View>
+        <View style={{ flex: 1, gap: 5 }}>
+          <Text style={{ color: colors.text, fontWeight: '600' }}>Continue on CoinGecko</Text>
+          <Text style={{ color: colors.muted, fontSize: 12 }}>Asset details, charts & markets</Text>
+        </View>
+      </View>
+      <Text style={ui.body}>
+        In the MVP, this asset opens on CoinGecko. External navigation is not connected in this visual preview.
+      </Text>
+      <Text style={[ui.body, { fontSize: 12 }]}>No wallet connection or transaction required.</Text>
+      <Action onPress={onClose}>Back to browsing</Action>
+    </Sheet>
+  )
+}
+
+export function OrbitArtwork() {
+  return (
+    <Svg width="100%" height="100%" viewBox="0 0 270 200" fill="none">
+      <Circle cx="147" cy="109" r="83" stroke="#526A36" strokeOpacity={0.23} />
+      <Circle cx="147" cy="109" r="58" stroke="#526A36" strokeOpacity={0.3} />
+      <Circle cx="147" cy="109" r="32" fill="#C0E773" />
+      <Path d="M15 160 86 89l43 35L235 21M195 21h40v40" stroke={colors.ink} strokeWidth={14} strokeLinecap="square" />
+      <Circle cx="86" cy="89" r="6" fill={colors.lime} />
+      <Circle cx="129" cy="124" r="6" fill={colors.lime} />
+      <Path d="M218 137v16m-8-8h16M42 32v10m-5-5h10" stroke="#526A36" strokeWidth={2} />
+      <Circle cx="199" cy="186" r="3" fill="#526A36" />
+    </Svg>
+  )
+}
+
+const s = StyleSheet.create({
+  pill: {
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 6,
+    backgroundColor: colors.raised,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignSelf: 'flex-start',
+  },
+  metric: { color: colors.text, fontSize: 27, fontWeight: '500', letterSpacing: -1, fontVariant: ['tabular-nums'] },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.panel,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 9,
+    paddingLeft: 13,
+    minHeight: 44,
+  },
+  searchInput: { flex: 1, minWidth: 0, color: colors.text, fontSize: 12, paddingVertical: 12, paddingRight: 12 },
+  clear: { minWidth: 40, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  chip: {
+    minHeight: 44,
+    paddingHorizontal: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  chipActive: { backgroundColor: colors.raised, borderColor: '#414938' },
+  action: {
+    minHeight: 46,
+    paddingHorizontal: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 16,
+    backgroundColor: colors.lime,
+    borderRadius: 9,
+  },
+  empty: { paddingVertical: 50, paddingHorizontal: 24, alignItems: 'center', gap: 18 },
+  overlay: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.72)',
+    padding: 22,
+  },
+  sheet: {
+    width: '100%',
+    maxWidth: 430,
+    borderRadius: 22,
+    padding: 26,
+    backgroundColor: colors.panel,
+    borderWidth: 1,
+    borderColor: '#424C38',
+    gap: 20,
+  },
+  close: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 22,
+    backgroundColor: colors.raised,
+  },
+  destination: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingVertical: 20,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: colors.border,
+  },
+  destinationIcon: {
+    width: 48,
+    height: 48,
+    backgroundColor: colors.limeDark,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+})

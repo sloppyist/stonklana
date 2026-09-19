@@ -1,0 +1,39 @@
+import { Platform, StyleSheet } from 'react-native'
+
+export const colors = {
+  bg: '#101310',
+  panel: '#191D18',
+  raised: '#22271F',
+  border: '#2D3329',
+  text: '#F3F5EB',
+  muted: '#A3AA9A',
+  dim: '#79816F',
+  lime: '#D4F88A',
+  limeDark: '#1E2915',
+  green: '#B7E881',
+  red: '#F3A196',
+  ink: '#17200F',
+}
+
+export const mono = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' })
+
+export const ui = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center' },
+  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  label: { color: colors.muted, fontSize: 10, fontWeight: '600', letterSpacing: 1.4, textTransform: 'uppercase' },
+  body: { color: colors.muted, fontSize: 14, lineHeight: 22 },
+  title: { color: colors.text, fontSize: 26, fontWeight: '700', letterSpacing: -0.9 },
+  rule: { height: 1, backgroundColor: colors.border },
+  number: { color: colors.text, fontFamily: mono, fontVariant: ['tabular-nums'] },
+})
+
+export function usd(value: number) {
+  if (value >= 1e9) return `$${(value / 1e9).toFixed(2)}B`
+  if (value >= 1e6) return `$${(value / 1e6).toFixed(1)}M`
+  if (value >= 1e3) return `$${(value / 1e3).toFixed(1)}K`
+  return `$${value.toFixed(value < 0.01 ? 6 : value < 1 ? 4 : 2)}`
+}
+
+export function percent(value: number) {
+  return `${value >= 0 ? '+' : ''}${value.toFixed(2)}%`
+}
