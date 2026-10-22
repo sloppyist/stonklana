@@ -16,6 +16,15 @@ import { useViewportWidth } from './use-viewport-width'
 const TOKEN_ROW = 79
 const TOKEN_ROW_COMPACT = 103
 
+/** Solana-scoped total; states how many wrappers contributed when the volume source is incomplete. */
+function volumeNote(coverage: { tokensWithData: number; tokensTotal: number } | undefined, partial: boolean) {
+  const base = 'Solana pools'
+  if (coverage && coverage.tokensWithData < coverage.tokensTotal) {
+    return `Partial total · ${base} · ${coverage.tokensWithData} of ${coverage.tokensTotal} tokens`
+  }
+  return partial ? `Partial total · ${base}` : base
+}
+
 export function StocksScreen() {
   const compact = useViewportWidth() < 900
   const [query, setQuery] = useState('')
@@ -84,9 +93,9 @@ export function StocksScreen() {
           {(loading || payload?.totals.marketCap != null) && (
             <View style={compact ? { width: '43%' } : { flex: 1 }}>
               <Metric
-                label="TOKEN MARKET CAP"
+                label="MARKET CAP · ALL CHAINS"
                 value={usd(payload?.totals.marketCap)}
-                note={partial ? 'Partial total · Tokenized stocks on Solana' : 'Tokenized stocks on Solana'}
+                note={partial ? 'Partial total · All chains' : 'All chains'}
                 loading={loading}
               />
             </View>
@@ -96,7 +105,7 @@ export function StocksScreen() {
               <Metric
                 label="24H VOLUME"
                 value={usd(payload?.totals.volume24h)}
-                note={partial ? 'Partial total · Across listed tokens' : 'Across listed tokens'}
+                note={volumeNote(payload?.totals.volumeCoverage, partial)}
                 loading={loading}
               />
             </View>
@@ -187,7 +196,7 @@ export function StocksScreen() {
               {!compact && (
                 <>
                   <Text style={[ui.label, s.column]}>24H VOLUME</Text>
-                  <Text style={[ui.label, s.column]}>TOKEN MCAP</Text>
+                  <Text style={[ui.label, s.column]}>MCAP · ALL CHAINS</Text>
                   <Text style={[ui.label, s.deviationColumn]}>PREMIUM / DISCOUNT</Text>
                   <Text style={[ui.label, { width: 120, textAlign: 'right' }]}>LAST 7 DAYS</Text>
                   <View style={{ width: 34 }} />

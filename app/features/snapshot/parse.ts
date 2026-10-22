@@ -172,6 +172,14 @@ export function parseStonkDetailPayload(raw: unknown, path = 'data'): StonkDetai
   }
 }
 
+function volumeCoverage(value: unknown, path: string) {
+  const o = rec(value, path)
+  const tokensWithData = num(o.tokensWithData, `${path}.tokensWithData`)
+  const tokensTotal = num(o.tokensTotal, `${path}.tokensTotal`)
+  if (tokensWithData < 0 || tokensWithData > tokensTotal) fail(path, 'expected 0 <= tokensWithData <= tokensTotal')
+  return { tokensWithData, tokensTotal }
+}
+
 export function parseTokenizedStocksPayload(raw: unknown, path = 'data'): TokenizedStocksPayload {
   const o = rec(raw, path)
   const totals = rec(o.totals, `${path}.totals`)
@@ -179,6 +187,7 @@ export function parseTokenizedStocksPayload(raw: unknown, path = 'data'): Tokeni
     totals: {
       marketCap: metric(totals.marketCap, `${path}.totals.marketCap`),
       volume24h: metric(totals.volume24h, `${path}.totals.volume24h`),
+      volumeCoverage: volumeCoverage(totals.volumeCoverage, `${path}.totals.volumeCoverage`),
     },
     tokens: list(o.tokens, `${path}.tokens`, (entry, p) => {
       const e = rec(entry, p)

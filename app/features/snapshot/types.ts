@@ -91,13 +91,23 @@ export type TokenizedStock = {
   marketSession: MarketSession
   price: number | null
   change24h: number | null
+  /** ALL-CHAINS CoinGecko market cap (D3); not a Solana figure. `null` when 0/absent. */
   marketCap: number | null
+  /** Solana-scoped GeckoTerminal token volume. */
   volume24h: number | null
+  /** CoinGecko asset-wide hourly 7d series (D3). */
   sparkline7d: number[]
 }
 
 export type TokenizedStocksPayload = {
   /** Whole universe per §5.1, NOT a sum of `tokens`. */
-  totals: { marketCap: number | null; volume24h: number | null }
+  totals: {
+    /** ALL-CHAINS (CoinGecko asset-wide), never a Solana figure (D3). */
+    marketCap: number | null
+    /** Solana-scoped; pools trading two supported wrappers are counted once. */
+    volume24h: number | null
+    /** How many wrappers contributed to `volume24h` (D3): partial coverage is disclosed, not hidden. */
+    volumeCoverage: { tokensWithData: number; tokensTotal: number }
+  }
   tokens: TokenizedStock[]
 }

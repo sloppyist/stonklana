@@ -119,6 +119,7 @@ export function tokenizedStocksPayload(observedAt: string): TokenizedStocksPaylo
     totals: {
       marketCap: sumKnown(stockTokens.map((token) => token.marketCap)),
       volume24h: sumKnown(stockTokens.map((token) => token.volume)),
+      volumeCoverage: { tokensWithData: stockTokens.length, tokensTotal: stockTokens.length },
     },
     tokens: stockTokens.map((token) => tokenRow(token, observedAt)),
   }

@@ -1,0 +1,161 @@
+{
+ "version": 1,
+ "updatedAt": "2026-10-22T00:00:00Z",
+ "notes": "TEST FIXTURE built from research/samples/d3; not the production mint map",
+ "stocks": [
+  {
+   "slug": "nvidia",
+   "name": "NVIDIA",
+   "ticker": "NVDA",
+   "equitySymbol": "NVDA",
+   "wrappers": [
+    {
+     "mint": "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh",
+     "symbol": "NVDAx",
+     "issuer": "xStocks",
+     "coingeckoId": "nvidia-xstock",
+     "verifiedBy": [
+      "coingecko-platforms",
+      "solana-rpc-authority"
+     ]
+    },
+    {
+     "mint": "gEGtLTPNQ7jcg25zTetkbmF7teoDLcrfTnQfmn2ondo",
+     "symbol": "NVDAon",
+     "issuer": "Ondo Global Markets",
+     "coingeckoId": "nvidia-ondo-tokenized-stock",
+     "verifiedBy": [
+      "coingecko-platforms",
+      "solana-rpc-authority"
+     ]
+    }
+   ]
+  },
+  {
+   "slug": "tesla",
+   "name": "Tesla",
+   "ticker": "TSLA",
+   "equitySymbol": "TSLA",
+   "wrappers": [
+    {
+     "mint": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+     "symbol": "TSLAx",
+     "issuer": "xStocks",
+     "coingeckoId": "tesla-xstock",
+     "verifiedBy": [
+      "coingecko-platforms",
+      "solana-rpc-authority"
+     ]
+    }
+   ]
+  },
+  {
+   "slug": "circle",
+   "name": "Circle",
+   "ticker": "CRCL",
+   "equitySymbol": "CRCL",
+   "wrappers": [
+    {
+     "mint": "XsueG8BtpquVJX9LVLLEGuViXUungE6WmK5YZ3p3bd1",
+     "symbol": "CRCLx",
+     "issuer": "xStocks",
+     "coingeckoId": "circle-xstock",
+     "verifiedBy": [
+      "coingecko-platforms",
+      "solana-rpc-authority"
+     ]
+    }
+   ]
+  },
+  {
+   "slug": "strategy",
+   "name": "Strategy",
+   "ticker": "MSTR",
+   "equitySymbol": "MSTR",
+   "wrappers": [
+    {
+     "mint": "XsP7xzNPvEHS1m6qfanPUGjNmdnmsLKEoNAnHjdxxyZ",
+     "symbol": "MSTRx",
+     "issuer": "xStocks",
+     "coingeckoId": "microstrategy-xstock",
+     "verifiedBy": [
+      "coingecko-platforms",
+      "solana-rpc-authority"
+     ]
+    }
+   ]
+  },
+  {
+   "slug": "spacex",
+   "name": "SpaceX",
+   "ticker": "SPCX",
+   "equitySymbol": null,
+   "wrappers": [
+    {
+     "mint": "Xs3oZwbHvqis4NYcf4YKWmEia2eC84wSiVrcYcTqpH8",
+     "symbol": "SPCXx",
+     "issuer": "xStocks",
+     "coingeckoId": "spacex-xstocks",
+     "verifiedBy": [
+      "coingecko-platforms",
+      "solana-rpc-authority"
+     ]
+    }
+   ]
+  },
+  {
+   "slug": "kraken-acquisition",
+   "name": "KRAQ",
+   "ticker": "KRAQ",
+   "equitySymbol": null,
+   "wrappers": [
+    {
+     "mint": "XsAiRejKuvLAdq9KtedrMSrabz7SWdzKoVK6Qgac1Ki",
+     "symbol": "KRAQx",
+     "issuer": "xStocks",
+     "coingeckoId": "kraq-xstock",
+     "verifiedBy": [
+      "coingecko-platforms",
+      "solana-rpc-authority"
+     ]
+    }
+   ]
+  },
+  {
+   "slug": "coinbase",
+   "name": "Coinbase",
+   "ticker": "COIN",
+   "equitySymbol": "COIN",
+   "wrappers": [
+    {
+     "mint": "Xs7ZdzSHLU9ftNJsii5fCeJhoRWSC32SQGzGQtePxNu",
+     "symbol": "COINx",
+     "issuer": "xStocks",
+     "coingeckoId": null,
+     "verifiedBy": [
+      "coingecko-platforms",
+      "solana-rpc-authority"
+     ]
+    }
+   ]
+  },
+  {
+   "slug": "micron",
+   "name": "Micron",
+   "ticker": "MU",
+   "equitySymbol": "MU",
+   "wrappers": [
+    {
+     "mint": "XsQLZycSZ7QnBBdBXQaTbQdiUcbRqjNJgyBGAMzhHav",
+     "symbol": "MUx",
+     "issuer": "xStocks",
+     "coingeckoId": "micron-technology-xstock",
+     "verifiedBy": [
+      "coingecko-platforms",
+      "solana-rpc-authority"
+     ]
+    }
+   ]
+  }
+ ]
+}

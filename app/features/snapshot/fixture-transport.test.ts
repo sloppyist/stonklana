@@ -31,7 +31,10 @@ describe('fixture transport', () => {
   it('returns valid empty payloads', async () => {
     const t = createFixtureTransport({ mode: 'empty' })
     const tokenized = snapshotEndpoints.tokenizedStocks.parse(await t.fetchSnapshot('/v1/tokenized-stocks'))
-    expect(tokenized.data).toEqual({ totals: { marketCap: null, volume24h: null }, tokens: [] })
+    expect(tokenized.data).toEqual({
+      totals: { marketCap: null, volume24h: null, volumeCoverage: { tokensWithData: 0, tokensTotal: 0 } },
+      tokens: [],
+    })
     expect(snapshotEndpoints.stonks.parse(await t.fetchSnapshot('/v1/stonks')).data.stocks).toEqual([])
     expect(snapshotEndpoints.stonkDetail.parse(await t.fetchSnapshot('/v1/stonks/tesla')).data.coins).toEqual([])
   })

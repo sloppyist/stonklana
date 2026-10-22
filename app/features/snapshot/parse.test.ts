@@ -63,11 +63,15 @@ describe('null passthrough', () => {
       underlyingObservedAt: null,
       sparkline7d: [],
     })
-    source.data.totals = { marketCap: null, volume24h: null }
+    source.data.totals = { marketCap: null, volume24h: null, volumeCoverage: { tokensWithData: 0, tokensTotal: 0 } }
     source.observedFrom = null
     const parsed = snapshotEndpoints.tokenizedStocks.parse(source)
     expect(parsed.observedFrom).toBeNull()
-    expect(parsed.data.totals).toEqual({ marketCap: null, volume24h: null })
+    expect(parsed.data.totals).toEqual({
+      marketCap: null,
+      volume24h: null,
+      volumeCoverage: { tokensWithData: 0, tokensTotal: 0 },
+    })
     expect(parsed.data.tokens[0]).toMatchObject({
       price: null,
       change24h: null,

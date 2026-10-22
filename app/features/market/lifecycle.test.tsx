@@ -61,7 +61,10 @@ const suites: Suite[] = [
     name: 'StocksScreen',
     element: <StocksScreen />,
     full: tokenizedStocksPayload(at),
-    empty: { totals: { marketCap: null, volume24h: null }, tokens: [] },
+    empty: {
+      totals: { marketCap: null, volume24h: null, volumeCoverage: { tokensWithData: 0, tokensTotal: 0 } },
+      tokens: [],
+    },
     rowText: /^View .* on CoinGecko$/,
     emptyTitle: 'No tokenized stocks yet',
   },

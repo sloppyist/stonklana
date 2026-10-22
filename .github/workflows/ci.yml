@@ -56,3 +56,33 @@ jobs:
 
       - name: Web export
         run: pnpm web:build
+
+  proxy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.17.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: proxy/pnpm-lock.yaml
+
+      # The proxy tests import the app's snapshot parser (app/features/snapshot/parse.ts),
+      # which has no dependencies, so the app's node_modules are not needed.
+      - name: Install proxy dependencies
+        working-directory: proxy
+        run: pnpm install --frozen-lockfile
+
+      - name: Type-check
+        working-directory: proxy
+        run: pnpm typecheck
+
+      - name: Tests
+        working-directory: proxy
+        run: pnpm test
