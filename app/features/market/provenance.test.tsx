@@ -209,14 +209,14 @@ describe('screens show provenance', () => {
 
   it('omits totals that have no valid inputs rather than showing zero', async () => {
     const tokens = tokenizedStocksPayload(iso(observed))
-    tokens.totals = { marketCap: null, volume24h: 250_000_000 }
+    tokens.totals = { marketCap: null, volume24h: 250_000_000, volumeCoverage: { tokensWithData: 0, tokensTotal: 0 } }
     const first = await renderWithProviders(
       <SnapshotTransportProvider transport={transportFor(tokens, { observedFrom: iso(observed) })}>
         <StocksScreen />
       </SnapshotTransportProvider>,
     )
     await waitFor(() => expect(screen.getByText('$250.0M')).toBeTruthy())
-    expect(screen.queryByText('TOKEN MARKET CAP')).toBeNull()
+    expect(screen.queryByText('MARKET CAP · ALL CHAINS')).toBeNull()
     expect(screen.getByText('24H VOLUME')).toBeTruthy()
     expect(screen.queryByText('$0.00')).toBeNull()
     await first.unmount()

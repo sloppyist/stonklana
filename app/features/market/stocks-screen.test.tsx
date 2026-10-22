@@ -32,7 +32,11 @@ async function renderScreen(payload: TokenizedStocksPayload) {
 describe('StocksScreen over the snapshot contract', () => {
   it('draws header totals from the payload, not from the visible rows', async () => {
     const payload = tokenizedStocksPayload(at)
-    payload.totals = { marketCap: 5_000_000_000, volume24h: 250_000_000 }
+    payload.totals = {
+      marketCap: 5_000_000_000,
+      volume24h: 250_000_000,
+      volumeCoverage: { tokensWithData: 0, tokensTotal: 0 },
+    }
     await renderScreen(payload)
     await waitFor(() => expect(screen.getByText('$5.00B')).toBeTruthy())
     expect(screen.getByText('$250.0M')).toBeTruthy()
@@ -69,7 +73,10 @@ describe('StocksScreen over the snapshot contract', () => {
   })
 
   it('renders an empty payload without highlight cards', async () => {
-    await renderScreen({ totals: { marketCap: null, volume24h: null }, tokens: [] })
+    await renderScreen({
+      totals: { marketCap: null, volume24h: null, volumeCoverage: { tokensWithData: 0, tokensTotal: 0 } },
+      tokens: [],
+    })
     await waitFor(() => expect(screen.getAllByText('00')).toHaveLength(2))
     expect(screen.queryByText('IN THE SPOTLIGHT')).toBeNull()
     expect(screen.queryByText('TOP MOVER · 24H')).toBeNull()

@@ -30,7 +30,10 @@ export function createFixtureTransport({
     let data: unknown
     if (path === snapshotPaths.tokenizedStocks) {
       data = empty
-        ? { totals: { marketCap: null, volume24h: null }, tokens: [] }
+        ? {
+            totals: { marketCap: null, volume24h: null, volumeCoverage: { tokensWithData: 0, tokensTotal: 0 } },
+            tokens: [],
+          }
         : tokenizedStocksPayload(meta.observedFrom ?? meta.generatedAt)
     } else if (path === snapshotPaths.stonks) {
       data = empty ? { stocks: [] } : stonksPayload()
