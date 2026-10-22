@@ -1,6 +1,7 @@
 import { Link } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { isGain, matchesQuery, sortNullsLast, sumKnown } from '@/features/market/numbers'
 import { colors, mono, ui, usd } from '@/constants/theme'
 import { AppFrame } from './app-frame'
 import { stocks, Stock } from './sample-data'
@@ -23,16 +24,10 @@ export function StonksScreen() {
   const compact = width < 900
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('24h volume')
-  const ranked = [...stocks].sort((a, b) =>
-    sort === 'Meme market cap'
-      ? b.marketCap - a.marketCap
-      : sort === 'Liquidity'
-        ? b.liquidity - a.liquidity
-        : b.volume - a.volume,
+  const ranked = sortNullsLast(stocks, (stock) =>
+    sort === 'Meme market cap' ? stock.marketCap : sort === 'Liquidity' ? stock.liquidity : stock.volume,
   )
-  const visible = ranked.filter((stock) =>
-    `${stock.name} ${stock.ticker}`.toLowerCase().includes(query.toLowerCase().trim()),
-  )
+  const visible = ranked.filter((stock) => matchesQuery(query, stock.name, stock.ticker))
   const leader = stocks[0]
   const primary = (stock: Stock) =>
     sort === 'Meme market cap' ? stock.marketCap : sort === 'Liquidity' ? stock.liquidity : stock.volume
@@ -98,10 +93,10 @@ export function StonksScreen() {
       <View style={[s.summary, compact && { marginTop: 26, paddingVertical: 20, gap: 12 }]}>
         <Metric
           label={compact ? 'MEME VOLUME' : 'PAIRED-MEME VOLUME · 24H'}
-          value={usd(stocks.reduce((sum, stock) => sum + stock.volume, 0))}
+          value={usd(sumKnown(stocks.map((stock) => stock.volume)))}
         />
         <View style={s.summaryDivider} />
-        <Metric label="MEME PAIRS" value={String(stocks.reduce((sum, stock) => sum + stock.pairCount, 0))} />
+        <Metric label="MEME PAIRS" value={String(sumKnown(stocks.map((stock) => stock.pairCount)) ?? '—')} />
         <View style={s.summaryDivider} />
         <Metric label={compact ? 'STOCKS' : 'STOCKS IN ORBIT'} value="06" />
         {!compact && (
@@ -177,7 +172,17 @@ export function StonksScreen() {
   )
 }
 
-function StockRow({ stock, rank, compact, value }: { stock: Stock; rank: number; compact: boolean; value: number }) {
+function StockRow({
+  stock,
+  rank,
+  compact,
+  value,
+}: {
+  stock: Stock
+  rank: number
+  compact: boolean
+  value: number | null
+}) {
   const [hovered, setHovered] = useState(false)
   return (
     <Link href={{ pathname: '/stonks/[slug]', params: { slug: stock.slug } }} asChild>
@@ -229,7 +234,9 @@ function StockRow({ stock, rank, compact, value }: { stock: Stock; rank: number;
                   />
                 </View>
               ))}
-              <Text style={{ color: colors.dim, fontSize: 10, marginLeft: 5 }}>+{stock.pairCount - 3}</Text>
+              <Text style={{ color: colors.dim, fontSize: 10, marginLeft: 5 }}>
+                +{Math.max((stock.pairCount ?? 0) - 3, 0)}
+              </Text>
             </View>
             <View style={[s.dataColumn, { gap: 6 }]}>
               <Text style={s.dataText}>{usd(stock.volume)}</Text>
@@ -237,7 +244,7 @@ function StockRow({ stock, rank, compact, value }: { stock: Stock; rank: number;
             </View>
             <Text style={[s.dataText, s.dataColumn]}>{usd(stock.marketCap)}</Text>
             <View style={{ width: 82, marginLeft: 16 }}>
-              <Sparkline data={stock.trend} positive={stock.change >= 0} height={32} />
+              <Sparkline data={stock.trend} positive={isGain(stock.change)} height={32} />
             </View>
             <View style={{ width: 35, alignItems: 'flex-end' }}>
               <Icon name="chevron" size={15} />

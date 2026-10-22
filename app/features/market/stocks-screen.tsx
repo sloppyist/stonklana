@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { isGain, matchesQuery, sortNullsLast, sumKnown } from '@/features/market/numbers'
 import { colors, mono, ui, usd } from '@/constants/theme'
 import { AppFrame } from './app-frame'
 import { stockTokens, StockToken } from './sample-data'
@@ -24,17 +25,11 @@ export function StocksScreen() {
   const [sort, setSort] = useState('Market cap')
   const [showSort, setShowSort] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
-  const ranked = [...stockTokens].sort((a, b) =>
-    sort === '24h change'
-      ? b.change - a.change
-      : sort === '24h volume'
-        ? b.volume - a.volume
-        : b.marketCap - a.marketCap,
+  const ranked = sortNullsLast(stockTokens, (token) =>
+    sort === '24h change' ? token.change : sort === '24h volume' ? token.volume : token.marketCap,
   )
   const visible = ranked.filter(
-    (token) =>
-      (issuer === 'All issuers' || token.issuer === issuer) &&
-      `${token.name} ${token.symbol}`.toLowerCase().includes(query.toLowerCase().trim()),
+    (token) => (issuer === 'All issuers' || token.issuer === issuer) && matchesQuery(query, token.name, token.symbol),
   )
   const highlights = (
     <>
@@ -79,14 +74,14 @@ export function StocksScreen() {
         <View style={compact ? { width: '43%' } : { flex: 1 }}>
           <Metric
             label="TOKEN MARKET CAP"
-            value={usd(stockTokens.reduce((sum, token) => sum + token.marketCap, 0))}
+            value={usd(sumKnown(stockTokens.map((token) => token.marketCap)))}
             note="Solana sample collection"
           />
         </View>
         <View style={compact ? { width: '43%' } : { flex: 1 }}>
           <Metric
             label="24H VOLUME"
-            value={usd(stockTokens.reduce((sum, token) => sum + token.volume, 0))}
+            value={usd(sumKnown(stockTokens.map((token) => token.volume)))}
             note="Across listed tokens"
           />
         </View>
@@ -285,7 +280,7 @@ function TokenRow({ token, compact, onPress }: { token: StockToken; compact: boo
           <Text style={[s.number, s.column]}>{usd(token.volume)}</Text>
           <Text style={[s.number, s.column]}>{usd(token.marketCap)}</Text>
           <View style={{ width: 100, marginLeft: 20 }}>
-            <Sparkline data={token.trend} positive={token.change >= 0} height={33} />
+            <Sparkline data={token.trend} positive={isGain(token.change)} height={33} />
           </View>
           <View style={{ width: 34, alignItems: 'flex-end' }}>
             <Icon name="external" size={13} />
