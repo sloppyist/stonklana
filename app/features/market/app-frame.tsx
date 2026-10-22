@@ -3,8 +3,13 @@ import { PropsWithChildren, useState } from 'react'
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { colors, ui } from '@/constants/theme'
+import { ExternalLink } from './external-link'
 import { Action, BrandMark, Icon, Sheet, SolanaMark } from './ui'
 import { useViewportWidth } from './use-viewport-width'
+
+const COINGECKO_API_URL = 'https://www.coingecko.com/en/api?utm_source=stonklana&utm_medium=referral'
+const COINGECKO_URL = 'https://www.coingecko.com/en/api'
+const GECKOTERMINAL_URL = 'https://www.geckoterminal.com'
 
 type AppFrameProps = PropsWithChildren<{
   /** Pull-to-refresh handler supplied by the screen; the frame owns the scroll container. */
@@ -58,13 +63,9 @@ export function AppFrame({ children, onRefresh, refreshing = false }: AppFramePr
           </Link>
           {!compact && navigation}
           <View style={[ui.row, { gap: 14 }]}>
-            <View style={s.previewTag}>
-              <View style={s.previewDot} />
-              <Text style={s.previewLabel}>{compact ? 'PREVIEW' : 'DESIGN PREVIEW'}</Text>
-            </View>
             {!compact && (
               <Pressable
-                accessibilityLabel="About this preview"
+                accessibilityLabel="About this data"
                 accessibilityRole="button"
                 onPress={() => setShowInfo(true)}
                 style={s.infoButton}
@@ -98,15 +99,20 @@ export function AppFrame({ children, onRefresh, refreshing = false }: AppFramePr
             <SolanaMark />
             <Text style={s.footerText}>On Solana. In your orbit.</Text>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="About sample data"
-            onPress={() => setShowInfo(true)}
-            style={[ui.row, { gap: 6, minHeight: 44 }]}
-          >
-            <Text style={s.footerText}>Sample data · Not live</Text>
-            <Icon name="info" size={13} />
-          </Pressable>
+          <View style={[ui.row, { gap: 4 }]}>
+            <Text style={s.footerText}>Data provided by </Text>
+            <ExternalLink url={COINGECKO_API_URL} label="CoinGecko" style={s.footerLink}>
+              <Text style={[s.footerText, s.footerLinkText]}>CoinGecko</Text>
+            </ExternalLink>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="About this data"
+              onPress={() => setShowInfo(true)}
+              style={s.footerInfo}
+            >
+              <Icon name="info" size={13} />
+            </Pressable>
+          </View>
         </View>
       </ScrollView>
       {compact && (
@@ -115,18 +121,34 @@ export function AppFrame({ children, onRefresh, refreshing = false }: AppFramePr
         </SafeAreaView>
       )}
       {showInfo && (
-        <Sheet title="Stocks. Memes. One orbit." kicker="ABOUT THE DESIGN" onClose={() => setShowInfo(false)}>
+        <Sheet title="Stocks. Memes. One orbit." kicker="ABOUT THIS DATA" onClose={() => setShowInfo(false)}>
           <Text style={ui.body}>
             Stonklana connects three views: stocks ranked by paired-memecoin activity, their main-liquidity pairs, and
             tokenized stocks on Solana.
           </Text>
           <Text style={ui.body}>
-            All figures, trends, token listings, and pairings in this prototype are illustrative. They are not live
-            market data or verified listings.
+            Market data is provided by CoinGecko and on-chain pool data by GeckoTerminal, refreshed about every minute.
+            {' \u201cAs of\u201d'} shows the age of the oldest source reading behind a screen, not when your device last
+            loaded it, and a stale badge appears after two minutes. Data can be delayed, incomplete or wrong. It is
+            information, not financial advice.
           </Text>
           <Text style={ui.body}>
-            A liquidity pairing does not imply equity ownership or company endorsement. The screen structure is inspired
-            by CoinGecko.
+            Powered by CoinGecko API. Market data provided by CoinGecko (coingecko.com/en/api). On-chain data provided
+            by GeckoTerminal (geckoterminal.com). Stonklana is independent and is not affiliated with or endorsed by
+            CoinGecko or GeckoTerminal.
+          </Text>
+          <View style={[ui.row, { gap: 10, flexWrap: 'wrap' }]}>
+            <ExternalLink url={COINGECKO_URL} label="CoinGecko" style={s.aboutLink}>
+              <Text style={s.aboutLinkText}>CoinGecko</Text>
+            </ExternalLink>
+            <ExternalLink url={GECKOTERMINAL_URL} label="GeckoTerminal" style={s.aboutLink}>
+              <Text style={s.aboutLinkText}>GeckoTerminal</Text>
+            </ExternalLink>
+          </View>
+          <Text style={ui.body}>A liquidity pairing does not imply equity ownership or company endorsement.</Text>
+          <Text style={ui.body}>
+            CoinGecko API and its data are the property of CoinGecko. Use of this app is at your own risk, and CoinGecko
+            has no liability for how this information is used.
           </Text>
           <Action onPress={() => setShowInfo(false)}>Got it</Action>
         </Sheet>
@@ -179,9 +201,6 @@ const s = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 10,
   },
-  previewTag: { flexDirection: 'row', gap: 6, alignItems: 'center' },
-  previewDot: { height: 5, width: 5, borderRadius: 5, backgroundColor: colors.lime },
-  previewLabel: { color: colors.muted, fontSize: 9, letterSpacing: 1.2, fontWeight: '500' },
   infoButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   content: {
     width: '100%',
@@ -203,4 +222,16 @@ const s = StyleSheet.create({
     paddingTop: 18,
   },
   footerText: { color: colors.dim, fontSize: 11 },
+  footerLink: { minHeight: 44, justifyContent: 'center' },
+  footerLinkText: { color: colors.muted, textDecorationLine: 'underline' },
+  aboutLink: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
+  },
+  aboutLinkText: { color: colors.lime, fontSize: 12, fontWeight: '600' },
+  footerInfo: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 })

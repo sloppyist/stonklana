@@ -86,7 +86,7 @@ export function StocksScreen() {
               <Metric
                 label="TOKEN MARKET CAP"
                 value={usd(payload?.totals.marketCap)}
-                note={partial ? 'Partial total · Solana sample collection' : 'Solana sample collection'}
+                note={partial ? 'Partial total · Tokenized stocks on Solana' : 'Tokenized stocks on Solana'}
                 loading={loading}
               />
             </View>
@@ -105,7 +105,7 @@ export function StocksScreen() {
             <Metric
               label="STOCK TOKENS"
               value={count(payload && all.length)}
-              note="Illustrative listings"
+              note="Tracked on Solana"
               loading={loading}
             />
           </View>
@@ -212,12 +212,12 @@ export function StocksScreen() {
       <View style={[ui.row, { gap: 8, marginTop: 17, alignItems: 'flex-start' }]}>
         <Icon name="external" size={14} />
         <Text style={{ color: colors.dim, fontSize: 11, lineHeight: 18, flex: 1 }}>
-          Asset details will open on CoinGecko in the MVP. Tokenized assets carry issuer-specific rights and risks; they
-          are not the underlying shares.
+          Rows with a CoinGecko page link out to it. Tokenized assets carry issuer-specific rights and risks; they are
+          not the underlying shares.
         </Text>
       </View>
       {showSort && (
-        <Sheet kicker="LOCAL PREVIEW FILTER" title="Sort the collection" onClose={() => setShowSort(false)}>
+        <Sheet kicker="SORT" title="Sort tokenized stocks" onClose={() => setShowSort(false)}>
           {['Market cap', '24h volume', '24h change'].map((option) => (
             <Pressable
               key={option}
@@ -436,9 +436,9 @@ const s = StyleSheet.create({
     paddingVertical: 2,
   },
   number: { color: colors.text, fontFamily: mono, fontSize: 12 },
-  column: { width: 125, textAlign: 'right' },
+  column: { width: 130, textAlign: 'right' },
   priceColumn: { width: 108, textAlign: 'right' },
-  deviationColumn: { width: 140, alignItems: 'flex-end', textAlign: 'right' },
+  deviationColumn: { width: 170, alignItems: 'flex-end', textAlign: 'right' },
   sortOption: {
     minHeight: 48,
     padding: 14,

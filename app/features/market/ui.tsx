@@ -286,7 +286,7 @@ export function EmptyResults({ onReset }: { onReset: () => void }) {
     <View style={s.empty}>
       <Icon name="search" size={28} color={colors.lime} />
       <Text style={ui.title}>Nothing in this corner.</Text>
-      <Text style={[ui.body, { textAlign: 'center' }]}>Try another name or ticker in the sample collection.</Text>
+      <Text style={[ui.body, { textAlign: 'center' }]}>Try another name or ticker.</Text>
       <Action quiet onPress={onReset}>
         Reset filters
       </Action>

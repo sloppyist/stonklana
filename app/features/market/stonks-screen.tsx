@@ -24,7 +24,6 @@ import {
   Icon,
   Metric,
   OrbitArtwork,
-  Pill,
   SearchField,
   SolanaMark,
   Sparkline,
@@ -134,11 +133,6 @@ export function StonksScreen() {
             value={snapshot ? String(stocks.length).padStart(2, '0') : UNAVAILABLE}
             loading={loading}
           />
-          {!compact && (
-            <View style={{ alignSelf: 'center' }}>
-              <Pill>ILLUSTRATIVE SNAPSHOT</Pill>
-            </View>
-          )}
         </View>
       )}
       {snapshot && (

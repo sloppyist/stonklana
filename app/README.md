@@ -1,8 +1,14 @@
-# Stonklana — visual prototype
+# Stonklana
 
-A mobile-first Expo / React Native design with a web preview. All prices, trends, listings, and pairings are sample data. There are no API calls, wallet prompts, trades, or live external asset links.
+A mobile-first Expo / React Native app (Android and web) that connects stocks, the memecoins paired with them on Solana, and tokenized stocks. It has three screens over one snapshot contract:
 
-## Preview
+- `/`: stocks ranked by paired-memecoin activity.
+- `/stonks/<slug>`: a stock's main-liquidity pairing view, one static page per supported stock.
+- `/stocks`: tokenized stocks on Solana.
+
+Market data comes from CoinGecko and GeckoTerminal, and is attributed on every screen and in the about sheet. The app never calls CoinGecko directly: it reads precomputed snapshots (spec §5.5) from the proxy in `proxy/`. There are no wallet prompts or trades.
+
+## Run
 
 From this directory:
 
@@ -11,11 +17,21 @@ pnpm install --frozen-lockfile
 pnpm web
 ```
 
-- `/`: stocks ranked by paired-memecoin activity.
-- `/stonks/spacex`: a stock's main-liquidity pairing view; other sample stocks have equivalent routes.
-- `/stocks`: tokenized stocks on Solana.
+## Data source
 
-Navigation, sample search, sorting, issuer filters, and handoff dialogs work locally. Asset taps preview a future CoinGecko handoff without opening an external asset page.
+| Variable                            | Effect                                                                                                  |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `EXPO_PUBLIC_SNAPSHOT_BASE_URL`     | Origin of the snapshot proxy in `proxy/`. When unset, the app serves bundled fixtures instead.          |
+| `EXPO_PUBLIC_SNAPSHOT_FIXTURE_MODE` | Fixture behaviour when no proxy is configured: `ok` (default), `fail`, `empty`, `stale`, `unknown-age`. |
+
+```sh
+EXPO_PUBLIC_SNAPSHOT_BASE_URL=http://localhost:8787 pnpm web
+EXPO_PUBLIC_SNAPSHOT_FIXTURE_MODE=stale pnpm web
+```
+
+`EXPO_PUBLIC_*` values are inlined at bundle time and Metro caches the result. After changing one, restart with a cleared cache (`pnpm web` then `r`, or `npx expo start --clear`), and for a static build run `npx expo export -p web -c`; a plain `pnpm web:build` can reuse the old value.
+
+The fixture modes exist so loading, stale, empty and error states can be provoked without a backend.
 
 ## Checks
 
@@ -27,12 +43,15 @@ pnpm test
 pnpm web:build
 ```
 
-`pnpm android` requires a configured Android SDK and device/emulator. The web preview's phone layout is not a substitute for an Android runtime check.
+`pnpm android` requires a configured Android SDK and device/emulator. The web build's phone layout is not a substitute for an Android runtime check.
+
+## Layout
+
+- `features/snapshot/`: contract types, client, transports (HTTP and fixture) and query hooks.
+- `features/market/`: the three screens, the shared frame and UI. `sample-data.ts` is the source of the bundled fixtures and of test data.
+- `features/wallet/`: the native/web wallet seam, unmounted by the screens; its invariants are in `AGENTS.md`.
+- `constants/theme.ts`: palette and typography.
 
 ## Template provenance
 
-Based on `mobile/expo-kit-minimal` from [solana-mobile/templates PR #63](https://github.com/solana-mobile/templates/pull/63), commit `055ea55002e3f13f17a0c2fd2115c02cf322e469`, including its native/web wallet seam and polyfills. The wallet seam remains unchanged and unmounted in this design preview. Its integration invariants are in `AGENTS.md`.
-
-`features/market/` contains the visual screens and sample fixtures. `constants/theme.ts` holds the palette and typography. The static export includes a page for each sample stock.
-
-The screen structure is inspired by CoinGecko's Stonks and Stocks pages; the preview does not consume CoinGecko data.
+Based on `mobile/expo-kit-minimal` from [solana-mobile/templates PR #63](https://github.com/solana-mobile/templates/pull/63), commit `055ea55002e3f13f17a0c2fd2115c02cf322e469`, including its native/web wallet seam and polyfills.
