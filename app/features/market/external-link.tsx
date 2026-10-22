@@ -48,7 +48,7 @@ type Props = PropsWithChildren<{
 export function ExternalLink({ url, label, style, onHoverIn, onHoverOut, children }: Props) {
   const href = linkTarget(url)
   if (!href) {
-    const resolved = typeof style === 'function' ? style({ pressed: false, hovered: false }) : style
+    const resolved = typeof style === 'function' ? style({ pressed: false } as PressableStateCallbackType) : style
     return <View style={StyleSheet.flatten(resolved)}>{children}</View>
   }
   const platformProps =
