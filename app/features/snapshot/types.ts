@@ -1,0 +1,103 @@
+/**
+ * Snapshot contract types (spec §5.5). Every metric is `number | null`: `null` means unavailable
+ * and is never coerced to zero. Keep this file and the spec in step.
+ */
+
+export type Coverage = {
+  complete: boolean
+  notes: string[]
+  /** Candidates excluded under §5.2's incomplete-coverage rule. */
+  unverifiedPairings: number
+}
+
+export type Envelope<T> = {
+  /** Opaque; changes only when content changes. */
+  snapshotId: string
+  /** ISO 8601 UTC — when the job published this snapshot. */
+  generatedAt: string
+  /** ISO 8601 UTC — OLDEST source observation in the payload; `null` when the age is unknown. */
+  observedFrom: string | null
+  coverage: Coverage
+  data: T
+}
+
+export type AssetRef = {
+  slug: string
+  name: string
+  symbol: string
+  logoUrl: string | null
+  coingeckoUrl: string | null
+}
+
+export type MarketSession = 'open' | 'closed' | 'halted' | 'unknown'
+
+export type StonksPayload = {
+  stocks: {
+    stock: AssetRef
+    /** Tokenized wrapper price change over 24h (market feed), drawn beside the volume. */
+    change24h: number | null
+    memeMarketCap: number | null
+    volume24h: number | null
+    /** HISTORICAL: paired-meme volume of the last 24h vs the 24h before it, in percent. */
+    volumeGrowth24h: number | null
+    liquidity: number | null
+    pairCount: number
+    topMemes: AssetRef[]
+    /** HISTORICAL: 7d paired-meme activity series (see StonkDetailPayload). `null` = unobtainable. */
+    activity7d: number[] | null
+  }[]
+}
+
+export type PriceWrapper = {
+  token: AssetRef
+  mint: string
+  issuer: string
+}
+
+export type StonkDetailPayload = {
+  stock: AssetRef
+  /** Which wrapper `price` and `change24h` come from. `null` when the stock has no priced wrapper. */
+  priceWrapper: PriceWrapper | null
+  price: number | null
+  change24h: number | null
+  memeMarketCap: number | null
+  volume24h: number | null
+  liquidity: number | null
+  /** Full paired count, even when `coins` is capped. */
+  totalPaired: number
+  /**
+   * HISTORICAL: stock-level 7d paired-meme activity — aggregate 24h volume of the paired set,
+   * sampled at equal intervals, oldest first, at least two points. `null` = unobtainable.
+   */
+  activity7d: number[] | null
+  coins: {
+    coin: AssetRef
+    price: number | null
+    change24h: number | null
+    volume24h: number | null
+    liquidity: number | null
+    holders: number | null
+    marketCap: number | null
+    sparkline7d: number[]
+  }[]
+}
+
+export type TokenizedStock = {
+  token: AssetRef
+  issuer: string
+  mint: string
+  underlyingPrice: number | null
+  underlyingObservedAt: string | null
+  marketSession: MarketSession
+  price: number | null
+  change24h: number | null
+  marketCap: number | null
+  volume24h: number | null
+  sparkline7d: number[]
+}
+
+export type TokenizedStocksPayload = {
+  /** Whole universe per §5.1, NOT a sum of `tokens`. */
+  totals: { marketCap: number | null; volume24h: number | null }
+  tokens: TokenizedStock[]
+}

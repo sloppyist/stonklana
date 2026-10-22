@@ -1,9 +1,12 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
-import { isGain, matchesQuery, sortNullsLast, sumKnown } from '@/features/market/numbers'
-import { colors, mono, ui, usd } from '@/constants/theme'
+import { isGain, matchesQuery, sortNullsLast } from '@/features/market/numbers'
+import { colors, mono, percent, ui, UNAVAILABLE, usd } from '@/constants/theme'
+import { useTokenizedStocks } from '@/features/snapshot/hooks'
+import type { TokenizedStock } from '@/features/snapshot/types'
 import { AppFrame } from './app-frame'
-import { stockTokens, StockToken } from './sample-data'
+import { assetMark } from './asset-identity'
+import { distinctIssuers, premiumPercent, selectHighlights, sessionLabels } from './tokenized-stocks'
 import {
   AssetPreview,
   Change,
@@ -25,27 +28,31 @@ export function StocksScreen() {
   const [sort, setSort] = useState('Market cap')
   const [showSort, setShowSort] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
-  const ranked = sortNullsLast(stockTokens, (token) =>
-    sort === '24h change' ? token.change : sort === '24h volume' ? token.volume : token.marketCap,
+  const { data: snapshot } = useTokenizedStocks()
+  const payload = snapshot?.data
+  const tokens = payload?.tokens
+  const all = useMemo(() => tokens ?? [], [tokens])
+  const issuers = useMemo(() => distinctIssuers(all), [all])
+  // A refreshed payload may drop the issuer being filtered on; fall back rather than show nothing.
+  const activeIssuer = issuers.includes(issuer) ? issuer : 'All issuers'
+  const ranked = sortNullsLast(all, (token) =>
+    sort === '24h change' ? token.change24h : sort === '24h volume' ? token.volume24h : token.marketCap,
   )
   const visible = ranked.filter(
-    (token) => (issuer === 'All issuers' || token.issuer === issuer) && matchesQuery(query, token.name, token.symbol),
+    (token) =>
+      (activeIssuer === 'All issuers' || token.issuer === activeIssuer) &&
+      matchesQuery(query, token.token.name, token.token.symbol),
   )
+  const { spotlight, mover } = selectHighlights(all)
+  const preview = (token: TokenizedStock) => setSelected(`${token.token.name} · ${token.token.symbol}`)
   const highlights = (
     <>
-      <Spotlight
-        token={stockTokens[0]}
-        label="IN THE SPOTLIGHT"
-        onPress={() => setSelected('NVIDIA · NVDAx')}
-        compact={compact}
-      />
-      <Spotlight
-        token={stockTokens[5]}
-        label="TOP MOVER · 24H"
-        onPress={() => setSelected('Coinbase · COINon')}
-        compact={compact}
-        mover
-      />
+      {spotlight && (
+        <Spotlight token={spotlight} label="IN THE SPOTLIGHT" onPress={() => preview(spotlight)} compact={compact} />
+      )}
+      {mover && (
+        <Spotlight token={mover} label="TOP MOVER · 24H" onPress={() => preview(mover)} compact={compact} mover />
+      )}
     </>
   )
 
@@ -72,27 +79,19 @@ export function StocksScreen() {
       </Text>
       <View style={[s.stats, compact && { flexWrap: 'wrap', gap: 24, padding: 22 }]}>
         <View style={compact ? { width: '43%' } : { flex: 1 }}>
-          <Metric
-            label="TOKEN MARKET CAP"
-            value={usd(sumKnown(stockTokens.map((token) => token.marketCap)))}
-            note="Solana sample collection"
-          />
+          <Metric label="TOKEN MARKET CAP" value={usd(payload?.totals.marketCap)} note="Solana sample collection" />
         </View>
         <View style={compact ? { width: '43%' } : { flex: 1 }}>
-          <Metric
-            label="24H VOLUME"
-            value={usd(sumKnown(stockTokens.map((token) => token.volume)))}
-            note="Across listed tokens"
-          />
+          <Metric label="24H VOLUME" value={usd(payload?.totals.volume24h)} note="Across listed tokens" />
         </View>
         <View style={compact ? { width: '43%' } : { flex: 0.8 }}>
-          <Metric label="STOCK TOKENS" value="07" note="Illustrative listings" />
+          <Metric label="STOCK TOKENS" value={count(payload && all.length)} note="Illustrative listings" />
         </View>
         <View style={compact ? { width: '43%' } : { flex: 0.7 }}>
-          <Metric label="ISSUERS" value="02" note="xStocks & Ondo" />
+          <Metric label="ISSUERS" value={count(payload && issuers.length)} note={issuers.join(' & ')} />
         </View>
       </View>
-      {compact ? (
+      {!spotlight && !mover ? null : compact ? (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -109,7 +108,10 @@ export function StocksScreen() {
           <Text accessibilityRole="header" style={ui.title}>
             The stock collection
           </Text>
-          <Text style={[ui.body, { fontSize: 11, marginTop: 4 }]}>Token prices, not underlying share prices</Text>
+          <Text style={[ui.body, { fontSize: 11, marginTop: 4 }]}>
+            Token prices, not underlying share prices. Premium / discount compares the Solana token price with the
+            equity reference price.
+          </Text>
         </View>
         {!compact && (
           <View style={{ width: 250 }}>
@@ -124,7 +126,7 @@ export function StocksScreen() {
       )}
       <View style={[ui.between, { gap: 8, marginBottom: 14, flexWrap: 'wrap' }]}>
         <View style={{ flexShrink: 1 }}>
-          <Chips options={['All issuers', 'xStocks', 'Ondo']} value={issuer} onChange={setIssuer} />
+          <Chips options={['All issuers', ...issuers]} value={activeIssuer} onChange={setIssuer} />
         </View>
         <Pressable
           accessibilityRole="button"
@@ -144,20 +146,16 @@ export function StocksScreen() {
             <>
               <Text style={[ui.label, s.column]}>24H VOLUME</Text>
               <Text style={[ui.label, s.column]}>TOKEN MCAP</Text>
+              <Text style={[ui.label, s.deviationColumn]}>PREMIUM / DISCOUNT</Text>
               <Text style={[ui.label, { width: 120, textAlign: 'right' }]}>LAST 7 DAYS</Text>
               <View style={{ width: 34 }} />
             </>
           )}
         </View>
         {visible.map((token) => (
-          <TokenRow
-            key={token.id}
-            token={token}
-            compact={compact}
-            onPress={() => setSelected(`${token.name} · ${token.symbol}`)}
-          />
+          <TokenRow key={token.mint} token={token} compact={compact} onPress={() => preview(token)} />
         ))}
-        {!visible.length && (
+        {payload && !visible.length && (
           <EmptyResults
             onReset={() => {
               setQuery('')
@@ -203,7 +201,7 @@ function Spotlight({
   compact,
   mover = false,
 }: {
-  token: StockToken
+  token: TokenizedStock
   label: string
   onPress: () => void
   compact: boolean
@@ -212,7 +210,7 @@ function Spotlight({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Preview ${token.name} on CoinGecko`}
+      accessibilityLabel={`Preview ${token.token.name} on CoinGecko`}
       onPress={onPress}
       style={({ pressed }) => [
         s.spotlight,
@@ -229,58 +227,62 @@ function Spotlight({
         <Icon name="external" size={14} />
       </View>
       <View style={[ui.row, { marginTop: 20, gap: 10 }]}>
-        <TokenMark {...token} size={34} />
+        <TokenMark {...assetMark(token.token)} size={34} />
         <View>
-          <Text style={s.tokenName}>{token.name}</Text>
-          <Text style={[s.symbol, { marginTop: 4 }]}>{token.symbol}</Text>
+          <Text style={s.tokenName}>{token.token.name}</Text>
+          <Text style={[s.symbol, { marginTop: 4 }]}>{token.token.symbol}</Text>
         </View>
       </View>
       <View style={[ui.between, { marginTop: 17, gap: 20 }]}>
         <View style={{ gap: 7 }}>
           <Text style={s.spotPrice}>{usd(token.price)}</Text>
-          <Change value={token.change} />
+          <Change value={token.change24h} />
         </View>
         <View style={{ width: compact ? 110 : 150 }}>
-          <Sparkline data={token.trend} fill height={58} />
+          <Sparkline data={token.sparkline7d} fill height={58} />
         </View>
       </View>
     </Pressable>
   )
 }
 
-function TokenRow({ token, compact, onPress }: { token: StockToken; compact: boolean; onPress: () => void }) {
+function TokenRow({ token, compact, onPress }: { token: TokenizedStock; compact: boolean; onPress: () => void }) {
   const [hovered, setHovered] = useState(false)
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`View ${token.name} ${token.symbol} on CoinGecko`}
+      accessibilityLabel={`View ${token.token.name} ${token.token.symbol} on CoinGecko`}
       onPress={onPress}
       onHoverIn={() => setHovered(true)}
       onHoverOut={() => setHovered(false)}
       style={({ pressed }) => [s.tokenRow, (hovered || pressed) && { backgroundColor: '#20271C' }]}
     >
       <View style={[ui.row, { flex: 1, gap: compact ? 10 : 14, minWidth: 0 }]}>
-        <TokenMark {...token} size={compact ? 36 : 42} />
+        <TokenMark {...assetMark(token.token)} size={compact ? 36 : 42} />
         <View style={{ gap: 5, flexShrink: 1 }}>
           <Text numberOfLines={1} style={s.tokenName}>
-            {token.name}
+            {token.token.name}
           </Text>
           <View style={[ui.row, { gap: 7, flexWrap: 'wrap' }]}>
-            <Text style={s.symbol}>{token.symbol}</Text>
+            <Text style={s.symbol}>{token.token.symbol}</Text>
             <Text style={s.issuer}>{token.issuer}</Text>
           </View>
         </View>
       </View>
       <View style={[s.priceColumn, { alignItems: 'flex-end', gap: 6 }]}>
         <Text style={s.number}>{usd(token.price)}</Text>
-        <Change value={token.change} small />
+        <Change value={token.change24h} small />
+        {compact && <Deviation token={token} align="flex-end" />}
       </View>
       {!compact && (
         <>
-          <Text style={[s.number, s.column]}>{usd(token.volume)}</Text>
+          <Text style={[s.number, s.column]}>{usd(token.volume24h)}</Text>
           <Text style={[s.number, s.column]}>{usd(token.marketCap)}</Text>
+          <View style={s.deviationColumn}>
+            <Deviation token={token} align="flex-end" />
+          </View>
           <View style={{ width: 100, marginLeft: 20 }}>
-            <Sparkline data={token.trend} positive={isGain(token.change)} height={33} />
+            <Sparkline data={token.sparkline7d} positive={isGain(token.change24h)} height={33} />
           </View>
           <View style={{ width: 34, alignItems: 'flex-end' }}>
             <Icon name="external" size={13} />
@@ -288,6 +290,35 @@ function TokenRow({ token, compact, onPress }: { token: StockToken; compact: boo
         </>
       )}
     </Pressable>
+  )
+}
+
+/** Zero-padded count, as the header has always shown it; unavailable until a payload arrives. */
+function count(value: number | undefined) {
+  return value === undefined ? UNAVAILABLE : String(value).padStart(2, '0')
+}
+
+/**
+ * Premium (+) / discount (-) of the Solana wrapper price against the equity reference price, with
+ * the market session beside it. Deliberately neutral-coloured (it is not a gain) and never a price.
+ */
+function Deviation({ token, align }: { token: TokenizedStock; align: 'flex-end' | 'flex-start' }) {
+  const deviation = premiumPercent(token)
+  return (
+    <View
+      accessible
+      accessibilityLabel={
+        deviation === null
+          ? `Premium or discount to equity price unavailable. ${sessionLabels[token.marketSession]}`
+          : `${deviation >= 0 ? 'Premium' : 'Discount'} to equity price ${percent(deviation)}. ${sessionLabels[token.marketSession]}`
+      }
+      style={{ alignItems: align, gap: 3 }}
+    >
+      <Text style={[s.number, deviation === null && { color: colors.dim }]}>
+        {deviation === null ? UNAVAILABLE : percent(deviation)}
+      </Text>
+      <Text style={{ color: colors.dim, fontSize: 9 }}>{sessionLabels[token.marketSession]}</Text>
+    </View>
   )
 }
 
@@ -367,6 +398,7 @@ const s = StyleSheet.create({
   number: { color: colors.text, fontFamily: mono, fontSize: 12 },
   column: { width: 125, textAlign: 'right' },
   priceColumn: { width: 108, textAlign: 'right' },
+  deviationColumn: { width: 140, alignItems: 'flex-end', textAlign: 'right' },
   sortOption: {
     minHeight: 48,
     padding: 14,
