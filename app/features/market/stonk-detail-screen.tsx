@@ -7,20 +7,9 @@ import { useStonkDetail } from '@/features/snapshot/hooks'
 import { SnapshotNotFoundError } from '@/features/snapshot/transport'
 import type { AssetRef, StonkDetailPayload } from '@/features/snapshot/types'
 import { AppFrame } from './app-frame'
-import { assetMark } from './asset-identity'
-import {
-  AssetPreview,
-  Change,
-  Chips,
-  EmptyResults,
-  Icon,
-  Metric,
-  Pill,
-  SearchField,
-  SolanaMark,
-  Sparkline,
-  TokenMark,
-} from './ui'
+import { AssetLogo } from './asset-logo'
+import { ExternalLink, linkTarget } from './external-link'
+import { Change, Chips, EmptyResults, Icon, Metric, Pill, SearchField, SolanaMark, Sparkline, TokenMark } from './ui'
 import { useViewportWidth } from './use-viewport-width'
 
 type Coin = StonkDetailPayload['coins'][number]
@@ -57,7 +46,6 @@ function NotFound() {
 function StonkDetail({ detail }: { detail: StonkDetailPayload }) {
   const { stock } = detail
   const compact = useViewportWidth() < 900
-  const [selected, setSelected] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('Market cap')
   const capped = useMemo(() => detail.coins.slice(0, MAX_COINS), [detail.coins])
@@ -85,7 +73,7 @@ function StonkDetail({ detail }: { detail: StonkDetailPayload }) {
       </View>
       <View style={[ui.between, { gap: 20 }, compact && { flexDirection: 'column', alignItems: 'flex-start' }]}>
         <View style={[ui.row, { gap: 16 }]}>
-          <TokenMark {...assetMark(stock)} size={compact ? 58 : 68} />
+          <AssetLogo asset={stock} size={compact ? 58 : 68} />
           <View style={{ gap: 8, flex: 1 }}>
             <View style={[ui.row, { gap: 10, flexWrap: 'wrap' }]}>
               <Text accessibilityRole="header" style={[s.title, compact && { fontSize: 36 }]}>
@@ -99,15 +87,12 @@ function StonkDetail({ detail }: { detail: StonkDetailPayload }) {
             </Text>
           </View>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`View ${stock.name} stock on CoinGecko`}
-          onPress={() => setSelected(`${stock.name} · ${stock.symbol}`)}
-          style={s.stockLink}
-        >
-          <Text style={{ color: colors.text, fontSize: 12 }}>View stock on CoinGecko</Text>
-          <Icon name="external" size={15} color={colors.lime} />
-        </Pressable>
+        {linkTarget(stock.coingeckoUrl) && (
+          <ExternalLink url={stock.coingeckoUrl} label={`View ${stock.name} stock on CoinGecko`} style={s.stockLink}>
+            <Text style={{ color: colors.text, fontSize: 12 }}>View stock on CoinGecko</Text>
+            <Icon name="external" size={15} color={colors.lime} />
+          </ExternalLink>
+        )}
       </View>
       <View style={[s.overview, compact && { flexDirection: 'column' }]}>
         <View style={[s.chartCard, compact && { padding: 18 }]}>
@@ -153,7 +138,7 @@ function StonkDetail({ detail }: { detail: StonkDetailPayload }) {
               </View>
             </View>
             <View style={{ alignItems: 'center', gap: 9 }}>
-              <TokenMark {...assetMark(stock)} size={42} round />
+              <AssetLogo asset={stock} size={42} round />
               <Text style={s.diagramLabel}>{stock.symbol} token</Text>
             </View>
           </View>
@@ -207,13 +192,7 @@ function StonkDetail({ detail }: { detail: StonkDetailPayload }) {
           )}
         </View>
         {visible.map((coin) => (
-          <MemeRow
-            key={coin.coin.slug}
-            coin={coin}
-            stock={stock}
-            compact={compact}
-            onPress={() => setSelected(`${coin.coin.name} · ${coin.coin.symbol}`)}
-          />
+          <MemeRow key={coin.coin.slug} coin={coin} stock={stock} compact={compact} />
         ))}
         {!visible.length && <EmptyResults onReset={() => setQuery('')} />}
         {hidden > 0 && (
@@ -228,39 +207,27 @@ function StonkDetail({ detail }: { detail: StonkDetailPayload }) {
       <View style={[ui.row, { gap: 8, marginTop: 18, alignItems: 'flex-start' }]}>
         <Icon name="info" size={14} />
         <Text style={{ color: colors.dim, fontSize: 11, lineHeight: 18, flex: 1 }}>
-          Pairings come from main liquidity pools and are not verified listings. Tap a memecoin to preview its CoinGecko
-          handoff.
+          Pairings come from main liquidity pools and are not verified listings. Tap a memecoin to open its CoinGecko
+          page.
         </Text>
       </View>
-      {selected && <AssetPreview name={selected} onClose={() => setSelected(null)} />}
     </AppFrame>
   )
 }
 
-function MemeRow({
-  coin,
-  stock,
-  compact,
-  onPress,
-}: {
-  coin: Coin
-  stock: AssetRef
-  compact: boolean
-  onPress: () => void
-}) {
+function MemeRow({ coin, stock, compact }: { coin: Coin; stock: AssetRef; compact: boolean }) {
   const [hovered, setHovered] = useState(false)
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`View ${coin.coin.name} on CoinGecko`}
-      onPress={onPress}
+    <ExternalLink
+      url={coin.coin.coingeckoUrl}
+      label={`View ${coin.coin.name} on CoinGecko`}
       onHoverIn={() => setHovered(true)}
       onHoverOut={() => setHovered(false)}
       style={({ pressed }) => [s.memeRow, (hovered || pressed) && { backgroundColor: '#20271C' }]}
     >
       <View style={ui.row}>
         <View style={[ui.row, { flex: 1, gap: compact ? 9 : 13, minWidth: 0 }]}>
-          <TokenMark {...assetMark(coin.coin)} size={compact ? 35 : 41} round />
+          <AssetLogo asset={coin.coin} size={compact ? 35 : 41} round />
           <View style={{ flexShrink: 1, gap: 6 }}>
             <Text numberOfLines={1} style={s.coinName}>
               {coin.coin.name}
@@ -284,7 +251,7 @@ function MemeRow({
               <Text style={{ color: colors.dim, fontSize: 9 }}>{holdersLabel(coin.holders)}</Text>
             </View>
             <View style={{ width: 32, alignItems: 'flex-end' }}>
-              <Icon name="external" size={13} />
+              {linkTarget(coin.coin.coingeckoUrl) && <Icon name="external" size={13} />}
             </View>
           </>
         )}
@@ -298,10 +265,10 @@ function MemeRow({
             LIQ <Text style={s.mobileMetricValue}>{usd(coin.liquidity)}</Text>
           </Text>
           <Text style={s.mobileMetricLabel}>{holdersLabel(coin.holders, true)}</Text>
-          <Icon name="external" size={12} />
+          {linkTarget(coin.coin.coingeckoUrl) && <Icon name="external" size={12} />}
         </View>
       )}
-    </Pressable>
+    </ExternalLink>
   )
 }
 

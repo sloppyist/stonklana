@@ -14,12 +14,56 @@ import type {
  * survive as test material once every screen reads through the contract.
  */
 
+/**
+ * Logo and CoinGecko page for the sample assets that have one, keyed by slug. Each `coingeckoUrl`
+ * is `/en/coins/<id>` for an `<id>` returned by the CoinGecko API's search and `/coins/{id}`
+ * endpoints (never derived from our slug); logos are that response's `image.large`. Every other
+ * fixture asset (SpaceX, GameStop, Google, Coinbase, all memecoins) deliberately has neither, so
+ * the letter-mark and not-pressable paths stay exercised. A stock shares its xStock's page.
+ */
+const nvidia = {
+  logoUrl:
+    'https://coin-images.coingecko.com/coins/images/55633/large/Ticker_NVDA__Company_Name_NVIDIA_Corp__size_200x200_2x.png',
+  coingeckoUrl: 'https://www.coingecko.com/en/coins/nvidia-xstock',
+}
+const tesla = {
+  logoUrl:
+    'https://coin-images.coingecko.com/coins/images/55638/large/Ticker_TSLA__Company_Name_Tesla_Inc.__size_200x200_2x.png',
+  coingeckoUrl: 'https://www.coingecko.com/en/coins/tesla-xstock',
+}
+const apple = {
+  logoUrl:
+    'https://coin-images.coingecko.com/coins/images/55586/large/Ticker_AAPL__Company_Name_Apple_Inc.__size_200x200_2x.png',
+  coingeckoUrl: 'https://www.coingecko.com/en/coins/apple-xstock',
+}
+const microsoft = {
+  logoUrl:
+    'https://coin-images.coingecko.com/coins/images/55630/large/Ticker_MSFT__Company_Name_Microsoft_Inc.__size_200x200_2x.png',
+  coingeckoUrl: 'https://www.coingecko.com/en/coins/microsoft-xstock',
+}
+const robinhood = {
+  logoUrl:
+    'https://coin-images.coingecko.com/coins/images/55613/large/Ticker_HOOD__Company_Name_Robinhood__size_200x200_2x.png',
+  coingeckoUrl: 'https://www.coingecko.com/en/coins/robinhood-xstock',
+}
+const verified: Record<string, Pick<AssetRef, 'logoUrl' | 'coingeckoUrl'>> = {
+  nvidia,
+  'nvidia-xstocks': nvidia,
+  tesla,
+  'tesla-xstocks': tesla,
+  apple,
+  'apple-xstocks': apple,
+  'microsoft-xstocks': microsoft,
+  robinhood,
+  'robinhood-xstocks': robinhood,
+}
+
 const ref = (slug: string, name: string, symbol: string): AssetRef => ({
   slug,
   name,
   symbol,
-  logoUrl: null,
-  coingeckoUrl: null,
+  logoUrl: verified[slug]?.logoUrl ?? null,
+  coingeckoUrl: verified[slug]?.coingeckoUrl ?? null,
 })
 
 const slugify = (text: string) => text.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-')

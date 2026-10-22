@@ -39,11 +39,22 @@ describe('StonkDetailScreen over the snapshot contract', () => {
     const payload = detail()
     payload.stock = { ...payload.stock, name: 'Acme Corp', symbol: 'ACME' }
     payload.totalPaired = payload.coins.length
+    payload.coins[0].coin = { ...payload.coins[0].coin, coingeckoUrl: 'https://www.coingecko.com/en/coins/example' }
     await renderScreen('spacex', payload)
     await waitFor(() => expect(screen.getAllByText('Acme Corp').length).toBeGreaterThan(0))
     expect(screen.getByText('ACME')).toBeTruthy()
     expect(screen.getByText(`${payload.totalPaired} pairs · main liquidity only`)).toBeTruthy()
     expect(screen.getByLabelText(`View ${payload.coins[0].coin.name} on CoinGecko`)).toBeTruthy()
+    // Coins and the stock without a verified URL are not links.
+    expect(screen.queryByLabelText(`View ${payload.coins[1].coin.name} on CoinGecko`)).toBeNull()
+    expect(screen.queryByLabelText('View Acme Corp stock on CoinGecko')).toBeNull()
+  })
+
+  it('links the stock header to the stock page when the payload has a verified URL', async () => {
+    const payload = detail()
+    payload.stock = { ...payload.stock, name: 'Acme Corp', coingeckoUrl: 'https://www.coingecko.com/en/coins/acme' }
+    await renderScreen('spacex', payload)
+    await waitFor(() => expect(screen.getByLabelText('View Acme Corp stock on CoinGecko')).toBeTruthy())
   })
 
   it('discloses the full paired count when the list is capped', async () => {

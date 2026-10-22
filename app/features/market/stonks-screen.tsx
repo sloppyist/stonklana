@@ -6,20 +6,8 @@ import { colors, mono, percent, ui, UNAVAILABLE, usd } from '@/constants/theme'
 import { useStonks } from '@/features/snapshot/hooks'
 import type { StonksPayload } from '@/features/snapshot/types'
 import { AppFrame } from './app-frame'
-import { assetMark } from './asset-identity'
-import {
-  Change,
-  Chips,
-  EmptyResults,
-  Icon,
-  Metric,
-  OrbitArtwork,
-  Pill,
-  SearchField,
-  SolanaMark,
-  Sparkline,
-  TokenMark,
-} from './ui'
+import { AssetLogo } from './asset-logo'
+import { Change, Chips, EmptyResults, Icon, Metric, OrbitArtwork, Pill, SearchField, SolanaMark, Sparkline } from './ui'
 import { useViewportWidth } from './use-viewport-width'
 
 type StockEntry = StonksPayload['stocks'][number]
@@ -180,7 +168,7 @@ function LeaderCard({ leader, compact, showOrbit }: { leader: StockEntry; compac
           <Text style={s.leaderLabel}>MOST MEME ACTION</Text>
         </View>
         <View style={[ui.row, { gap: 12, marginTop: 20 }]}>
-          <TokenMark {...assetMark(stock)} size={44} />
+          <AssetLogo asset={stock} size={44} />
           <View>
             <Text style={s.leaderName}>{stock.name}</Text>
             <Text style={s.leaderSymbol}>
@@ -250,7 +238,7 @@ function StockRow({
           {String(rank).padStart(2, '0')}
         </Text>
         <View style={[ui.row, { flex: 1, gap: compact ? 10 : 13, minWidth: 0 }]}>
-          <TokenMark {...assetMark(stock.stock)} size={compact ? 37 : 42} />
+          <AssetLogo asset={stock.stock} size={compact ? 37 : 42} />
           <View style={{ flexShrink: 1, gap: 5 }}>
             <Text numberOfLines={1} style={s.stockName}>
               {stock.stock.name}
@@ -265,7 +253,6 @@ function StockRow({
           <>
             <View style={[ui.row, { width: 132 }]}>
               {stock.topMemes.slice(0, 3).map((meme, index) => {
-                const mark = assetMark(meme)
                 return (
                   <View
                     key={meme.slug}
@@ -276,7 +263,7 @@ function StockRow({
                       borderColor: hovered ? '#20271C' : colors.panel,
                     }}
                   >
-                    <TokenMark {...mark} size={27} round />
+                    <AssetLogo asset={meme} size={27} round />
                   </View>
                 )
               })}

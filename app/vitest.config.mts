@@ -15,6 +15,7 @@ export default defineConfig({
     // Mirrors the `@/*` path alias from tsconfig.json.
     alias: {
       '@': fileURLToPath(new URL('.', import.meta.url)),
+      'expo-image': fileURLToPath(new URL('./test/expo-image-mock.tsx', import.meta.url)),
     },
   },
   test: {

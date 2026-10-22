@@ -318,27 +318,6 @@ export function Sheet({
   )
 }
 
-export function AssetPreview({ name, onClose }: { name: string; onClose: () => void }) {
-  return (
-    <Sheet kicker="COINGECKO HANDOFF · PREVIEW" title={name} onClose={onClose}>
-      <View style={s.destination}>
-        <View style={s.destinationIcon}>
-          <Icon name="external" size={24} color={colors.lime} />
-        </View>
-        <View style={{ flex: 1, gap: 5 }}>
-          <Text style={{ color: colors.text, fontWeight: '600' }}>Continue on CoinGecko</Text>
-          <Text style={{ color: colors.muted, fontSize: 12 }}>Asset details, charts & markets</Text>
-        </View>
-      </View>
-      <Text style={ui.body}>
-        In the MVP, this asset opens on CoinGecko. External navigation is not connected in this visual preview.
-      </Text>
-      <Text style={[ui.body, { fontSize: 12 }]}>No wallet connection or transaction required.</Text>
-      <Action onPress={onClose}>Back to browsing</Action>
-    </Sheet>
-  )
-}
-
 export function OrbitArtwork() {
   return (
     <Svg width="100%" height="100%" viewBox="0 0 270 200" fill="none">
@@ -426,22 +405,5 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 22,
     backgroundColor: colors.raised,
-  },
-  destination: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    paddingVertical: 20,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: colors.border,
-  },
-  destinationIcon: {
-    width: 48,
-    height: 48,
-    backgroundColor: colors.limeDark,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 })

@@ -5,21 +5,10 @@ import { colors, mono, percent, ui, UNAVAILABLE, usd } from '@/constants/theme'
 import { useTokenizedStocks } from '@/features/snapshot/hooks'
 import type { TokenizedStock } from '@/features/snapshot/types'
 import { AppFrame } from './app-frame'
-import { assetMark } from './asset-identity'
+import { AssetLogo } from './asset-logo'
+import { ExternalLink, linkTarget } from './external-link'
 import { distinctIssuers, premiumPercent, selectHighlights, sessionLabels } from './tokenized-stocks'
-import {
-  AssetPreview,
-  Change,
-  Chips,
-  EmptyResults,
-  Icon,
-  Metric,
-  SearchField,
-  Sheet,
-  SolanaMark,
-  Sparkline,
-  TokenMark,
-} from './ui'
+import { Change, Chips, EmptyResults, Icon, Metric, SearchField, Sheet, SolanaMark, Sparkline } from './ui'
 import { useViewportWidth } from './use-viewport-width'
 
 export function StocksScreen() {
@@ -28,7 +17,6 @@ export function StocksScreen() {
   const [issuer, setIssuer] = useState('All issuers')
   const [sort, setSort] = useState('Market cap')
   const [showSort, setShowSort] = useState(false)
-  const [selected, setSelected] = useState<string | null>(null)
   const { data: snapshot } = useTokenizedStocks()
   const payload = snapshot?.data
   const tokens = payload?.tokens
@@ -45,15 +33,10 @@ export function StocksScreen() {
       matchesQuery(query, token.token.name, token.token.symbol),
   )
   const { spotlight, mover } = selectHighlights(all)
-  const preview = (token: TokenizedStock) => setSelected(`${token.token.name} · ${token.token.symbol}`)
   const highlights = (
     <>
-      {spotlight && (
-        <Spotlight token={spotlight} label="IN THE SPOTLIGHT" onPress={() => preview(spotlight)} compact={compact} />
-      )}
-      {mover && (
-        <Spotlight token={mover} label="TOP MOVER · 24H" onPress={() => preview(mover)} compact={compact} mover />
-      )}
+      {spotlight && <Spotlight token={spotlight} label="IN THE SPOTLIGHT" compact={compact} />}
+      {mover && <Spotlight token={mover} label="TOP MOVER · 24H" compact={compact} mover />}
     </>
   )
 
@@ -154,7 +137,7 @@ export function StocksScreen() {
           )}
         </View>
         {visible.map((token) => (
-          <TokenRow key={token.mint} token={token} compact={compact} onPress={() => preview(token)} />
+          <TokenRow key={token.mint} token={token} compact={compact} />
         ))}
         {payload && !visible.length && (
           <EmptyResults
@@ -172,7 +155,6 @@ export function StocksScreen() {
           are not the underlying shares.
         </Text>
       </View>
-      {selected && <AssetPreview name={selected} onClose={() => setSelected(null)} />}
       {showSort && (
         <Sheet kicker="LOCAL PREVIEW FILTER" title="Sort the collection" onClose={() => setShowSort(false)}>
           {['Market cap', '24h volume', '24h change'].map((option) => (
@@ -198,21 +180,18 @@ export function StocksScreen() {
 function Spotlight({
   token,
   label,
-  onPress,
   compact,
   mover = false,
 }: {
   token: TokenizedStock
   label: string
-  onPress: () => void
   compact: boolean
   mover?: boolean
 }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Preview ${token.token.name} on CoinGecko`}
-      onPress={onPress}
+    <ExternalLink
+      url={token.token.coingeckoUrl}
+      label={`View ${token.token.name} on CoinGecko`}
       style={({ pressed }) => [
         s.spotlight,
         compact ? { width: 290 } : { flex: 1 },
@@ -225,10 +204,10 @@ function Spotlight({
           <Icon name={mover ? 'chart' : 'stocks'} size={14} color={colors.lime} />
           <Text style={[ui.label, { color: colors.lime, fontSize: 9 }]}>{label}</Text>
         </View>
-        <Icon name="external" size={14} />
+        {linkTarget(token.token.coingeckoUrl) && <Icon name="external" size={14} />}
       </View>
       <View style={[ui.row, { marginTop: 20, gap: 10 }]}>
-        <TokenMark {...assetMark(token.token)} size={34} />
+        <AssetLogo asset={token.token} size={34} />
         <View>
           <Text style={s.tokenName}>{token.token.name}</Text>
           <Text style={[s.symbol, { marginTop: 4 }]}>{token.token.symbol}</Text>
@@ -243,23 +222,22 @@ function Spotlight({
           <Sparkline data={token.sparkline7d} fill height={58} />
         </View>
       </View>
-    </Pressable>
+    </ExternalLink>
   )
 }
 
-function TokenRow({ token, compact, onPress }: { token: TokenizedStock; compact: boolean; onPress: () => void }) {
+function TokenRow({ token, compact }: { token: TokenizedStock; compact: boolean }) {
   const [hovered, setHovered] = useState(false)
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`View ${token.token.name} ${token.token.symbol} on CoinGecko`}
-      onPress={onPress}
+    <ExternalLink
+      url={token.token.coingeckoUrl}
+      label={`View ${token.token.name} ${token.token.symbol} on CoinGecko`}
       onHoverIn={() => setHovered(true)}
       onHoverOut={() => setHovered(false)}
       style={({ pressed }) => [s.tokenRow, (hovered || pressed) && { backgroundColor: '#20271C' }]}
     >
       <View style={[ui.row, { flex: 1, gap: compact ? 10 : 14, minWidth: 0 }]}>
-        <TokenMark {...assetMark(token.token)} size={compact ? 36 : 42} />
+        <AssetLogo asset={token.token} size={compact ? 36 : 42} />
         <View style={{ gap: 5, flexShrink: 1 }}>
           <Text numberOfLines={1} style={s.tokenName}>
             {token.token.name}
@@ -286,11 +264,11 @@ function TokenRow({ token, compact, onPress }: { token: TokenizedStock; compact:
             <Sparkline data={token.sparkline7d} positive={isGain(token.change24h)} height={33} />
           </View>
           <View style={{ width: 34, alignItems: 'flex-end' }}>
-            <Icon name="external" size={13} />
+            {linkTarget(token.token.coingeckoUrl) && <Icon name="external" size={13} />}
           </View>
         </>
       )}
-    </Pressable>
+    </ExternalLink>
   )
 }
 
