@@ -27,13 +27,19 @@ export const ui = StyleSheet.create({
   number: { color: colors.text, fontFamily: mono, fontVariant: ['tabular-nums'] },
 })
 
-export function usd(value: number) {
+/** Missing-value convention: `usd(null)` is "Unavailable", `percent(null)` is an em dash. */
+export const UNAVAILABLE = 'Unavailable'
+export const DASH = '—'
+
+export function usd(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(value)) return UNAVAILABLE
   if (value >= 1e9) return `$${(value / 1e9).toFixed(2)}B`
   if (value >= 1e6) return `$${(value / 1e6).toFixed(1)}M`
   if (value >= 1e3) return `$${(value / 1e3).toFixed(1)}K`
   return `$${value.toFixed(value < 0.01 ? 6 : value < 1 ? 4 : 2)}`
 }
 
-export function percent(value: number) {
+export function percent(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(value)) return DASH
   return `${value >= 0 ? '+' : ''}${value.toFixed(2)}%`
 }

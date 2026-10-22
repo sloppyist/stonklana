@@ -15,12 +15,12 @@ export type Stock = {
   mark: string
   color: string
   ink: string
-  volume: number
-  marketCap: number
-  liquidity: number
-  pairCount: number
-  change: number
-  price: number
+  volume: number | null
+  marketCap: number | null
+  liquidity: number | null
+  pairCount: number | null
+  change: number | null
+  price: number | null
   memes: string[]
   trend: number[]
 }
@@ -128,14 +128,14 @@ export type StockToken = {
   id: string
   name: string
   symbol: string
-  issuer: 'xStocks' | 'Ondo'
+  issuer: 'xStocks' | 'Ondo' | null
   mark: string
   color: string
   ink: string
-  price: number
-  change: number
-  marketCap: number
-  volume: number
+  price: number | null
+  change: number | null
+  marketCap: number | null
+  volume: number | null
   trend: number[]
 }
 
@@ -240,6 +240,10 @@ export const stockTokens: StockToken[] = [
   },
 ]
 
+function scale(value: number | null, factor: number) {
+  return value === null ? null : value * factor
+}
+
 export function pairedCoins(stock: Stock) {
   return stock.memes.map((name, index) => ({
     name,
@@ -249,9 +253,9 @@ export function pairedCoins(stock: Stock) {
     ink: ['#573B13', '#453160', '#2A4C47', '#454820'][index],
     price: [0.02486, 0.008142, 0.00367, 0.00128][index],
     change: [42.68, 18.34, -5.21, 8.74][index],
-    marketCap: stock.marketCap * [0.45, 0.29, 0.17, 0.09][index],
-    volume: stock.volume * [0.42, 0.31, 0.18, 0.09][index],
-    liquidity: stock.liquidity * [0.4, 0.32, 0.18, 0.1][index],
+    marketCap: scale(stock.marketCap, [0.45, 0.29, 0.17, 0.09][index]),
+    volume: scale(stock.volume, [0.42, 0.31, 0.18, 0.09][index]),
+    liquidity: scale(stock.liquidity, [0.4, 0.32, 0.18, 0.1][index]),
     holders: [8421, 5106, 2940, 1283][index],
     trend: index === 2 ? downward : index === 0 ? upward : sideways,
   }))

@@ -1,6 +1,7 @@
 import { Link } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { isGain, matchesQuery, sortNullsLast } from '@/features/market/numbers'
 import { colors, mono, ui, usd } from '@/constants/theme'
 import { AppFrame } from './app-frame'
 import { pairedCoins, PairedCoin, Stock } from './sample-data'
@@ -23,16 +24,10 @@ export function StonkDetailScreen({ stock }: { stock: Stock }) {
   const [selected, setSelected] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('Market cap')
-  const coins = pairedCoins(stock).sort((a, b) =>
-    sort === '24h volume'
-      ? b.volume - a.volume
-      : sort === 'Liquidity'
-        ? b.liquidity - a.liquidity
-        : b.marketCap - a.marketCap,
+  const coins = sortNullsLast(pairedCoins(stock), (coin) =>
+    sort === '24h volume' ? coin.volume : sort === 'Liquidity' ? coin.liquidity : coin.marketCap,
   )
-  const visible = coins.filter((coin) =>
-    `${coin.name} ${coin.symbol}`.toLowerCase().includes(query.toLowerCase().trim()),
-  )
+  const visible = coins.filter((coin) => matchesQuery(query, coin.name, coin.symbol))
 
   return (
     <AppFrame>
@@ -86,7 +81,7 @@ export function StonkDetailScreen({ stock }: { stock: Stock }) {
             <Text style={{ color: colors.dim, fontSize: 9 }}>7 DAYS · SAMPLE</Text>
           </View>
           <View style={{ marginTop: 10 }}>
-            <Sparkline data={stock.trend} positive={stock.change >= 0} height={108} fill />
+            <Sparkline data={stock.trend} positive={isGain(stock.change)} height={108} fill />
           </View>
           <View style={ui.between}>
             <Text style={{ color: colors.dim, fontSize: 9 }}>7 days ago</Text>

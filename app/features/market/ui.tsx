@@ -1,7 +1,8 @@
 import { PropsWithChildren, useId } from 'react'
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg'
-import { colors, mono, percent, ui } from '@/constants/theme'
+import { isGain } from '@/features/market/numbers'
+import { colors, mono, percent, UNAVAILABLE, ui } from '@/constants/theme'
 
 const iconPaths = {
   arrow: 'M5 12h14m-5-5 5 5-5 5',
@@ -64,18 +65,28 @@ export function Sparkline({
   fill = false,
   height = 40,
 }: {
-  data: number[]
-  positive?: boolean
+  data: readonly number[]
+  /** `null` means the direction is unknown: the line is drawn dim, never green or red. */
+  positive?: boolean | null
   color?: string
   fill?: boolean
   height?: number
 }) {
   const id = useId().replaceAll(':', '')
-  const low = Math.min(...data) - 5
-  const range = Math.max(...data) - low + 5
-  const points = data.map((value, index) => `${(index / (data.length - 1)) * 200},${60 - ((value - low) / range) * 60}`)
-  const stroke = color ?? (positive ? colors.green : colors.red)
-  const path = `M${points.join(' L')}`
+  const series = data.filter((value) => Number.isFinite(value))
+  const stroke = color ?? (positive === null ? colors.dim : positive ? colors.green : colors.red)
+  if (series.length < 2) {
+    return (
+      <Svg width="100%" height={height} viewBox="0 0 200 64" preserveAspectRatio="none">
+        <Path d="M0,32 L200,32" stroke={colors.dim} strokeWidth={2} fill="none" vectorEffect="non-scaling-stroke" />
+      </Svg>
+    )
+  }
+  const min = Math.min(...series)
+  const span = Math.max(...series) - min
+  // Scale to the series itself; a constant series sits on the centre line.
+  const y = (value: number) => (span === 0 ? 32 : 60 - ((value - min) / span) * 56)
+  const path = `M${series.map((value, index) => `${(index / (series.length - 1)) * 200},${y(value)}`).join(' L')}`
   return (
     <Svg width="100%" height={height} viewBox="0 0 200 64" preserveAspectRatio="none">
       <Defs>
@@ -128,11 +139,12 @@ export function TokenMark({
   )
 }
 
-export function Change({ value, small = false }: { value: number; small?: boolean }) {
+export function Change({ value, small = false }: { value: number | null | undefined; small?: boolean }) {
+  const gain = isGain(value)
   return (
     <Text
       style={{
-        color: value >= 0 ? colors.green : colors.red,
+        color: gain === null ? colors.dim : gain ? colors.green : colors.red,
         fontFamily: mono,
         fontSize: small ? 11 : 13,
         fontWeight: '500',
@@ -167,7 +179,9 @@ export function Metric({
   return (
     <View style={{ gap: 8, flex: 1 }}>
       <Text style={[ui.label, light && { color: '#4B6034' }]}>{label}</Text>
-      <Text style={[s.metric, light && { color: colors.ink }]}>{value}</Text>
+      <Text style={[s.metric, light && { color: colors.ink }, value === UNAVAILABLE && { color: colors.dim }]}>
+        {value}
+      </Text>
       {note && <Text style={{ color: light ? '#4B6034' : colors.dim, fontSize: 11 }}>{note}</Text>}
     </View>
   )
