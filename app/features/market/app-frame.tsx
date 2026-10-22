@@ -1,12 +1,18 @@
 import { Link, usePathname } from 'expo-router'
 import { PropsWithChildren, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { colors, ui } from '@/constants/theme'
 import { Action, BrandMark, Icon, Sheet, SolanaMark } from './ui'
 import { useViewportWidth } from './use-viewport-width'
 
-export function AppFrame({ children }: PropsWithChildren) {
+type AppFrameProps = PropsWithChildren<{
+  /** Pull-to-refresh handler supplied by the screen; the frame owns the scroll container. */
+  onRefresh?: () => void | Promise<unknown>
+  refreshing?: boolean
+}>
+
+export function AppFrame({ children, onRefresh, refreshing = false }: AppFrameProps) {
   const width = useViewportWidth()
   const compact = width < 720
   const pathname = usePathname()
@@ -74,6 +80,17 @@ export function AppFrame({ children }: PropsWithChildren) {
         style={{ flex: 1 }}
         contentContainerStyle={[s.content, compact && { paddingHorizontal: 20, paddingTop: 26 }]}
         keyboardShouldPersistTaps="handled"
+        refreshControl={
+          onRefresh ? (
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => void onRefresh()}
+              tintColor={colors.lime}
+              colors={[colors.lime]}
+              progressBackgroundColor={colors.panel}
+            />
+          ) : undefined
+        }
       >
         {children}
         <View style={[s.footer, compact && { alignItems: 'flex-start' }]}>

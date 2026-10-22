@@ -170,18 +170,27 @@ export function Metric({
   value,
   note,
   light = false,
+  loading = false,
 }: {
   label: string
   value: string
   note?: string
   light?: boolean
+  /** Shows a placeholder bar instead of a value while the first snapshot is in flight. */
+  loading?: boolean
 }) {
   return (
     <View style={{ gap: 8, flex: 1 }}>
       <Text style={[ui.label, light && { color: '#4B6034' }]}>{label}</Text>
-      <Text style={[s.metric, light && { color: colors.ink }, value === UNAVAILABLE && { color: colors.dim }]}>
-        {value}
-      </Text>
+      {loading ? (
+        <View style={{ height: 32, justifyContent: 'center' }}>
+          <View style={{ width: '60%', height: 18, borderRadius: 5, backgroundColor: colors.raised }} />
+        </View>
+      ) : (
+        <Text style={[s.metric, light && { color: colors.ink }, value === UNAVAILABLE && { color: colors.dim }]}>
+          {value}
+        </Text>
+      )}
       {note && <Text style={{ color: light ? '#4B6034' : colors.dim, fontSize: 11 }}>{note}</Text>}
     </View>
   )

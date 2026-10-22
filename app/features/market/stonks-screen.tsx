@@ -8,6 +8,15 @@ import type { StonksPayload } from '@/features/snapshot/types'
 import { AppFrame } from './app-frame'
 import { assetMark } from './asset-identity'
 import {
+  EmptyState,
+  ErrorState,
+  Provenance,
+  RefreshFailedStrip,
+  SkeletonBlock,
+  SkeletonRows,
+  useSnapshotView,
+} from './snapshot-state'
+import {
   Change,
   Chips,
   EmptyResults,
@@ -24,6 +33,10 @@ import { useViewportWidth } from './use-viewport-width'
 
 type StockEntry = StonksPayload['stocks'][number]
 
+/** Real rendered row heights (incl. the 1px top border), so skeletons do not reflow into data. */
+const STONK_ROW = 81
+const STONK_ROW_COMPACT = 76
+
 /**
  * Leader rule: the stock with the highest known paired-meme `volume24h`; ties go to the earlier
  * entry in payload order. Stocks without a volume are never chosen over one that has it. If no
@@ -39,16 +52,31 @@ export function StonksScreen() {
   const compact = width < 900
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('24h volume')
-  const { data: snapshot } = useStonks()
+  const { view, pull } = useSnapshotView(useStonks())
+  const snapshot = view.phase === 'ready' ? view.snapshot : undefined
+  const loading = view.phase === 'loading'
   const stocks = useMemo(() => snapshot?.data.stocks ?? [], [snapshot])
   const primary = (stock: StockEntry) =>
     sort === 'Meme market cap' ? stock.memeMarketCap : sort === 'Liquidity' ? stock.liquidity : stock.volume24h
   const ranked = sortNullsLast(stocks, primary)
   const visible = ranked.filter((stock) => matchesQuery(query, stock.stock.name, stock.stock.symbol))
   const leader = selectLeader(stocks)
+  const volumeTotal = sumKnown(stocks.map((stock) => stock.volume24h))
+  const pairTotal = sumKnown(stocks.map((stock) => stock.pairCount))
+  const partial = snapshot ? !snapshot.coverage.complete : false
 
   return (
-    <AppFrame>
+    <AppFrame {...pull}>
+      {view.phase === 'ready' && view.refreshError !== null && (
+        <RefreshFailedStrip
+          what="the stonks board"
+          lastSucceededAt={view.lastSucceededAt}
+          asOf={view.snapshot.observedFrom}
+          onRetry={view.retry}
+          onDismiss={view.dismissStrip}
+          retrying={view.retrying}
+        />
+      )}
       <View style={[s.hero, compact && { flexDirection: 'column', gap: 28 }]}>
         <View style={[s.heroIntro, compact && { gap: 18 }]}>
           <View style={[ui.row, { gap: 10 }]}>
@@ -72,28 +100,51 @@ export function StonksScreen() {
         {leader ? (
           <LeaderCard leader={leader} compact={compact} showOrbit={width >= 360} />
         ) : (
-          <LeaderEmpty compact={compact} />
+          <LeaderEmpty compact={compact} phase={view.phase} />
         )}
       </View>
 
-      <View style={[s.summary, compact && { marginTop: 26, paddingVertical: 20, gap: 12 }]}>
-        <Metric
-          label={compact ? 'MEME VOLUME' : 'PAIRED-MEME VOLUME · 24H'}
-          value={usd(sumKnown(stocks.map((stock) => stock.volume24h)))}
-        />
-        <View style={s.summaryDivider} />
-        <Metric label="MEME PAIRS" value={String(sumKnown(stocks.map((stock) => stock.pairCount)) ?? '—')} />
-        <View style={s.summaryDivider} />
-        <Metric
-          label={compact ? 'STOCKS' : 'STOCKS IN ORBIT'}
-          value={snapshot ? String(stocks.length).padStart(2, '0') : UNAVAILABLE}
-        />
-        {!compact && (
-          <View style={{ alignSelf: 'center' }}>
-            <Pill>ILLUSTRATIVE SNAPSHOT</Pill>
-          </View>
-        )}
-      </View>
+      {view.phase !== 'error' && (
+        <View style={[s.summary, compact && { marginTop: 26, paddingVertical: 20, gap: 12 }]}>
+          {(loading || volumeTotal !== null) && (
+            <>
+              <Metric
+                label={compact ? 'MEME VOLUME' : 'PAIRED-MEME VOLUME · 24H'}
+                value={usd(volumeTotal)}
+                note={partial ? 'Partial total' : undefined}
+                loading={loading}
+              />
+              <View style={s.summaryDivider} />
+            </>
+          )}
+          {(loading || pairTotal !== null) && (
+            <>
+              <Metric
+                label="MEME PAIRS"
+                value={String(pairTotal ?? '—')}
+                note={partial ? 'Partial total' : undefined}
+                loading={loading}
+              />
+              <View style={s.summaryDivider} />
+            </>
+          )}
+          <Metric
+            label={compact ? 'STOCKS' : 'STOCKS IN ORBIT'}
+            value={snapshot ? String(stocks.length).padStart(2, '0') : UNAVAILABLE}
+            loading={loading}
+          />
+          {!compact && (
+            <View style={{ alignSelf: 'center' }}>
+              <Pill>ILLUSTRATIVE SNAPSHOT</Pill>
+            </View>
+          )}
+        </View>
+      )}
+      {snapshot && (
+        <View style={{ marginTop: 14 }}>
+          <Provenance snapshot={snapshot} />
+        </View>
+      )}
 
       <View style={[ui.between, { marginTop: 32, marginBottom: 18, gap: 20 }]}>
         <View style={[ui.row, { gap: 10 }]}>
@@ -118,36 +169,48 @@ export function StonksScreen() {
         {!compact && <Text style={[ui.label, { fontSize: 9 }]}>HIGH TO LOW</Text>}
       </View>
       <View style={s.board}>
-        <View style={[s.tableHeader, compact && { paddingHorizontal: 12 }]}>
-          <Text style={[ui.label, { width: compact ? 25 : 40 }]}>#</Text>
-          <Text style={[ui.label, { flex: 1 }]}>STOCK</Text>
-          {!compact && (
-            <>
-              <Text style={[ui.label, { width: 132 }]}>TOP MEMES</Text>
-              <Text style={[ui.label, s.dataColumn]}>24H VOLUME</Text>
-              <Text style={[ui.label, s.dataColumn]}>MEME MCAP</Text>
-              <Text style={[ui.label, { width: 98, textAlign: 'right' }]}>ACTIVITY · 7D</Text>
-              <View style={{ width: 35 }} />
-            </>
-          )}
-          {compact && <Text style={[ui.label, { textAlign: 'right', fontSize: 9 }]}>{sort.toUpperCase()}</Text>}
-        </View>
-        {visible.map((stock) => (
-          <StockRow
-            key={stock.stock.slug}
-            stock={stock}
-            rank={ranked.indexOf(stock) + 1}
-            compact={compact}
-            value={primary(stock)}
+        {view.phase === 'error' ? (
+          <ErrorState what="the stonks board" onRetry={view.retry} retrying={view.retrying} />
+        ) : snapshot && stocks.length === 0 ? (
+          <EmptyState
+            title="The board is empty"
+            body="No stock has paired memecoins in the current snapshot. This is not an error — check back soon."
           />
-        ))}
-        {snapshot && visible.length === 0 && (
-          <EmptyResults
-            onReset={() => {
-              setQuery('')
-              setSort('24h volume')
-            }}
-          />
+        ) : (
+          <>
+            <View style={[s.tableHeader, compact && { paddingHorizontal: 12 }]}>
+              <Text style={[ui.label, { width: compact ? 25 : 40 }]}>#</Text>
+              <Text style={[ui.label, { flex: 1 }]}>STOCK</Text>
+              {!compact && (
+                <>
+                  <Text style={[ui.label, { width: 132 }]}>TOP MEMES</Text>
+                  <Text style={[ui.label, s.dataColumn]}>24H VOLUME</Text>
+                  <Text style={[ui.label, s.dataColumn]}>MEME MCAP</Text>
+                  <Text style={[ui.label, { width: 98, textAlign: 'right' }]}>ACTIVITY · 7D</Text>
+                  <View style={{ width: 35 }} />
+                </>
+              )}
+              {compact && <Text style={[ui.label, { textAlign: 'right', fontSize: 9 }]}>{sort.toUpperCase()}</Text>}
+            </View>
+            {visible.map((stock) => (
+              <StockRow
+                key={stock.stock.slug}
+                stock={stock}
+                rank={ranked.indexOf(stock) + 1}
+                compact={compact}
+                value={primary(stock)}
+              />
+            ))}
+            {loading && <SkeletonRows rowHeight={compact ? STONK_ROW_COMPACT : STONK_ROW} compact={compact} />}
+            {snapshot && visible.length === 0 && (
+              <EmptyResults
+                onReset={() => {
+                  setQuery('')
+                  setSort('24h volume')
+                }}
+              />
+            )}
+          </>
         )}
       </View>
       <View style={[ui.row, { alignItems: 'flex-start', gap: 9, marginTop: 18 }]}>
@@ -208,7 +271,26 @@ function LeaderCard({ leader, compact, showOrbit }: { leader: StockEntry; compac
 }
 
 /** Shown when the payload has no stocks: nothing to link to, so nothing is claimed. */
-function LeaderEmpty({ compact }: { compact: boolean }) {
+function LeaderEmpty({ compact, phase }: { compact: boolean; phase: 'loading' | 'error' | 'ready' }) {
+  if (phase !== 'ready') {
+    return (
+      <View style={StyleSheet.flatten([s.leaderCard, compact && { width: '100%', minHeight: 230 }])}>
+        <View style={[ui.row, { gap: 7 }]}>
+          <View style={s.leaderDot} />
+          <Text style={s.leaderLabel}>MOST MEME ACTION</Text>
+        </View>
+        {phase === 'loading' ? (
+          <View style={{ marginTop: 24, gap: 14 }}>
+            <SkeletonBlock width="60%" height={26} radius={8} />
+            <SkeletonBlock width="35%" height={12} radius={6} />
+            <SkeletonBlock width="75%" height={38} radius={8} />
+          </View>
+        ) : (
+          <Text style={[s.leaderSymbol, { marginTop: 20 }]}>Unavailable until the data loads.</Text>
+        )}
+      </View>
+    )
+  }
   return (
     <View style={StyleSheet.flatten([s.leaderCard, compact && { width: '100%', minHeight: 230 }])}>
       <View style={[ui.row, { gap: 7 }]}>

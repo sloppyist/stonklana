@@ -12,6 +12,7 @@ export const colors = {
   limeDark: '#1E2915',
   green: '#B7E881',
   red: '#F3A196',
+  amber: '#E9C46A',
   ink: '#17200F',
 }
 
