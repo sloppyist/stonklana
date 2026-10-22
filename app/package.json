@@ -11,45 +11,6 @@
     "wallet-standard",
     "web"
   ],
-  "create-solana-dapp": {
-    "options": {
-      "keep-example": {
-        "default": true,
-        "description": "Keep the example account and network screens",
-        "group": "example",
-        "instructions": [
-          "Verify your Android development environment:",
-          "+npx -y solana-mobile@latest doctor",
-          "Build the Android app locally:",
-          "+{pm} run android",
-          "Remove the example code and start from a blank app:",
-          "+{pm} run reset-project"
-        ]
-      },
-      "reset-project": {
-        "description": "Start from a blank app instead of the example code",
-        "group": "example",
-        "instructions": [
-          "Verify your Android development environment:",
-          "+npx -y solana-mobile@latest doctor",
-          "Build the Android app locally:",
-          "+{pm} run android",
-          "Or run the app on the web:",
-          "+{pm} run web",
-          "Edit app/index.tsx to build your first screen.",
-          "Reach for the wallet with useWallet() from @/features/wallet/use-wallet — it works on Android and on web."
-        ],
-        "run": "reset-project -- --yes"
-      }
-    },
-    "skills": [
-      "https://github.com/solana-foundation/solana-dev-skill",
-      "https://github.com/solana-mobile/solana-mobile-dev-skill"
-    ],
-    "versions": {
-      "adb": "33.0.0"
-    }
-  },
   "main": "./index.js",
   "version": "1.0.0",
   "scripts": {
