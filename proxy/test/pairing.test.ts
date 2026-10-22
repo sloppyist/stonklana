@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   CANONICAL_DENYLIST,
+  impersonatesCanonical,
   defaultPairingConfig,
   findCandidates,
   isSuspectPool,
@@ -148,6 +149,17 @@ describe('candidate discovery', () => {
     expect(findCandidates(pools, wrappers, { ...cfg, minLiquidityUsd: 10_000 }).candidates).toHaveLength(0)
   })
 
+  it('flags a canonical symbol on a different mint, case-insensitively, and never the canonical mint itself', () => {
+    const canonicalUsdc = Object.keys(CANONICAL_DENYLIST).find((m) => CANONICAL_DENYLIST[m] === 'USDC') as string
+    expect(impersonatesCanonical(addr('Mm', 40), 'USDC')).toBe(true)
+    expect(impersonatesCanonical(addr('Mm', 40), ' usdt ')).toBe(true)
+    expect(impersonatesCanonical(addr('Mm', 40), 'Wsol')).toBe(true)
+    expect(impersonatesCanonical(addr('Mm', 40), 'jitosol')).toBe(true)
+    expect(impersonatesCanonical(addr('Mm', 40), 'PEPE')).toBe(false)
+    expect(impersonatesCanonical(addr('Mm', 40), null)).toBe(false)
+    expect(impersonatesCanonical(canonicalUsdc, 'USDC')).toBe(false) // canonical assets match on mint
+  })
+
   it('the denylist holds only valid, distinct mints', () => {
     const mints = Object.keys(CANONICAL_DENYLIST)
     expect(new Set(mints).size).toBe(mints.length)
@@ -165,6 +177,7 @@ describe('the membership run (slow loop)', () => {
     const capped = addr('Mm', 24) // more than 200 pools
     const established = addr('Mm', 25) // has a CoinGecko id outside the meme categories
     const knownMeme = addr('Mm', 26) // has a CoinGecko id inside a meme category
+    const fakeUsdc = addr('Mm', 27) // a "usdc" lookalike on a non-canonical mint, with a qualifying pool
     for (const m of [win, loser, both, tie, capped, established, knownMeme]) gt.tokens.set(m, token(m))
     gt.tokens.set(established, token(established, { coingeckoCoinId: 'some-defi' }))
     gt.tokens.set(knownMeme, token(knownMeme, { coingeckoCoinId: 'real-meme', marketCapUsd: 5_000_000 }))
@@ -180,16 +193,18 @@ describe('the membership run (slow loop)', () => {
     for (let i = 0; i < 200; i += 1) gt.add(pool(addr('Pq', 100 + i), capped, i === 0 ? MINTS.SPCXX : MINTS.SOL, i === 0 ? 50_000 : 100 + i, 10))
     gt.add(pool(addr('Pq', 26), established, MINTS.SPCXX, 20_000, 100))
     gt.add(pool(addr('Pq', 27), knownMeme, MINTS.SPCXX, 20_000, 100))
+    gt.tokens.set(fakeUsdc, token(fakeUsdc, { symbol: 'usdc' }))
+    gt.add(pool(addr('Pq', 29), fakeUsdc, MINTS.SPCXX, 20_000, 100))
     gt.add(pool(addr('Pq', 28), MINTS.SPCXX, MINTS.USDC, 4_000_000, 900_000))
     const cg = new FakeCg()
     cg.categories.set('meme-token', [marketRow('real-meme', 'real-meme-page')])
     const store = new MembershipStore()
     const state = await runMembership({ map: pairingMap(), gt, coingecko: cg, store, config: {}, now: () => new Date('2026-10-22T10:00:00Z') })
-    return { gt, cg, store, state, win, loser, both, tie, capped, established, knownMeme }
+    return { gt, cg, store, state, win, loser, both, tie, capped, established, knownMeme, fakeUsdc }
   }
 
   it('assigns each qualifying mint once, breaks ties by address, and excludes what cannot be verified', async () => {
-    const { state, win, loser, both, tie, capped, established, knownMeme } = await scenario()
+    const { state, win, loser, both, tie, capped, established, knownMeme, fakeUsdc } = await scenario()
     const by = new Map(state.entries.map((e) => [e.mint, e]))
     expect(new Set(state.entries.map((e) => e.mint)).size).toBe(state.entries.length)
     expect(by.get(win)).toMatchObject({ stockSlug: 'spacex', candidateSide: 'base' })
@@ -199,7 +214,8 @@ describe('the membership run (slow loop)', () => {
     expect(by.has(capped)).toBe(false) // wrapper pool is biggest but coverage is incomplete
     expect(by.has(established)).toBe(false)
     expect(by.get(knownMeme)).toMatchObject({ stockSlug: 'spacex', coingeckoId: 'real-meme', coingeckoUrl: 'https://www.coingecko.com/en/coins/real-meme-page' })
-    expect(state.candidates).toMatchObject({ unverified: 1, lostLargestPool: 1, classifiedOut: 1, qualified: 4, denylisted: 1 })
+    expect(state.candidates).toMatchObject({ unverified: 1, lostLargestPool: 1, classifiedOut: 1, impersonators: 1, qualified: 4, denylisted: 1 })
+    expect(by.has(fakeUsdc)).toBe(false) // symbol of a canonical asset on the wrong mint
     expect(state.classification.categoriesAvailable).toBe(true)
   })
 

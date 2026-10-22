@@ -260,6 +260,12 @@ export async function buildStonks(deps: StonksDeps): Promise<BuiltStonks | null>
       `${plural(member.candidates.unverified, 'candidate')} excluded: the largest-pool test could not be verified (more than 200 pools, or the pool listing failed).`,
     )
   }
+  const impersonators = member.candidates.impersonators ?? 0 // absent in membership files written before this rule
+  if (impersonators > 0) {
+    notes.push(
+      `${plural(impersonators, 'token')} excluded for carrying the symbol of a canonical asset (USDC, SOL and similar) on a different mint.`,
+    )
+  }
   const outliers = suspectPools + member.candidates.outlierPoolsIgnored
   if (outliers > 0) {
     notes.push(

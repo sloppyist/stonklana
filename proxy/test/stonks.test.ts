@@ -189,7 +189,7 @@ describe('the Stonks list and detail snapshots', () => {
   it('publishes coverage: the unverified count, the shortfalls and the paired-pool and back-cast disclosures', async () => {
     const m = addr('Mm', 45)
     const e = await env([entry(m, 'spacex', MINTS.SPCXX, addr('Pq', 45))], {
-      candidates: { ...emptyMembershipState().candidates, floorUsd: 5000, unverified: 3, qualified: 1 },
+      candidates: { ...emptyMembershipState().candidates, floorUsd: 5000, unverified: 3, impersonators: 2, qualified: 1 },
       wrappers: { universe: 7, eligible: 9, limit: 4, scanned: 4, truncated: ['SPCXx'], failed: [], scannedMints: [MINTS.SPCXX] },
     })
     e.gt.add(pool(addr('Pq', 45), m, MINTS.SPCXX, 8_000, 500))
@@ -202,6 +202,7 @@ describe('the Stonks list and detail snapshots', () => {
     expect(notes).toMatch(/4 of 9 wrappers/)
     expect(notes).toMatch(/200 pools per token; SPCXx/)
     expect(notes).toMatch(/3 candidates excluded/)
+    expect(notes).toMatch(/2 tokens excluded for carrying the symbol of a canonical asset/)
     expect(notes).toMatch(/paired-pool metrics\), not all-market/)
     expect(notes).toMatch(/Token market cap is unknown for 1 of 1/)
     expect(notes).toMatch(/at least \$5,000/)

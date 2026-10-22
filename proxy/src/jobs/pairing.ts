@@ -74,6 +74,19 @@ export const CANONICAL_DENYLIST: Readonly<Record<string, string>> = {
   '6DNSN2BJsaPFdFFc1zP37kkeNe4Usc1Sqkzr9C9vPWcU': 'tBTC',
 }
 
+/**
+ * Symbols a memecoin cannot use: canonical assets are identified by mint, so a token carrying one
+ * of these symbols on any OTHER mint is an impersonator (spike D2: 32 lookalike "USDC" tokens) and
+ * is excluded, not paired. Case-insensitive; the denylist's own symbols plus SOL / WSOL.
+ */
+export const IMPERSONATED_SYMBOLS: ReadonlySet<string> = new Set(
+  [...Object.values(CANONICAL_DENYLIST), 'SOL', 'WSOL'].map((symbol) => symbol.toLowerCase()),
+)
+
+export function impersonatesCanonical(mint: string, symbol: string | null): boolean {
+  return symbol !== null && !(mint in CANONICAL_DENYLIST) && IMPERSONATED_SYMBOLS.has(symbol.trim().toLowerCase())
+}
+
 /** A pool with a huge reserve and next to no volume: reserve figures like that are artefacts, not liquidity. */
 export function isSuspectPool(pool: Pick<PoolStats, 'reserveUsd' | 'volume24hUsd'>, cfg: PairingConfig): boolean {
   if (pool.reserveUsd === null || pool.volume24hUsd === null) return false
@@ -226,6 +239,8 @@ export type MembershipState = {
     denylisted: number
     outlierPoolsIgnored: number
     classifiedOut: number
+    /** Counterparties excluded for carrying a canonical asset's symbol on a different mint. */
+    impersonators: number
     noTokenRecord: number
     verified: number
     lostLargestPool: number
@@ -252,6 +267,7 @@ export const emptyMembershipState = (): MembershipState => ({
     denylisted: 0,
     outlierPoolsIgnored: 0,
     classifiedOut: 0,
+    impersonators: 0,
     noTokenRecord: 0,
     verified: 0,
     lostLargestPool: 0,
@@ -447,12 +463,17 @@ export async function runMembership(deps: MembershipDeps): Promise<MembershipSta
   }
 
   let classifiedOut = 0
+  let impersonators = 0
   let noTokenRecord = 0
   const toVerify: Candidate[] = []
   for (const candidate of found.candidates) {
     const token = tokenByMint.get(candidate.mint)
     if (!token) {
       noTokenRecord += 1
+      continue
+    }
+    if (impersonatesCanonical(candidate.mint, token.symbol)) {
+      impersonators += 1
       continue
     }
     // Rule 3: no CoinGecko id, or the id is in a meme category. If the category list is unavailable
@@ -526,6 +547,7 @@ export async function runMembership(deps: MembershipDeps): Promise<MembershipSta
       denylisted: found.denylisted,
       outlierPoolsIgnored: outlierPools,
       classifiedOut,
+      impersonators,
       noTokenRecord,
       verified: toVerify.length - unverified,
       lostLargestPool: lost,
@@ -548,6 +570,7 @@ export async function runMembership(deps: MembershipDeps): Promise<MembershipSta
     lost,
     unverified,
     classifiedOut,
+    impersonators,
     requests,
     durationMs: state.durationMs,
   })
