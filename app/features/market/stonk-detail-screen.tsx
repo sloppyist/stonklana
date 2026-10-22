@@ -9,6 +9,16 @@ import type { AssetRef, StonkDetailPayload } from '@/features/snapshot/types'
 import { AppFrame } from './app-frame'
 import { AssetLogo } from './asset-logo'
 import { ExternalLink, linkTarget } from './external-link'
+import {
+  EmptyState,
+  ErrorState,
+  Provenance,
+  RefreshFailedStrip,
+  SkeletonBlock,
+  SkeletonRows,
+  useSnapshotView,
+  type SnapshotView,
+} from './snapshot-state'
 import { Change, Chips, EmptyResults, Icon, Metric, Pill, SearchField, SolanaMark, Sparkline, TokenMark } from './ui'
 import { useViewportWidth } from './use-viewport-width'
 
@@ -17,12 +27,76 @@ type Coin = StonkDetailPayload['coins'][number]
 /** The contract caps `coins` at the top 50 by market cap; the screen never shows more. */
 export const MAX_COINS = 50
 
+/** Real rendered row heights (incl. the 1px top border), so skeletons do not reflow into data. */
+const MEME_ROW = 82
+const MEME_ROW_COMPACT = 118
+
+type PullProps = { onRefresh: () => Promise<void>; refreshing: boolean }
+
 export function StonkDetailScreen({ slug }: { slug: string }) {
-  const { data: snapshot, error } = useStonkDetail(slug)
-  if (snapshot) return <StonkDetail key={slug} detail={snapshot.data} />
-  if (error instanceof SnapshotNotFoundError) return <NotFound />
-  // Loading and failure states belong to the data-lifecycle ticket; until then, just the frame.
-  return <AppFrame>{null}</AppFrame>
+  const query = useStonkDetail(slug)
+  const { view, pull } = useSnapshotView(query)
+  if (view.phase === 'ready') return <StonkDetail key={slug} detail={view.snapshot.data} view={view} pull={pull} />
+  if (query.error instanceof SnapshotNotFoundError) return <NotFound />
+  return <DetailPlaceholder view={view} pull={pull} />
+}
+
+/** Cold load or cold failure: the frame and back-link render; rows are skeletons or an error state. */
+function DetailPlaceholder({ view, pull }: { view: SnapshotView<StonkDetailPayload>; pull: PullProps }) {
+  const compact = useViewportWidth() < 900
+  return (
+    <AppFrame {...pull}>
+      <BackLink name={null} />
+      {view.phase === 'error' ? (
+        <ErrorState what="this stock" onRetry={view.retry} retrying={view.retrying} />
+      ) : (
+        <>
+          <View style={[ui.row, { gap: 16 }]}>
+            <SkeletonBlock width={compact ? 58 : 68} height={compact ? 58 : 68} radius={compact ? 29 : 34} />
+            <View style={{ gap: 12 }}>
+              <SkeletonBlock width={compact ? 180 : 260} height={compact ? 30 : 38} radius={8} />
+              <SkeletonBlock width={160} height={12} />
+            </View>
+          </View>
+          <View style={[s.overview, compact && { flexDirection: 'column' }]}>
+            <View style={[s.chartCard, compact && { padding: 18 }]}>
+              <View style={[ui.row, { gap: compact ? 10 : 28 }]}>
+                <Metric label="MEME MCAP" value="" loading />
+                <Metric label="24H VOLUME" value="" loading />
+                <Metric label="LIQUIDITY" value="" loading />
+              </View>
+            </View>
+          </View>
+          <View style={[s.table, { marginTop: 32 }]}>
+            <SkeletonRows rowHeight={compact ? MEME_ROW_COMPACT : MEME_ROW} compact={compact} />
+          </View>
+        </>
+      )}
+    </AppFrame>
+  )
+}
+
+function BackLink({ name }: { name: string | null }) {
+  return (
+    <View style={[ui.row, { gap: 9, marginTop: -9, marginBottom: 22 }]}>
+      <Link href="/" asChild>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="Back to stonks"
+          style={StyleSheet.flatten([ui.row, { gap: 8, minHeight: 44 }])}
+        >
+          <Icon name="back" size={16} />
+          <Text style={{ color: colors.muted, fontSize: 12 }}>Stonks</Text>
+        </Pressable>
+      </Link>
+      {name !== null && (
+        <>
+          <Text style={{ color: colors.dim, fontSize: 12 }}>/</Text>
+          <Text style={{ color: colors.text, fontSize: 12 }}>{name}</Text>
+        </>
+      )}
+    </View>
+  )
 }
 
 function NotFound() {
@@ -43,7 +117,15 @@ function NotFound() {
   )
 }
 
-function StonkDetail({ detail }: { detail: StonkDetailPayload }) {
+function StonkDetail({
+  detail,
+  view,
+  pull,
+}: {
+  detail: StonkDetailPayload
+  view: Extract<SnapshotView<StonkDetailPayload>, { phase: 'ready' }>
+  pull: PullProps
+}) {
   const { stock } = detail
   const compact = useViewportWidth() < 900
   const [query, setQuery] = useState('')
@@ -54,23 +136,29 @@ function StonkDetail({ detail }: { detail: StonkDetailPayload }) {
   )
   const visible = coins.filter((coin) => matchesQuery(query, coin.coin.name, coin.coin.symbol))
   const hidden = Math.max(detail.totalPaired - capped.length, 0)
+  const partial = !view.snapshot.coverage.complete
+  // Aggregates with no valid inputs are omitted rather than shown as zero or "Unavailable".
+  const totals = (
+    [
+      ['MEME MCAP', detail.memeMarketCap],
+      ['24H VOLUME', detail.volume24h],
+      ['LIQUIDITY', detail.liquidity],
+    ] as const
+  ).filter(([, value]) => value !== null)
 
   return (
-    <AppFrame>
-      <View style={[ui.row, { gap: 9, marginTop: -9, marginBottom: 22 }]}>
-        <Link href="/" asChild>
-          <Pressable
-            accessibilityRole="link"
-            accessibilityLabel="Back to stonks"
-            style={StyleSheet.flatten([ui.row, { gap: 8, minHeight: 44 }])}
-          >
-            <Icon name="back" size={16} />
-            <Text style={{ color: colors.muted, fontSize: 12 }}>Stonks</Text>
-          </Pressable>
-        </Link>
-        <Text style={{ color: colors.dim, fontSize: 12 }}>/</Text>
-        <Text style={{ color: colors.text, fontSize: 12 }}>{stock.name}</Text>
-      </View>
+    <AppFrame {...pull}>
+      {view.refreshError !== null && (
+        <RefreshFailedStrip
+          what={stock.name}
+          lastSucceededAt={view.lastSucceededAt}
+          asOf={view.snapshot.observedFrom}
+          onRetry={view.retry}
+          onDismiss={view.dismissStrip}
+          retrying={view.retrying}
+        />
+      )}
+      <BackLink name={stock.name} />
       <View style={[ui.between, { gap: 20 }, compact && { flexDirection: 'column', alignItems: 'flex-start' }]}>
         <View style={[ui.row, { gap: 16 }]}>
           <AssetLogo asset={stock} size={compact ? 58 : 68} />
@@ -96,10 +184,15 @@ function StonkDetail({ detail }: { detail: StonkDetailPayload }) {
       </View>
       <View style={[s.overview, compact && { flexDirection: 'column' }]}>
         <View style={[s.chartCard, compact && { padding: 18 }]}>
-          <View style={[ui.row, { gap: compact ? 10 : 28 }]}>
-            <Metric label="MEME MCAP" value={usd(detail.memeMarketCap)} />
-            <Metric label="24H VOLUME" value={usd(detail.volume24h)} />
-            <Metric label="LIQUIDITY" value={usd(detail.liquidity)} />
+          {totals.length > 0 && (
+            <View style={[ui.row, { gap: compact ? 10 : 28 }]}>
+              {totals.map(([label, value]) => (
+                <Metric key={label} label={label} value={usd(value)} note={partial ? 'Partial total' : undefined} />
+              ))}
+            </View>
+          )}
+          <View style={{ marginTop: totals.length > 0 ? 18 : 0 }}>
+            <Provenance snapshot={view.snapshot} />
           </View>
           <View style={[ui.rule, { marginVertical: 22 }]} />
           <View style={ui.between}>
@@ -194,7 +287,14 @@ function StonkDetail({ detail }: { detail: StonkDetailPayload }) {
         {visible.map((coin) => (
           <MemeRow key={coin.coin.slug} coin={coin} stock={stock} compact={compact} />
         ))}
-        {!visible.length && <EmptyResults onReset={() => setQuery('')} />}
+        {detail.coins.length === 0 ? (
+          <EmptyState
+            title="No paired memecoins indexed yet"
+            body="No memecoin currently pairs its main liquidity with this stock’s token. This is not an error."
+          />
+        ) : (
+          !visible.length && <EmptyResults onReset={() => setQuery('')} />
+        )}
         {hidden > 0 && (
           <View style={s.capNote}>
             <Text style={{ color: colors.muted, fontSize: 11 }}>

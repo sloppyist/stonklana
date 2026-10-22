@@ -1,0 +1,250 @@
+import type { ReactNode } from 'react'
+import { act, render, screen, waitFor } from '@testing-library/react-native'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { SnapshotTransportProvider } from '@/features/snapshot/hooks'
+import { envelope, stonkDetailPayload, stonksPayload, tokenizedStocksPayload } from '@/features/snapshot/fixtures'
+import type { Coverage } from '@/features/snapshot/types'
+import { renderWithProviders } from '@/test/test-utils'
+import { CoverageNotes, formatClock, freshness, ProvenanceLine, STALE_AFTER_MS } from './snapshot-state'
+import { StocksScreen } from './stocks-screen'
+import { StonkDetailScreen } from './stonk-detail-screen'
+import { StonksScreen } from './stonks-screen'
+
+const focused = vi.hoisted(() => ({ value: true }))
+vi.mock('@/features/snapshot/use-screen-focused', () => ({ useScreenFocused: () => focused.value }))
+vi.mock('./app-frame', () => ({ AppFrame: ({ children }: { children: ReactNode }) => children }))
+vi.mock('expo-router', () => ({ Link: ({ children }: { children: ReactNode }) => children }))
+
+const observed = Date.parse('2026-10-01T12:00:00.000Z')
+const iso = (ms: number) => new Date(ms).toISOString()
+const asOf = `As of ${formatClock(observed)}`
+
+afterEach(() => {
+  vi.useRealTimers()
+  focused.value = true
+})
+
+describe('freshness', () => {
+  it('is fresh up to the threshold, stale past it, and unknown without a usable observation', () => {
+    expect(freshness(iso(observed), observed + STALE_AFTER_MS).kind).toBe('fresh')
+    expect(freshness(iso(observed), observed + STALE_AFTER_MS + 1).kind).toBe('stale')
+    expect(freshness(null, observed).kind).toBe('unknown')
+    expect(freshness('not a date', observed).kind).toBe('unknown')
+  })
+})
+
+describe('ProvenanceLine on a fake clock', () => {
+  it('goes stale by itself as time passes, and clears when fresher data arrives', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    vi.setSystemTime(observed + 30_000)
+    const view = await render(<ProvenanceLine observedFrom={iso(observed)} />)
+    expect(screen.getByText(asOf)).toBeTruthy()
+    expect(screen.queryByLabelText(/^STALE/)).toBeNull()
+
+    await act(async () => {
+      vi.advanceTimersByTime(90_000) // 120s old: at the threshold, not past it
+    })
+    expect(screen.queryByLabelText(/^STALE/)).toBeNull()
+
+    await act(async () => {
+      vi.advanceTimersByTime(2_000)
+    })
+    expect(screen.getByLabelText('STALE · 2M OLD')).toBeTruthy()
+    // The "as of" time still reads the original observation, not the clock.
+    expect(screen.getByText(asOf)).toBeTruthy()
+
+    await act(async () => {
+      vi.advanceTimersByTime(60_000)
+    })
+    expect(screen.getByLabelText('STALE · 3M OLD')).toBeTruthy()
+
+    await view.rerender(<ProvenanceLine observedFrom={iso(Date.now() - 1_000)} />)
+    expect(screen.queryByLabelText(/^STALE/)).toBeNull()
+  })
+
+  it('labels an unknown source age as unknown, never as fresh', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    vi.setSystemTime(observed)
+    await render(<ProvenanceLine observedFrom={null} />)
+    expect(screen.getByText('Data age unknown')).toBeTruthy()
+    expect(screen.getByLabelText('AGE UNKNOWN')).toBeTruthy()
+    expect(screen.queryByText(/^As of/)).toBeNull()
+  })
+})
+
+describe('CoverageNotes', () => {
+  const partial: Coverage = {
+    complete: false,
+    notes: ['GeckoTerminal pool pages 3-5 timed out.', 'Volume excludes Raydium CLMM pools.'],
+    unverifiedPairings: 4,
+  }
+
+  it('renders every note verbatim when coverage is incomplete', async () => {
+    await render(<CoverageNotes coverage={partial} />)
+    for (const note of partial.notes) expect(screen.getByText(note)).toBeTruthy()
+    expect(screen.getByText(/4 UNVERIFIED PAIRINGS EXCLUDED/)).toBeTruthy()
+  })
+
+  it('renders nothing when coverage is complete', async () => {
+    await render(<CoverageNotes coverage={{ complete: true, notes: ['ignored'], unverifiedPairings: 0 }} />)
+    expect(screen.queryByTestId('coverage-notes')).toBeNull()
+    expect(screen.queryByText('ignored')).toBeNull()
+  })
+})
+
+function transportFor(
+  payload: unknown,
+  meta: { observedFrom: string | null; coverage?: Coverage },
+  counter?: { calls: number },
+) {
+  return {
+    fetchSnapshot: async (path: string) => {
+      if (counter) counter.calls += 1
+      return JSON.parse(
+        JSON.stringify({
+          ...envelope(path, payload, { generatedAt: iso(observed), observedFrom: meta.observedFrom }),
+          ...(meta.coverage ? { coverage: meta.coverage } : {}),
+        }),
+      )
+    },
+  }
+}
+
+const partialCoverage: Coverage = {
+  complete: false,
+  notes: ['Only 41 of 60 candidate pools were checked.'],
+  unverifiedPairings: 2,
+}
+
+describe('screens show provenance', () => {
+  it('goes stale on the ticking clock without any new fetch, on a screen left open', async () => {
+    focused.value = false // an unfocused screen does not poll, so any change is the clock's doing
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    vi.setSystemTime(observed + 10_000)
+    const counter = { calls: 0 }
+    await renderWithProviders(
+      <SnapshotTransportProvider transport={transportFor(stonksPayload(), { observedFrom: iso(observed) }, counter)}>
+        <StonksScreen />
+      </SnapshotTransportProvider>,
+    )
+    // Only the interval and Date are faked, so the request settles on real timers.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    })
+    expect(screen.getByText(asOf)).toBeTruthy()
+    expect(screen.queryByLabelText(/^STALE/)).toBeNull()
+    const fetched = counter.calls
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(115_000)
+    })
+    expect(screen.getByLabelText(/^STALE/)).toBeTruthy()
+    expect(counter.calls).toBe(fetched)
+  })
+
+  it('shows the as-of time and unknown age on all three screens', async () => {
+    const screens = [
+      [<StonksScreen key="a" />, stonksPayload()],
+      [<StocksScreen key="b" />, tokenizedStocksPayload(iso(observed))],
+      [<StonkDetailScreen key="c" slug="spacex" />, stonkDetailPayload('spacex')],
+    ] as const
+    for (const [element, payload] of screens) {
+      const known = await renderWithProviders(
+        <SnapshotTransportProvider transport={transportFor(payload, { observedFrom: iso(observed) })}>
+          {element}
+        </SnapshotTransportProvider>,
+      )
+      await waitFor(() => expect(screen.getByText(asOf)).toBeTruthy()).catch((e) => {
+        console.log('FAILED', (element.type as { name: string }).name)
+        throw e
+      })
+      await known.unmount()
+      const unknown = await renderWithProviders(
+        <SnapshotTransportProvider transport={transportFor(payload, { observedFrom: null })}>
+          {element}
+        </SnapshotTransportProvider>,
+      )
+      await waitFor(() => expect(screen.getByText('Data age unknown')).toBeTruthy())
+      expect(screen.queryByText(/^As of/)).toBeNull()
+      await unknown.unmount()
+    }
+  })
+
+  it('renders coverage notes verbatim and labels partial totals on the Stonks and Tokenized Stocks screens', async () => {
+    const stonks = await renderWithProviders(
+      <SnapshotTransportProvider
+        transport={transportFor(stonksPayload(), { observedFrom: iso(observed), coverage: partialCoverage })}
+      >
+        <StonksScreen />
+      </SnapshotTransportProvider>,
+    )
+    await waitFor(() => expect(screen.getByText(partialCoverage.notes[0])).toBeTruthy())
+    expect(screen.getAllByText('Partial total').length).toBeGreaterThan(0)
+    await stonks.unmount()
+
+    await renderWithProviders(
+      <SnapshotTransportProvider
+        transport={transportFor(tokenizedStocksPayload(iso(observed)), {
+          observedFrom: iso(observed),
+          coverage: partialCoverage,
+        })}
+      >
+        <StocksScreen />
+      </SnapshotTransportProvider>,
+    )
+    await waitFor(() => expect(screen.getByText(partialCoverage.notes[0])).toBeTruthy())
+    expect(screen.getAllByText(/Partial total · /).length).toBeGreaterThan(0)
+  })
+
+  it('shows no coverage block and no partial labels for complete coverage', async () => {
+    await renderWithProviders(
+      <SnapshotTransportProvider transport={transportFor(stonksPayload(), { observedFrom: iso(observed) })}>
+        <StonksScreen />
+      </SnapshotTransportProvider>,
+    )
+    await waitFor(() => expect(screen.getByText(asOf)).toBeTruthy())
+    expect(screen.queryByTestId('coverage-notes')).toBeNull()
+    expect(screen.queryByText('Partial total')).toBeNull()
+  })
+
+  it('omits totals that have no valid inputs rather than showing zero', async () => {
+    const tokens = tokenizedStocksPayload(iso(observed))
+    tokens.totals = { marketCap: null, volume24h: 250_000_000 }
+    const first = await renderWithProviders(
+      <SnapshotTransportProvider transport={transportFor(tokens, { observedFrom: iso(observed) })}>
+        <StocksScreen />
+      </SnapshotTransportProvider>,
+    )
+    await waitFor(() => expect(screen.getByText('$250.0M')).toBeTruthy())
+    expect(screen.queryByText('TOKEN MARKET CAP')).toBeNull()
+    expect(screen.getByText('24H VOLUME')).toBeTruthy()
+    expect(screen.queryByText('$0.00')).toBeNull()
+    await first.unmount()
+
+    const stonks = stonksPayload()
+    stonks.stocks = stonks.stocks.map((entry) => ({ ...entry, volume24h: null }))
+    const second = await renderWithProviders(
+      <SnapshotTransportProvider transport={transportFor(stonks, { observedFrom: iso(observed) })}>
+        <StonksScreen />
+      </SnapshotTransportProvider>,
+    )
+    await waitFor(() => expect(screen.getByText(asOf)).toBeTruthy())
+    expect(screen.queryByText(/^MEME VOLUME$/)).toBeNull()
+    await second.unmount()
+
+    // The wide table header repeats these labels, so compare label counts with and without the total.
+    const counts: number[] = []
+    for (const memeMarketCap of [123_000_000, null]) {
+      const detail = { ...stonkDetailPayload('spacex')!, memeMarketCap }
+      const view = await renderWithProviders(
+        <SnapshotTransportProvider transport={transportFor(detail, { observedFrom: iso(observed) })}>
+          <StonkDetailScreen slug="spacex" />
+        </SnapshotTransportProvider>,
+      )
+      await waitFor(() => expect(screen.getByText(asOf)).toBeTruthy())
+      counts.push(screen.queryAllByText('MEME MCAP').length)
+      await view.unmount()
+    }
+    expect(counts[1]).toBe(counts[0] - 1)
+  })
+})

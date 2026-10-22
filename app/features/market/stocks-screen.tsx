@@ -7,9 +7,14 @@ import type { TokenizedStock } from '@/features/snapshot/types'
 import { AppFrame } from './app-frame'
 import { AssetLogo } from './asset-logo'
 import { ExternalLink, linkTarget } from './external-link'
+import { EmptyState, ErrorState, Provenance, RefreshFailedStrip, SkeletonRows, useSnapshotView } from './snapshot-state'
 import { distinctIssuers, premiumPercent, selectHighlights, sessionLabels } from './tokenized-stocks'
 import { Change, Chips, EmptyResults, Icon, Metric, SearchField, Sheet, SolanaMark, Sparkline } from './ui'
 import { useViewportWidth } from './use-viewport-width'
+
+/** Real rendered row heights (incl. the 1px top border), so skeletons do not reflow into data. */
+const TOKEN_ROW = 79
+const TOKEN_ROW_COMPACT = 103
 
 export function StocksScreen() {
   const compact = useViewportWidth() < 900
@@ -17,8 +22,11 @@ export function StocksScreen() {
   const [issuer, setIssuer] = useState('All issuers')
   const [sort, setSort] = useState('Market cap')
   const [showSort, setShowSort] = useState(false)
-  const { data: snapshot } = useTokenizedStocks()
+  const { view, pull } = useSnapshotView(useTokenizedStocks())
+  const snapshot = view.phase === 'ready' ? view.snapshot : undefined
+  const loading = view.phase === 'loading'
   const payload = snapshot?.data
+  const partial = snapshot ? !snapshot.coverage.complete : false
   const tokens = payload?.tokens
   const all = useMemo(() => tokens ?? [], [tokens])
   const issuers = useMemo(() => distinctIssuers(all), [all])
@@ -41,7 +49,17 @@ export function StocksScreen() {
   )
 
   return (
-    <AppFrame>
+    <AppFrame {...pull}>
+      {view.phase === 'ready' && view.refreshError !== null && (
+        <RefreshFailedStrip
+          what="the tokenized stocks"
+          lastSucceededAt={view.lastSucceededAt}
+          asOf={view.snapshot.observedFrom}
+          onRetry={view.retry}
+          onDismiss={view.dismissStrip}
+          retrying={view.retrying}
+        />
+      )}
       <View style={[ui.row, { gap: 8, marginBottom: 18 }]}>
         <SolanaMark />
         <Text style={ui.label}>EQUITIES, REIMAGINED ON-CHAIN</Text>
@@ -61,20 +79,51 @@ export function StocksScreen() {
         Familiar companies. A different way to explore them.{compact ? '\n' : ' '}Discover their tokenized counterparts
         in one place.
       </Text>
-      <View style={[s.stats, compact && { flexWrap: 'wrap', gap: 24, padding: 22 }]}>
-        <View style={compact ? { width: '43%' } : { flex: 1 }}>
-          <Metric label="TOKEN MARKET CAP" value={usd(payload?.totals.marketCap)} note="Solana sample collection" />
+      {view.phase !== 'error' && (
+        <View style={[s.stats, compact && { flexWrap: 'wrap', gap: 24, padding: 22 }]}>
+          {(loading || payload?.totals.marketCap != null) && (
+            <View style={compact ? { width: '43%' } : { flex: 1 }}>
+              <Metric
+                label="TOKEN MARKET CAP"
+                value={usd(payload?.totals.marketCap)}
+                note={partial ? 'Partial total · Solana sample collection' : 'Solana sample collection'}
+                loading={loading}
+              />
+            </View>
+          )}
+          {(loading || payload?.totals.volume24h != null) && (
+            <View style={compact ? { width: '43%' } : { flex: 1 }}>
+              <Metric
+                label="24H VOLUME"
+                value={usd(payload?.totals.volume24h)}
+                note={partial ? 'Partial total · Across listed tokens' : 'Across listed tokens'}
+                loading={loading}
+              />
+            </View>
+          )}
+          <View style={compact ? { width: '43%' } : { flex: 0.8 }}>
+            <Metric
+              label="STOCK TOKENS"
+              value={count(payload && all.length)}
+              note="Illustrative listings"
+              loading={loading}
+            />
+          </View>
+          <View style={compact ? { width: '43%' } : { flex: 0.7 }}>
+            <Metric
+              label="ISSUERS"
+              value={count(payload && issuers.length)}
+              note={issuers.join(' & ')}
+              loading={loading}
+            />
+          </View>
         </View>
-        <View style={compact ? { width: '43%' } : { flex: 1 }}>
-          <Metric label="24H VOLUME" value={usd(payload?.totals.volume24h)} note="Across listed tokens" />
+      )}
+      {snapshot && (
+        <View style={{ marginTop: 14 }}>
+          <Provenance snapshot={snapshot} />
         </View>
-        <View style={compact ? { width: '43%' } : { flex: 0.8 }}>
-          <Metric label="STOCK TOKENS" value={count(payload && all.length)} note="Illustrative listings" />
-        </View>
-        <View style={compact ? { width: '43%' } : { flex: 0.7 }}>
-          <Metric label="ISSUERS" value={count(payload && issuers.length)} note={issuers.join(' & ')} />
-        </View>
-      </View>
+      )}
       {!spotlight && !mover ? null : compact ? (
         <ScrollView
           horizontal
@@ -123,29 +172,41 @@ export function StocksScreen() {
         </Pressable>
       </View>
       <View style={s.table}>
-        <View style={s.tableHeader}>
-          <Text style={[ui.label, { flex: 1 }]}>ASSET / ISSUER</Text>
-          <Text style={[ui.label, s.priceColumn]}>TOKEN PRICE</Text>
-          {!compact && (
-            <>
-              <Text style={[ui.label, s.column]}>24H VOLUME</Text>
-              <Text style={[ui.label, s.column]}>TOKEN MCAP</Text>
-              <Text style={[ui.label, s.deviationColumn]}>PREMIUM / DISCOUNT</Text>
-              <Text style={[ui.label, { width: 120, textAlign: 'right' }]}>LAST 7 DAYS</Text>
-              <View style={{ width: 34 }} />
-            </>
-          )}
-        </View>
-        {visible.map((token) => (
-          <TokenRow key={token.mint} token={token} compact={compact} />
-        ))}
-        {payload && !visible.length && (
-          <EmptyResults
-            onReset={() => {
-              setQuery('')
-              setIssuer('All issuers')
-            }}
+        {view.phase === 'error' ? (
+          <ErrorState what="the tokenized stocks" onRetry={view.retry} retrying={view.retrying} />
+        ) : payload && all.length === 0 ? (
+          <EmptyState
+            title="No tokenized stocks yet"
+            body="No tokenized stocks are listed in the current snapshot. This is not an error — check back soon."
           />
+        ) : (
+          <>
+            <View style={s.tableHeader}>
+              <Text style={[ui.label, { flex: 1 }]}>ASSET / ISSUER</Text>
+              <Text style={[ui.label, s.priceColumn]}>TOKEN PRICE</Text>
+              {!compact && (
+                <>
+                  <Text style={[ui.label, s.column]}>24H VOLUME</Text>
+                  <Text style={[ui.label, s.column]}>TOKEN MCAP</Text>
+                  <Text style={[ui.label, s.deviationColumn]}>PREMIUM / DISCOUNT</Text>
+                  <Text style={[ui.label, { width: 120, textAlign: 'right' }]}>LAST 7 DAYS</Text>
+                  <View style={{ width: 34 }} />
+                </>
+              )}
+            </View>
+            {visible.map((token) => (
+              <TokenRow key={token.mint} token={token} compact={compact} />
+            ))}
+            {loading && <SkeletonRows rowHeight={compact ? TOKEN_ROW_COMPACT : TOKEN_ROW} compact={compact} />}
+            {payload && !visible.length && (
+              <EmptyResults
+                onReset={() => {
+                  setQuery('')
+                  setIssuer('All issuers')
+                }}
+              />
+            )}
+          </>
         )}
       </View>
       <View style={[ui.row, { gap: 8, marginTop: 17, alignItems: 'flex-start' }]}>

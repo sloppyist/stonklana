@@ -1,0 +1,374 @@
+import type { UseQueryResult } from '@tanstack/react-query'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { colors, ui } from '@/constants/theme'
+import type { Coverage, Envelope } from '@/features/snapshot/types'
+import { Action, Icon } from './ui'
+
+/** Spec §5.3 / §8.1: the "as of" line turns stale once the oldest source observation is this old. */
+export const STALE_AFTER_MS = 120_000
+
+/** How often the provenance line re-evaluates age. Staleness is driven by this clock, never by fetches. */
+const TICK_MS = 1_000
+
+/**
+ * Wall clock for the provenance line. `null` until mounted: the static export pre-renders in Node
+ * (and in another time zone), so nothing clock- or locale-dependent may render on the first pass.
+ */
+export function useNow(intervalMs = TICK_MS): number | null {
+  const [now, setNow] = useState<number | null>(null)
+  useEffect(() => {
+    setNow(Date.now())
+    const id = setInterval(() => setNow(Date.now()), intervalMs)
+    return () => clearInterval(id)
+  }, [intervalMs])
+  return now
+}
+
+export type Freshness =
+  | { kind: 'fresh'; observedAt: number; ageMs: number }
+  | { kind: 'stale'; observedAt: number; ageMs: number }
+  | { kind: 'unknown' }
+
+/** Age of a snapshot against `now`. A `null` or unparseable `observedFrom` is unknown, never fresh. */
+export function freshness(observedFrom: string | null, now: number): Freshness {
+  const observedAt = observedFrom === null ? Number.NaN : Date.parse(observedFrom)
+  if (Number.isNaN(observedAt)) return { kind: 'unknown' }
+  const ageMs = Math.max(now - observedAt, 0)
+  return { kind: ageMs > STALE_AFTER_MS ? 'stale' : 'fresh', observedAt, ageMs }
+}
+
+export function formatClock(timestamp: number): string {
+  const date = new Date(timestamp)
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+}
+
+export function formatAge(ageMs: number): string {
+  const minutes = Math.floor(ageMs / 60_000)
+  if (minutes < 1) return `${Math.max(Math.floor(ageMs / 1000), 0)}s old`
+  if (minutes < 60) return `${minutes}m old`
+  const hours = Math.floor(minutes / 60)
+  return hours < 24 ? `${hours}h old` : `${Math.floor(hours / 24)}d old`
+}
+
+/**
+ * The §8.1 state machine over a snapshot query, independent of which endpoint it is.
+ *
+ * - `loading`: nothing cached and a request is pending (a skeleton, never a bare spinner).
+ * - `error`: nothing cached and the request failed (full error state).
+ * - `ready`: a snapshot is present. `refreshError` is set when the latest refresh failed; the
+ *   snapshot and its original `observedFrom` are kept, so staleness keeps advancing.
+ *
+ * An empty list inside a successful snapshot is `ready` — the screen decides what empty means.
+ */
+export type SnapshotView<T> =
+  | { phase: 'loading' }
+  | { phase: 'error'; error: unknown; retry: () => void; retrying: boolean }
+  | {
+      phase: 'ready'
+      snapshot: Envelope<T>
+      refreshError: unknown
+      /** Epoch ms of the last successful fetch; `null` if the data was only ever a pre-rendered seed. */
+      lastSucceededAt: number | null
+      dismissStrip: () => void
+      retry: () => void
+      retrying: boolean
+    }
+
+export function useSnapshotView<T>(query: UseQueryResult<Envelope<T>>): {
+  view: SnapshotView<T>
+  /** Props for `AppFrame`: pull-to-refresh runs an explicit refetch. */
+  pull: { onRefresh: () => Promise<void>; refreshing: boolean }
+} {
+  const { data, error, isError, isFetching, dataUpdatedAt, errorUpdatedAt, refetch } = query
+  const [refreshing, setRefreshing] = useState(false)
+  const [dismissedAt, setDismissedAt] = useState(0)
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+
+  const retry = useCallback(() => {
+    void refetch()
+  }, [refetch])
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true)
+    try {
+      await refetch()
+    } finally {
+      if (mounted.current) setRefreshing(false)
+    }
+  }, [refetch])
+  const pull = { onRefresh, refreshing }
+
+  if (!data) {
+    if (isError) return { view: { phase: 'error', error, retry, retrying: isFetching }, pull }
+    return { view: { phase: 'loading' }, pull }
+  }
+  // A failure is current only if it is newer than the last success and has not been dismissed.
+  const failed = isError && errorUpdatedAt > dataUpdatedAt && errorUpdatedAt > dismissedAt
+  return {
+    view: {
+      phase: 'ready',
+      snapshot: data,
+      refreshError: failed ? error : null,
+      lastSucceededAt: dataUpdatedAt > 0 ? dataUpdatedAt : null,
+      dismissStrip: () => setDismissedAt(errorUpdatedAt),
+      retry,
+      retrying: isFetching,
+    },
+    pull,
+  }
+}
+
+/**
+ * "As of HH:MM" from the oldest source observation, with a stale badge past 120s and an explicit
+ * unknown-age label. Owns its own ticking clock so only this line re-renders each second.
+ */
+export function ProvenanceLine({ observedFrom, now: injected }: { observedFrom: string | null; now?: number }) {
+  const ticking = useNow()
+  const now = injected ?? ticking
+  const state = now === null ? null : freshness(observedFrom, now)
+  return (
+    <View style={[ui.row, s.provenance]} accessibilityLiveRegion="polite" testID="provenance">
+      {state === null ? (
+        // Pre-render / first paint: no clock yet, so nothing time-dependent is claimed.
+        <Text style={s.asOf}>As of …</Text>
+      ) : state.kind === 'unknown' ? (
+        <>
+          <Text style={s.asOf}>Data age unknown</Text>
+          <Badge label="AGE UNKNOWN" />
+        </>
+      ) : (
+        <>
+          <Text style={s.asOf}>As of {formatClock(state.observedAt)}</Text>
+          {state.kind === 'stale' && <Badge label={`STALE · ${formatAge(state.ageMs).toUpperCase()}`} />}
+        </>
+      )}
+    </View>
+  )
+}
+
+function Badge({ label }: { label: string }) {
+  return (
+    <View style={s.badge} accessibilityLabel={label}>
+      <Text style={s.badgeText}>{label}</Text>
+    </View>
+  )
+}
+
+/** Coverage notes verbatim, beside the totals, only when coverage is incomplete. */
+export function CoverageNotes({ coverage }: { coverage: Coverage }) {
+  if (coverage.complete) return null
+  return (
+    <View style={s.coverage} testID="coverage-notes">
+      <Icon name="info" size={14} color={colors.amber} />
+      <View style={{ flex: 1, gap: 4 }}>
+        <Text style={[ui.label, { color: colors.amber, fontSize: 9 }]}>
+          PARTIAL COVERAGE
+          {coverage.unverifiedPairings > 0 ? ` · ${coverage.unverifiedPairings} UNVERIFIED PAIRINGS EXCLUDED` : ''}
+        </Text>
+        {coverage.notes.map((note, index) => (
+          <Text key={index} style={s.coverageNote}>
+            {note}
+          </Text>
+        ))}
+      </View>
+    </View>
+  )
+}
+
+/** Provenance line and coverage notes together — the block that sits beside every screen's totals. */
+export function Provenance({ snapshot }: { snapshot: Envelope<unknown> }) {
+  return (
+    <View style={{ gap: 10 }}>
+      <ProvenanceLine observedFrom={snapshot.observedFrom} />
+      <CoverageNotes coverage={snapshot.coverage} />
+    </View>
+  )
+}
+
+/** A failed refresh over retained rows: what failed, when it last succeeded, retry and dismiss. */
+export function RefreshFailedStrip({
+  what,
+  lastSucceededAt,
+  asOf,
+  onRetry,
+  onDismiss,
+  retrying,
+}: {
+  what: string
+  lastSucceededAt: number | null
+  /** Fallback when no fetch ever succeeded (the rows were only a pre-rendered seed). */
+  asOf: string | null
+  onRetry: () => void
+  onDismiss: () => void
+  retrying: boolean
+}) {
+  const since = lastSucceededAt === null ? null : formatClock(lastSucceededAt)
+  const fallback = asOf !== null && !Number.isNaN(Date.parse(asOf)) ? formatClock(Date.parse(asOf)) : null
+  return (
+    <View style={s.strip} accessibilityRole="alert" testID="refresh-failed-strip">
+      <Icon name="info" size={16} color={colors.red} />
+      <View style={{ flex: 1, minWidth: 180, gap: 3 }}>
+        <Text style={s.stripTitle}>Couldn’t refresh {what}.</Text>
+        <Text style={s.stripBody}>
+          {since
+            ? `Showing the last good data, last updated at ${since}.`
+            : fallback
+              ? `Showing the data as of ${fallback}; no refresh has succeeded yet.`
+              : 'Showing the last good data; no refresh has succeeded yet.'}
+        </Text>
+      </View>
+      <View style={[ui.row, { gap: 8 }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Retry" onPress={onRetry} style={s.stripButton}>
+          <Text style={s.stripButtonText}>{retrying ? 'Retrying…' : 'Retry'}</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss"
+          onPress={onDismiss}
+          style={[s.stripButton, { minWidth: 44 }]}
+        >
+          <Icon name="close" size={14} />
+        </Pressable>
+      </View>
+    </View>
+  )
+}
+
+/** Nothing cached and the request failed: a full error state with retry. Navigation stays in the frame. */
+export function ErrorState({ what, onRetry, retrying }: { what: string; onRetry: () => void; retrying: boolean }) {
+  return (
+    <View style={s.errorBox} accessibilityRole="alert" testID="error-state">
+      <Icon name="info" size={28} color={colors.red} />
+      <Text accessibilityRole="header" style={ui.title}>
+        Couldn’t load {what}.
+      </Text>
+      <Text style={[ui.body, { textAlign: 'center', maxWidth: 380 }]}>
+        We couldn’t reach the data service. Check your connection and try again.
+      </Text>
+      <Action onPress={onRetry}>{retrying ? 'Retrying…' : 'Try again'}</Action>
+    </View>
+  )
+}
+
+/** A valid empty result — distinct from an error and from "no filter matches". */
+export function EmptyState({ title, body }: { title: string; body: string }) {
+  return (
+    <View style={s.emptyBox} testID="empty-state">
+      <Icon name="layers" size={26} color={colors.lime} />
+      <Text style={ui.title}>{title}</Text>
+      <Text style={[ui.body, { textAlign: 'center', maxWidth: 380 }]}>{body}</Text>
+    </View>
+  )
+}
+
+/** A grey placeholder block. */
+export function SkeletonBlock({
+  width,
+  height,
+  radius = 6,
+}: {
+  width: number | `${number}%`
+  height: number
+  radius?: number
+}) {
+  return <View style={{ width, height, borderRadius: radius, backgroundColor: colors.raised }} />
+}
+
+/**
+ * Placeholder rows at the real row height (`rowHeight` includes the 1px top border the real rows
+ * draw), so nothing reflows when data arrives. `count` is 6–8 per spec §8.1.
+ */
+export function SkeletonRows({
+  rowHeight,
+  count = 7,
+  compact,
+}: {
+  rowHeight: number
+  count?: number
+  compact: boolean
+}) {
+  return (
+    <View testID="skeleton-rows" accessibilityLabel="Loading" accessibilityState={{ busy: true }}>
+      {Array.from({ length: count }, (_, index) => (
+        <View
+          key={index}
+          testID="skeleton-row"
+          style={[s.skeletonRow, { height: rowHeight, paddingHorizontal: compact ? 12 : 22 }]}
+        >
+          <SkeletonBlock width={compact ? 36 : 42} height={compact ? 36 : 42} radius={compact ? 18 : 21} />
+          <View style={{ flex: 1, gap: 8 }}>
+            <SkeletonBlock width="45%" height={12} />
+            <SkeletonBlock width="25%" height={9} />
+          </View>
+          <View style={{ alignItems: 'flex-end', gap: 8 }}>
+            <SkeletonBlock width={compact ? 56 : 90} height={12} />
+            <SkeletonBlock width={compact ? 40 : 60} height={9} />
+          </View>
+        </View>
+      ))}
+    </View>
+  )
+}
+
+const s = StyleSheet.create({
+  provenance: { gap: 10, flexWrap: 'wrap' },
+  asOf: { color: colors.muted, fontSize: 11, fontVariant: ['tabular-nums'] },
+  badge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#5B4D22',
+    backgroundColor: '#2A2412',
+  },
+  badgeText: { color: colors.amber, fontSize: 9, fontWeight: '700', letterSpacing: 0.8 },
+  coverage: {
+    flexDirection: 'row',
+    gap: 10,
+    alignItems: 'flex-start',
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#5B4D22',
+    backgroundColor: '#1D1A10',
+    borderRadius: 10,
+  },
+  coverageNote: { color: colors.muted, fontSize: 11, lineHeight: 17 },
+  strip: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: '#5A2F29',
+    backgroundColor: '#241613',
+    borderRadius: 10,
+  },
+  stripTitle: { color: colors.text, fontSize: 12, fontWeight: '600' },
+  stripBody: { color: colors.muted, fontSize: 11 },
+  stripButton: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+    backgroundColor: colors.raised,
+  },
+  stripButtonText: { color: colors.text, fontSize: 12, fontWeight: '600' },
+  errorBox: { alignItems: 'center', gap: 18, paddingVertical: 70, paddingHorizontal: 20 },
+  emptyBox: { alignItems: 'center', gap: 14, paddingVertical: 56, paddingHorizontal: 24 },
+  skeletonRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 13,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+})
