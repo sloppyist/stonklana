@@ -1,3 +1,4 @@
+import { mintMapStock, type MintMapWrapper } from '@/constants/mint-map'
 import { sumKnown } from '@/features/market/numbers'
 import { pairedCoins, stocks, stockTokens, type Stock, type StockToken } from '@/features/market/sample-data'
 import type {
@@ -82,12 +83,24 @@ const reference: Record<string, Pick<TokenizedStock, 'underlyingPrice' | 'market
   'robinhood-xstocks': { underlyingPrice: 108.73, marketSession: 'halted' },
 }
 
+/** Fixture token ids predate the mint map; this maps the one name that differs. */
+const TOKEN_STOCK_SLUG: Record<string, string> = { google: 'alphabet' }
+
+/** The real mint-map wrapper behind a fixture token, so fixture mints are verified mints. */
+function wrapperFor(token: StockToken): MintMapWrapper {
+  const base = token.id.replace(/-(xstocks|ondo)$/, '')
+  const slug = TOKEN_STOCK_SLUG[base] ?? base
+  const wrapper = mintMapStock(slug)?.wrappers.find((entry) => entry.issuer === token.issuer)
+  if (!wrapper) throw new Error(`Fixture token ${token.id} has no ${token.issuer} wrapper in the mint map`)
+  return wrapper
+}
+
 function tokenRow(token: StockToken, observedAt: string): TokenizedStock {
   const ref_ = reference[token.id] ?? { underlyingPrice: null, marketSession: 'unknown' as const }
   return {
     token: ref(token.id, token.name, token.symbol),
     issuer: token.issuer ?? 'Unknown issuer',
-    mint: `fixture-mint-${token.id}`,
+    mint: wrapperFor(token).mint,
     underlyingPrice: ref_.underlyingPrice,
     underlyingObservedAt: ref_.underlyingPrice === null ? null : observedAt,
     marketSession: ref_.marketSession,
@@ -129,20 +142,51 @@ export function stonksPayload(): StonksPayload {
   }
 }
 
+/**
+ * A mint-map stock with no sample data: a valid, empty detail envelope (nothing paired, every
+ * figure unavailable) rather than a 404, so every exported page has something to render.
+ */
+function emptyDetail(slug: string): StonkDetailPayload | null {
+  const entry = mintMapStock(slug)
+  if (!entry) return null
+  const wrapper = entry.wrappers[0]
+  return {
+    stock: ref(entry.slug, entry.name, entry.ticker),
+    priceWrapper: wrapper
+      ? {
+          token: ref(`${entry.slug}-${slugify(wrapper.issuer)}`, entry.name, wrapper.symbol),
+          mint: wrapper.mint,
+          issuer: wrapper.issuer,
+        }
+      : null,
+    price: null,
+    change24h: null,
+    memeMarketCap: null,
+    volume24h: null,
+    liquidity: null,
+    totalPaired: 0,
+    activity7d: null,
+    coins: [],
+  }
+}
+
 export function stonkDetailPayload(slug: string): StonkDetailPayload | null {
   const stock = stocks.find((entry) => entry.slug === slug)
-  if (!stock) return null
+  if (!stock) return emptyDetail(slug)
   const wrapper = stockTokens.find((token) => token.id.startsWith(`${stock.slug}-`))
+  const priceWrapper = mintMapStock(stock.slug)?.wrappers[0]
   const coins = pairedCoins(stock)
   return {
     stock: stockRef(stock),
-    priceWrapper: {
-      token: wrapper
-        ? ref(wrapper.id, wrapper.name, wrapper.symbol)
-        : ref(`${stock.slug}-xstocks`, stock.name, `${stock.ticker}x`),
-      mint: `fixture-mint-${wrapper?.id ?? `${stock.slug}-xstocks`}`,
-      issuer: wrapper?.issuer ?? 'xStocks',
-    },
+    priceWrapper: priceWrapper
+      ? {
+          token: wrapper
+            ? ref(wrapper.id, wrapper.name, wrapper.symbol)
+            : ref(`${stock.slug}-${slugify(priceWrapper.issuer)}`, stock.name, priceWrapper.symbol),
+          mint: priceWrapper.mint,
+          issuer: priceWrapper.issuer,
+        }
+      : null,
     price: stock.price,
     change24h: stock.change,
     memeMarketCap: stock.marketCap,

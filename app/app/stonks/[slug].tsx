@@ -1,9 +1,9 @@
 import { useLocalSearchParams } from 'expo-router'
 import { StonkDetailScreen } from '@/features/market/stonk-detail-screen'
-import { staticStonkSlugs } from '@/features/snapshot/static-slugs'
+import { staticStonkParams } from '@/features/snapshot/static-slugs'
 
 export function generateStaticParams() {
-  return staticStonkSlugs().map((slug) => ({ slug }))
+  return staticStonkParams()
 }
 
 export default function StonkRoute() {
