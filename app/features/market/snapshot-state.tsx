@@ -160,23 +160,45 @@ function Badge({ label }: { label: string }) {
   )
 }
 
-/** Coverage notes verbatim, beside the totals, only when coverage is incomplete. */
+/**
+ * Coverage summary, only when coverage is incomplete. One line by default; pressing it discloses
+ * every note verbatim (spec §5.3 / §8).
+ */
 export function CoverageNotes({ coverage }: { coverage: Coverage }) {
+  const [expanded, setExpanded] = useState(false)
   if (coverage.complete) return null
+  const count = coverage.notes.length
+  const summary = [
+    'Partial coverage',
+    ...(count > 0 ? [`${count} ${count === 1 ? 'note' : 'notes'}`] : []),
+    ...(coverage.unverifiedPairings > 0 ? [`${coverage.unverifiedPairings} unverified`] : []),
+  ].join(' · ')
   return (
     <View style={s.coverage} testID="coverage-notes">
-      <Icon name="info" size={14} color={colors.amber} />
-      <View style={{ flex: 1, gap: 4 }}>
-        <Text style={[ui.label, { color: colors.amber, fontSize: 9 }]}>
-          PARTIAL COVERAGE
-          {coverage.unverifiedPairings > 0 ? ` · ${coverage.unverifiedPairings} UNVERIFIED PAIRINGS EXCLUDED` : ''}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${summary}. ${expanded ? 'Hide' : 'Show'} coverage notes`}
+        accessibilityState={{ expanded }}
+        onPress={() => setExpanded((value) => !value)}
+        style={s.coverageHeader}
+      >
+        <Icon name="info" size={14} color={colors.amber} />
+        <Text style={s.coverageSummary} numberOfLines={1}>
+          {summary}
         </Text>
-        {coverage.notes.map((note, index) => (
-          <Text key={index} style={s.coverageNote}>
-            {note}
-          </Text>
-        ))}
-      </View>
+        <View style={{ transform: [{ rotate: expanded ? '-90deg' : '90deg' }] }}>
+          <Icon name="chevron" size={14} color={colors.amber} />
+        </View>
+      </Pressable>
+      {expanded && (
+        <View style={s.coverageNotes}>
+          {coverage.notes.map((note, index) => (
+            <Text key={index} style={s.coverageNote}>
+              {note}
+            </Text>
+          ))}
+        </View>
+      )}
     </View>
   )
 }
@@ -329,15 +351,21 @@ const s = StyleSheet.create({
   },
   badgeText: { color: colors.amber, fontSize: 9, fontWeight: '700', letterSpacing: 0.8 },
   coverage: {
-    flexDirection: 'row',
-    gap: 10,
-    alignItems: 'flex-start',
-    padding: 12,
     borderWidth: 1,
     borderColor: '#5B4D22',
     backgroundColor: '#1D1A10',
     borderRadius: 10,
   },
+  coverageHeader: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    minHeight: 36,
+  },
+  coverageSummary: { flex: 1, color: colors.amber, fontSize: 11, fontWeight: '600' },
+  coverageNotes: { gap: 6, paddingHorizontal: 12, paddingBottom: 12 },
   coverageNote: { color: colors.muted, fontSize: 11, lineHeight: 17 },
   strip: {
     flexDirection: 'row',

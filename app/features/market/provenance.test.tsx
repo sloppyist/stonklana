@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { act, render, screen, waitFor } from '@testing-library/react-native'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SnapshotTransportProvider } from '@/features/snapshot/hooks'
 import { envelope, stonkDetailPayload, stonksPayload, tokenizedStocksPayload } from '@/features/snapshot/fixtures'
@@ -79,10 +79,26 @@ describe('CoverageNotes', () => {
     unverifiedPairings: 4,
   }
 
-  it('renders every note verbatim when coverage is incomplete', async () => {
+  it('is a collapsed one-line summary by default', async () => {
     await render(<CoverageNotes coverage={partial} />)
+    expect(screen.getByText('Partial coverage · 2 notes · 4 unverified')).toBeTruthy()
+    const toggle = screen.getByRole('button')
+    expect(toggle.props.accessibilityState).toMatchObject({ expanded: false })
+    for (const note of partial.notes) expect(screen.queryByText(note)).toBeNull()
+  })
+
+  it('renders every note verbatim once expanded, and hides them again', async () => {
+    await render(<CoverageNotes coverage={partial} />)
+    await fireEvent.press(screen.getByRole('button'))
+    expect(screen.getByRole('button').props.accessibilityState).toMatchObject({ expanded: true })
     for (const note of partial.notes) expect(screen.getByText(note)).toBeTruthy()
-    expect(screen.getByText(/4 UNVERIFIED PAIRINGS EXCLUDED/)).toBeTruthy()
+    await fireEvent.press(screen.getByRole('button'))
+    for (const note of partial.notes) expect(screen.queryByText(note)).toBeNull()
+  })
+
+  it('omits the pairings count when zero', async () => {
+    await render(<CoverageNotes coverage={{ ...partial, unverifiedPairings: 0 }} />)
+    expect(screen.getByText('Partial coverage · 2 notes')).toBeTruthy()
   })
 
   it('renders nothing when coverage is complete', async () => {
@@ -178,7 +194,10 @@ describe('screens show provenance', () => {
         <StonksScreen />
       </SnapshotTransportProvider>,
     )
-    await waitFor(() => expect(screen.getByText(partialCoverage.notes[0])).toBeTruthy())
+    await waitFor(() => expect(screen.getByTestId('coverage-notes')).toBeTruthy())
+    expect(screen.queryByText(partialCoverage.notes[0])).toBeNull()
+    await fireEvent.press(screen.getByRole('button', { name: /Partial coverage/ }))
+    expect(screen.getByText(partialCoverage.notes[0])).toBeTruthy()
     expect(screen.getAllByText('Partial total').length).toBeGreaterThan(0)
     await stonks.unmount()
 
@@ -192,7 +211,10 @@ describe('screens show provenance', () => {
         <StocksScreen />
       </SnapshotTransportProvider>,
     )
-    await waitFor(() => expect(screen.getByText(partialCoverage.notes[0])).toBeTruthy())
+    await waitFor(() => expect(screen.getByTestId('coverage-notes')).toBeTruthy())
+    expect(screen.queryByText(partialCoverage.notes[0])).toBeNull()
+    await fireEvent.press(screen.getByRole('button', { name: /Partial coverage/ }))
+    expect(screen.getByText(partialCoverage.notes[0])).toBeTruthy()
     expect(screen.getAllByText(/Partial total · /).length).toBeGreaterThan(0)
   })
 

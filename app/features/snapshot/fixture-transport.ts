@@ -43,7 +43,21 @@ export function createFixtureTransport({
       if (!detail) throw new SnapshotNotFoundError(path)
       data = empty ? { ...detail, totalPaired: 0, coins: [], activity7d: null, memeMarketCap: null } : detail
     }
-    return JSON.parse(JSON.stringify(envelope(path, data, meta)))
+    const base = envelope(path, data, meta)
+    // Stale mode doubles as the partial-coverage demo: a long, live-proxy-sized list of notes.
+    const coverage =
+      mode === 'stale'
+        ? {
+            complete: false,
+            notes: Array.from(
+              { length: 10 },
+              (_, i) =>
+                `Source ${i + 1} returned a partial page; its pairs are excluded from totals until it recovers.`,
+            ),
+            unverifiedPairings: 3,
+          }
+        : base.coverage
+    return JSON.parse(JSON.stringify({ ...base, coverage }))
   }
 
   return {
