@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { isGain, matchesQuery, sortNullsLast, sumKnown } from '@/features/market/numbers'
 import { colors, mono, ui, usd } from '@/constants/theme'
 import { AppFrame } from './app-frame'
@@ -17,9 +17,10 @@ import {
   Sparkline,
   TokenMark,
 } from './ui'
+import { useViewportWidth } from './use-viewport-width'
 
 export function StocksScreen() {
-  const compact = useWindowDimensions().width < 900
+  const compact = useViewportWidth() < 900
   const [query, setQuery] = useState('')
   const [issuer, setIssuer] = useState('All issuers')
   const [sort, setSort] = useState('Market cap')

@@ -1,6 +1,6 @@
 import { Link } from 'expo-router'
 import { useState } from 'react'
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { isGain, matchesQuery, sortNullsLast, sumKnown } from '@/features/market/numbers'
 import { colors, mono, ui, usd } from '@/constants/theme'
 import { AppFrame } from './app-frame'
@@ -18,9 +18,10 @@ import {
   Sparkline,
   TokenMark,
 } from './ui'
+import { useViewportWidth } from './use-viewport-width'
 
 export function StonksScreen() {
-  const { width } = useWindowDimensions()
+  const width = useViewportWidth()
   const compact = width < 900
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('24h volume')

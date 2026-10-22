@@ -302,10 +302,16 @@ export function Sheet({
               <Icon name="close" />
             </Pressable>
           </View>
-          <Text accessibilityRole="header" style={[ui.title, { fontSize: 30, marginTop: 20 }]}>
-            {title}
-          </Text>
-          {children}
+          <ScrollView
+            style={s.sheetBody}
+            contentContainerStyle={s.sheetBodyContent}
+            keyboardShouldPersistTaps="handled"
+          >
+            <Text accessibilityRole="header" style={[ui.title, { fontSize: 30 }]}>
+              {title}
+            </Text>
+            {children}
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -403,6 +409,7 @@ const s = StyleSheet.create({
   sheet: {
     width: '100%',
     maxWidth: 430,
+    maxHeight: '100%',
     borderRadius: 22,
     padding: 26,
     backgroundColor: colors.panel,
@@ -410,6 +417,8 @@ const s = StyleSheet.create({
     borderColor: '#424C38',
     gap: 20,
   },
+  sheetBody: { flexGrow: 0, flexShrink: 1 },
+  sheetBodyContent: { gap: 20 },
   close: {
     width: 44,
     height: 44,

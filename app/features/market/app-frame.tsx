@@ -1,12 +1,13 @@
 import { Link, usePathname } from 'expo-router'
 import { PropsWithChildren, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { colors, ui } from '@/constants/theme'
 import { Action, BrandMark, Icon, Sheet, SolanaMark } from './ui'
+import { useViewportWidth } from './use-viewport-width'
 
 export function AppFrame({ children }: PropsWithChildren) {
-  const { width } = useWindowDimensions()
+  const width = useViewportWidth()
   const compact = width < 720
   const pathname = usePathname()
   const [showInfo, setShowInfo] = useState(false)
