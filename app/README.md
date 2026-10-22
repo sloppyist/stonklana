@@ -19,19 +19,26 @@ pnpm web
 
 ## Data source
 
-| Variable                            | Effect                                                                                                  |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `EXPO_PUBLIC_SNAPSHOT_BASE_URL`     | Origin of the snapshot proxy in `proxy/`. When unset, the app serves bundled fixtures instead.          |
-| `EXPO_PUBLIC_SNAPSHOT_FIXTURE_MODE` | Fixture behaviour when no proxy is configured: `ok` (default), `fail`, `empty`, `stale`, `unknown-age`. |
+| Variable                            | Effect                                                                                                                         |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `EXPO_PUBLIC_SNAPSHOT_BASE_URL`     | Origin of the snapshot proxy in `proxy/`. **Required for every real build.** All three screens read `${BASE_URL}/v1/...`.      |
+| `EXPO_PUBLIC_SNAPSHOT_FIXTURE_MODE` | Demos and tests only: serve bundled fixtures in `ok`, `fail`, `empty`, `stale` or `unknown-age`. Ignored if a base URL is set. |
+
+The transport is chosen once, in `features/snapshot/default-transport.ts`: a base URL means HTTP; otherwise an explicit, valid fixture mode means fixtures; otherwise every request fails with a "No snapshot source configured" error and the screens show their error state. A build never falls back to sample data silently.
+
+Copy `.env.example` to `.env` for local development. The development value is the proxy running locally:
 
 ```sh
+(cd ../proxy && pnpm start)   # serves http://localhost:8787
 EXPO_PUBLIC_SNAPSHOT_BASE_URL=http://localhost:8787 pnpm web
-EXPO_PUBLIC_SNAPSHOT_FIXTURE_MODE=stale pnpm web
+EXPO_PUBLIC_SNAPSHOT_FIXTURE_MODE=stale pnpm web   # demo a state without a proxy
 ```
 
 `EXPO_PUBLIC_*` values are inlined at bundle time and Metro caches the result. After changing one, restart with a cleared cache (`pnpm web` then `r`, or `npx expo start --clear`), and for a static build run `npx expo export -p web -c`; a plain `pnpm web:build` can reuse the old value.
 
-The fixture modes exist so loading, stale, empty and error states can be provoked without a backend.
+With HTTP there is nothing to pre-render from, so the static export's pages ship skeletons and fill in on load. CI builds with a placeholder URL (`https://snapshots.invalid`); the build is not deployed.
+
+The fixture transport (`fixture-transport.ts`, `fixtures.ts`) is test material. On an Android device `localhost` is the phone, not your machine: use your LAN address or `adb reverse tcp:8787 tcp:8787`.
 
 ## Checks
 

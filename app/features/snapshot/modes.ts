@@ -11,6 +11,7 @@ export const FIXTURE_MODES = ['ok', 'fail', 'empty', 'stale', 'unknown-age'] as 
 
 export type FixtureMode = (typeof FIXTURE_MODES)[number]
 
-export function parseFixtureMode(value: string | undefined): FixtureMode {
-  return FIXTURE_MODES.find((mode) => mode === value) ?? 'ok'
+/** Undefined for an unset or unrecognised value: a typo must not silently select fixtures. */
+export function parseFixtureMode(value: string | undefined): FixtureMode | undefined {
+  return FIXTURE_MODES.find((mode) => mode === value)
 }

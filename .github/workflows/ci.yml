@@ -54,8 +54,14 @@ jobs:
       - name: Android prebuild
         run: pnpm android:build
 
+      # The export is only built here, never deployed, so the proxy origin is a placeholder that
+      # cannot resolve (RFC 2606 `.invalid`). The static pre-render makes no requests with the HTTP
+      # transport, so the build needs no reachable proxy. The deploy ticket supplies the real URL;
+      # leaving it unset would build an app that shows the "no snapshot source" error everywhere.
       - name: Web export
         run: pnpm web:build
+        env:
+          EXPO_PUBLIC_SNAPSHOT_BASE_URL: https://snapshots.invalid
 
   proxy:
     runs-on: ubuntu-latest
