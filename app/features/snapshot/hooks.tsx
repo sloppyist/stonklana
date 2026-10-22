@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query'
 import { createContext, useContext, type PropsWithChildren } from 'react'
 import { fetchStonkDetail, fetchStonks, fetchTokenizedStocks, snapshotEndpoints } from './client'
 import { getDefaultTransport } from './default-transport'
+import { pollingOptions } from './polling'
 import type { SnapshotTransport } from './transport'
+import { useScreenFocused } from './use-screen-focused'
 
 const TransportContext = createContext<SnapshotTransport | null>(null)
 
@@ -39,9 +41,11 @@ function seed<T>(transport: SnapshotTransport, path: string, parse: (raw: unknow
 export function useStonks() {
   const transport = useTransport()
   const { path, parse } = snapshotEndpoints.stonks
+  const polling = pollingOptions(useScreenFocused())
   return useQuery({
     queryKey: ['stonks'],
     queryFn: ({ signal }) => fetchStonks(transport, signal),
+    ...polling,
     ...seed(transport, path(), parse),
   })
 }
@@ -50,9 +54,11 @@ export function useStonks() {
 export function useStonkDetail(slug: string) {
   const transport = useTransport()
   const { path, parse } = snapshotEndpoints.stonkDetail
+  const polling = pollingOptions(useScreenFocused())
   return useQuery({
     queryKey: ['stonk', slug],
     queryFn: ({ signal }) => fetchStonkDetail(transport, slug, signal),
+    ...polling,
     ...seed(transport, path(slug), parse),
   })
 }
@@ -61,9 +67,11 @@ export function useStonkDetail(slug: string) {
 export function useTokenizedStocks() {
   const transport = useTransport()
   const { path, parse } = snapshotEndpoints.tokenizedStocks
+  const polling = pollingOptions(useScreenFocused())
   return useQuery({
     queryKey: ['tokenized-stocks'],
     queryFn: ({ signal }) => fetchTokenizedStocks(transport, signal),
+    ...polling,
     ...seed(transport, path(), parse),
   })
 }

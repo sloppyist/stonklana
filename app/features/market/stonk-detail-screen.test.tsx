@@ -1,0 +1,76 @@
+import type { ReactNode } from 'react'
+import { screen, waitFor } from '@testing-library/react-native'
+import { describe, expect, it, vi } from 'vitest'
+import { SnapshotTransportProvider } from '@/features/snapshot/hooks'
+import { envelope, stonkDetailPayload } from '@/features/snapshot/fixtures'
+import { SnapshotNotFoundError, type SnapshotTransport } from '@/features/snapshot/transport'
+import type { StonkDetailPayload } from '@/features/snapshot/types'
+import { renderWithProviders } from '@/test/test-utils'
+import { StonkDetailScreen } from './stonk-detail-screen'
+
+vi.mock('@/features/snapshot/use-screen-focused', () => ({ useScreenFocused: () => true }))
+vi.mock('./app-frame', () => ({ AppFrame: ({ children }: { children: ReactNode }) => children }))
+vi.mock('expo-router', () => ({ Link: ({ children }: { children: ReactNode }) => children }))
+
+const at = '2026-10-01T12:00:00.000Z'
+
+async function renderScreen(slug: string, payload: StonkDetailPayload | null) {
+  const transport: SnapshotTransport = {
+    fetchSnapshot: async (path) => {
+      if (!payload) throw new SnapshotNotFoundError(path)
+      return JSON.parse(JSON.stringify(envelope(path, payload, { generatedAt: at, observedFrom: at })))
+    },
+  }
+  return renderWithProviders(
+    <SnapshotTransportProvider transport={transport}>
+      <StonkDetailScreen slug={slug} />
+    </SnapshotTransportProvider>,
+  )
+}
+
+function detail(): StonkDetailPayload {
+  const payload = stonkDetailPayload('spacex')
+  if (!payload) throw new Error('fixture missing')
+  return payload
+}
+
+describe('StonkDetailScreen over the snapshot contract', () => {
+  it('renders the stock, its wrapper price and its coins from the envelope', async () => {
+    const payload = detail()
+    payload.stock = { ...payload.stock, name: 'Acme Corp', symbol: 'ACME' }
+    payload.totalPaired = payload.coins.length
+    await renderScreen('spacex', payload)
+    await waitFor(() => expect(screen.getAllByText('Acme Corp').length).toBeGreaterThan(0))
+    expect(screen.getByText('ACME')).toBeTruthy()
+    expect(screen.getByText(`${payload.totalPaired} pairs · main liquidity only`)).toBeTruthy()
+    expect(screen.getByLabelText(`View ${payload.coins[0].coin.name} on CoinGecko`)).toBeTruthy()
+  })
+
+  it('discloses the full paired count when the list is capped', async () => {
+    const payload = detail()
+    const template = payload.coins[0]
+    payload.coins = Array.from({ length: 50 }, (_, i) => ({
+      ...template,
+      coin: { ...template.coin, slug: `coin-${i}`, name: `Coin ${i}`, symbol: `C${i}` },
+    }))
+    payload.totalPaired = 137
+    await renderScreen('spacex', payload)
+    await waitFor(() => expect(screen.getByText('Showing 50 of 137 pairs · main liquidity only')).toBeTruthy())
+    expect(screen.getByText(/87 more paired coins are not shown/)).toBeTruthy()
+  })
+
+  it('shows the not-found state for an unknown slug', async () => {
+    await renderScreen('nope', null)
+    await waitFor(() => expect(screen.getByText('Outside this orbit.')).toBeTruthy())
+  })
+
+  it('renders unavailable metrics and a missing activity series without inventing values', async () => {
+    const payload = detail()
+    payload.price = null
+    payload.activity7d = null
+    payload.coins = payload.coins.map((coin) => ({ ...coin, holders: null }))
+    await renderScreen('spacex', payload)
+    await waitFor(() => expect(screen.getByText('Activity history unavailable')).toBeTruthy())
+    expect(screen.getAllByText(/Holders unavailable/).length).toBeGreaterThan(0)
+  })
+})

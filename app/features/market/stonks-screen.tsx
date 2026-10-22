@@ -1,10 +1,12 @@
 import { Link } from 'expo-router'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { isGain, matchesQuery, sortNullsLast, sumKnown } from '@/features/market/numbers'
-import { colors, mono, ui, usd } from '@/constants/theme'
+import { colors, mono, percent, ui, UNAVAILABLE, usd } from '@/constants/theme'
+import { useStonks } from '@/features/snapshot/hooks'
+import type { StonksPayload } from '@/features/snapshot/types'
 import { AppFrame } from './app-frame'
-import { stocks, Stock } from './sample-data'
+import { assetMark } from './asset-identity'
 import {
   Change,
   Chips,
@@ -20,18 +22,30 @@ import {
 } from './ui'
 import { useViewportWidth } from './use-viewport-width'
 
+type StockEntry = StonksPayload['stocks'][number]
+
+/**
+ * Leader rule: the stock with the highest known paired-meme `volume24h`; ties go to the earlier
+ * entry in payload order. Stocks without a volume are never chosen over one that has it. If no
+ * stock has a volume the first entry leads, with its volume shown as unavailable. `null` only for
+ * an empty payload.
+ */
+export function selectLeader(stocks: readonly StockEntry[]): StockEntry | null {
+  return sortNullsLast(stocks, (entry) => entry.volume24h)[0] ?? null
+}
+
 export function StonksScreen() {
   const width = useViewportWidth()
   const compact = width < 900
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('24h volume')
-  const ranked = sortNullsLast(stocks, (stock) =>
-    sort === 'Meme market cap' ? stock.marketCap : sort === 'Liquidity' ? stock.liquidity : stock.volume,
-  )
-  const visible = ranked.filter((stock) => matchesQuery(query, stock.name, stock.ticker))
-  const leader = stocks[0]
-  const primary = (stock: Stock) =>
-    sort === 'Meme market cap' ? stock.marketCap : sort === 'Liquidity' ? stock.liquidity : stock.volume
+  const { data: snapshot } = useStonks()
+  const stocks = useMemo(() => snapshot?.data.stocks ?? [], [snapshot])
+  const primary = (stock: StockEntry) =>
+    sort === 'Meme market cap' ? stock.memeMarketCap : sort === 'Liquidity' ? stock.liquidity : stock.volume24h
+  const ranked = sortNullsLast(stocks, primary)
+  const visible = ranked.filter((stock) => matchesQuery(query, stock.stock.name, stock.stock.symbol))
+  const leader = selectLeader(stocks)
 
   return (
     <AppFrame>
@@ -55,51 +69,25 @@ export function StonksScreen() {
             <Text style={{ color: colors.muted, fontSize: 11 }}>No wallet needed</Text>
           </View>
         </View>
-        <Link href="/stonks/spacex" asChild>
-          <Pressable
-            accessibilityRole="link"
-            accessibilityLabel="Explore SpaceX pairings"
-            style={StyleSheet.flatten([s.leaderCard, compact && { width: '100%', minHeight: 230 }])}
-          >
-            {width >= 360 && (
-              <View style={s.orbit}>
-                <OrbitArtwork />
-              </View>
-            )}
-            <View style={[ui.row, { gap: 7 }]}>
-              <View style={s.leaderDot} />
-              <Text style={s.leaderLabel}>MOST MEME ACTION</Text>
-            </View>
-            <View style={[ui.row, { gap: 12, marginTop: 20 }]}>
-              <TokenMark {...leader} size={44} />
-              <View>
-                <Text style={s.leaderName}>SpaceX</Text>
-                <Text style={s.leaderSymbol}>SPCX · 24 paired memes</Text>
-              </View>
-            </View>
-            <View style={{ marginTop: 25, gap: 5 }}>
-              <Text style={s.leaderLabel}>PAIRED-MEME VOLUME · 24H</Text>
-              <Text style={s.leaderValue}>$16.6M</Text>
-            </View>
-            <View style={[ui.between, { marginTop: 16 }]}>
-              <Text style={s.leaderGrowth}>+28.42% vs. previous 24h</Text>
-              <View style={s.leaderArrow}>
-                <Icon name="arrow" color={colors.lime} size={18} />
-              </View>
-            </View>
-          </Pressable>
-        </Link>
+        {leader ? (
+          <LeaderCard leader={leader} compact={compact} showOrbit={width >= 360} />
+        ) : (
+          <LeaderEmpty compact={compact} />
+        )}
       </View>
 
       <View style={[s.summary, compact && { marginTop: 26, paddingVertical: 20, gap: 12 }]}>
         <Metric
           label={compact ? 'MEME VOLUME' : 'PAIRED-MEME VOLUME · 24H'}
-          value={usd(sumKnown(stocks.map((stock) => stock.volume)))}
+          value={usd(sumKnown(stocks.map((stock) => stock.volume24h)))}
         />
         <View style={s.summaryDivider} />
         <Metric label="MEME PAIRS" value={String(sumKnown(stocks.map((stock) => stock.pairCount)) ?? '—')} />
         <View style={s.summaryDivider} />
-        <Metric label={compact ? 'STOCKS' : 'STOCKS IN ORBIT'} value="06" />
+        <Metric
+          label={compact ? 'STOCKS' : 'STOCKS IN ORBIT'}
+          value={snapshot ? String(stocks.length).padStart(2, '0') : UNAVAILABLE}
+        />
         {!compact && (
           <View style={{ alignSelf: 'center' }}>
             <Pill>ILLUSTRATIVE SNAPSHOT</Pill>
@@ -112,7 +100,7 @@ export function StonksScreen() {
           <Text accessibilityRole="header" style={ui.title}>
             The stonks board
           </Text>
-          <Text style={s.count}>{stocks.length}</Text>
+          {snapshot && <Text style={s.count}>{stocks.length}</Text>}
         </View>
         {!compact && (
           <View style={{ width: 250 }}>
@@ -146,14 +134,14 @@ export function StonksScreen() {
         </View>
         {visible.map((stock) => (
           <StockRow
-            key={stock.slug}
+            key={stock.stock.slug}
             stock={stock}
             rank={ranked.indexOf(stock) + 1}
             compact={compact}
             value={primary(stock)}
           />
         ))}
-        {visible.length === 0 && (
+        {snapshot && visible.length === 0 && (
           <EmptyResults
             onReset={() => {
               setQuery('')
@@ -166,10 +154,70 @@ export function StonksScreen() {
         <Icon name="info" size={15} />
         <Text style={{ flex: 1, color: colors.dim, fontSize: 11, lineHeight: 18 }}>
           Meme action is based on coins whose main liquidity pairs with a tokenized stock. Pairing is not backing or
-          company endorsement. All figures here are sample data.
+          company endorsement. All figures are drawn from the current snapshot.
         </Text>
       </View>
     </AppFrame>
+  )
+}
+
+function LeaderCard({ leader, compact, showOrbit }: { leader: StockEntry; compact: boolean; showOrbit: boolean }) {
+  const { stock } = leader
+  return (
+    <Link href={{ pathname: '/stonks/[slug]', params: { slug: stock.slug } }} asChild>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={`Explore ${stock.name} pairings`}
+        style={StyleSheet.flatten([s.leaderCard, compact && { width: '100%', minHeight: 230 }])}
+      >
+        {showOrbit && (
+          <View style={s.orbit}>
+            <OrbitArtwork />
+          </View>
+        )}
+        <View style={[ui.row, { gap: 7 }]}>
+          <View style={s.leaderDot} />
+          <Text style={s.leaderLabel}>MOST MEME ACTION</Text>
+        </View>
+        <View style={[ui.row, { gap: 12, marginTop: 20 }]}>
+          <TokenMark {...assetMark(stock)} size={44} />
+          <View>
+            <Text style={s.leaderName}>{stock.name}</Text>
+            <Text style={s.leaderSymbol}>
+              {stock.symbol} · {leader.pairCount} paired memes
+            </Text>
+          </View>
+        </View>
+        <View style={{ marginTop: 25, gap: 5 }}>
+          <Text style={s.leaderLabel}>PAIRED-MEME VOLUME · 24H</Text>
+          <Text style={s.leaderValue}>{usd(leader.volume24h)}</Text>
+        </View>
+        <View style={[ui.between, { marginTop: 16 }]}>
+          <Text style={s.leaderGrowth}>
+            {leader.volumeGrowth24h === null
+              ? 'Growth vs. previous 24h unavailable'
+              : `${percent(leader.volumeGrowth24h)} vs. previous 24h`}
+          </Text>
+          <View style={s.leaderArrow}>
+            <Icon name="arrow" color={colors.lime} size={18} />
+          </View>
+        </View>
+      </Pressable>
+    </Link>
+  )
+}
+
+/** Shown when the payload has no stocks: nothing to link to, so nothing is claimed. */
+function LeaderEmpty({ compact }: { compact: boolean }) {
+  return (
+    <View style={StyleSheet.flatten([s.leaderCard, compact && { width: '100%', minHeight: 230 }])}>
+      <View style={[ui.row, { gap: 7 }]}>
+        <View style={s.leaderDot} />
+        <Text style={s.leaderLabel}>MOST MEME ACTION</Text>
+      </View>
+      <Text style={[s.leaderName, { marginTop: 20 }]}>No stocks yet</Text>
+      <Text style={s.leaderSymbol}>No stock has paired memecoins in this snapshot.</Text>
+    </View>
   )
 }
 
@@ -179,17 +227,17 @@ function StockRow({
   compact,
   value,
 }: {
-  stock: Stock
+  stock: StockEntry
   rank: number
   compact: boolean
   value: number | null
 }) {
   const [hovered, setHovered] = useState(false)
   return (
-    <Link href={{ pathname: '/stonks/[slug]', params: { slug: stock.slug } }} asChild>
+    <Link href={{ pathname: '/stonks/[slug]', params: { slug: stock.stock.slug } }} asChild>
       <Pressable
         accessibilityRole="link"
-        accessibilityLabel={`View ${stock.name} paired memecoins`}
+        accessibilityLabel={`View ${stock.stock.name} paired memecoins`}
         onHoverIn={() => setHovered(true)}
         onHoverOut={() => setHovered(false)}
         style={StyleSheet.flatten([
@@ -202,13 +250,13 @@ function StockRow({
           {String(rank).padStart(2, '0')}
         </Text>
         <View style={[ui.row, { flex: 1, gap: compact ? 10 : 13, minWidth: 0 }]}>
-          <TokenMark {...stock} size={compact ? 37 : 42} />
+          <TokenMark {...assetMark(stock.stock)} size={compact ? 37 : 42} />
           <View style={{ flexShrink: 1, gap: 5 }}>
             <Text numberOfLines={1} style={s.stockName}>
-              {stock.name}
+              {stock.stock.name}
             </Text>
             <Text style={s.stockSymbol}>
-              {stock.ticker}
+              {stock.stock.symbol}
               <Text style={{ color: colors.dim, fontFamily: undefined }}> · {stock.pairCount} memes</Text>
             </Text>
           </View>
@@ -216,36 +264,37 @@ function StockRow({
         {!compact && (
           <>
             <View style={[ui.row, { width: 132 }]}>
-              {stock.memes.slice(0, 3).map((name, index) => (
-                <View
-                  key={name}
-                  style={{
-                    marginLeft: index ? -7 : 0,
-                    borderRadius: 30,
-                    borderWidth: 3,
-                    borderColor: hovered ? '#20271C' : colors.panel,
-                  }}
-                >
-                  <TokenMark
-                    mark={name[0]}
-                    color={['#D9BE94', '#BDB0D0', '#A9C6BE'][index]}
-                    ink="#35402D"
-                    size={27}
-                    round
-                  />
-                </View>
-              ))}
+              {stock.topMemes.slice(0, 3).map((meme, index) => {
+                const mark = assetMark(meme)
+                return (
+                  <View
+                    key={meme.slug}
+                    style={{
+                      marginLeft: index ? -7 : 0,
+                      borderRadius: 30,
+                      borderWidth: 3,
+                      borderColor: hovered ? '#20271C' : colors.panel,
+                    }}
+                  >
+                    <TokenMark {...mark} size={27} round />
+                  </View>
+                )
+              })}
               <Text style={{ color: colors.dim, fontSize: 10, marginLeft: 5 }}>
-                +{Math.max((stock.pairCount ?? 0) - 3, 0)}
+                +{Math.max(stock.pairCount - 3, 0)}
               </Text>
             </View>
             <View style={[s.dataColumn, { gap: 6 }]}>
-              <Text style={s.dataText}>{usd(stock.volume)}</Text>
-              <Change small value={stock.change} />
+              <Text style={s.dataText}>{usd(stock.volume24h)}</Text>
+              <Change small value={stock.change24h} />
             </View>
-            <Text style={[s.dataText, s.dataColumn]}>{usd(stock.marketCap)}</Text>
+            <Text style={[s.dataText, s.dataColumn]}>{usd(stock.memeMarketCap)}</Text>
             <View style={{ width: 82, marginLeft: 16 }}>
-              <Sparkline data={stock.trend} positive={isGain(stock.change)} height={32} />
+              {stock.activity7d ? (
+                <Sparkline data={stock.activity7d} positive={isGain(stock.change24h)} height={32} />
+              ) : (
+                <Text style={{ color: colors.dim, fontSize: 9, textAlign: 'right' }}>No trend</Text>
+              )}
             </View>
             <View style={{ width: 35, alignItems: 'flex-end' }}>
               <Icon name="chevron" size={15} />
@@ -255,7 +304,7 @@ function StockRow({
         {compact && (
           <View style={{ alignItems: 'flex-end', gap: 7, paddingLeft: 8 }}>
             <Text style={s.dataText}>{usd(value)}</Text>
-            <Change small value={stock.change} />
+            <Change small value={stock.change24h} />
           </View>
         )}
       </Pressable>

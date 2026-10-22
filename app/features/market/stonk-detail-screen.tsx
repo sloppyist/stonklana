@@ -1,10 +1,13 @@
 import { Link } from 'expo-router'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { isGain, matchesQuery, sortNullsLast } from '@/features/market/numbers'
-import { colors, mono, ui, usd } from '@/constants/theme'
+import { colors, mono, ui, UNAVAILABLE, usd } from '@/constants/theme'
+import { useStonkDetail } from '@/features/snapshot/hooks'
+import { SnapshotNotFoundError } from '@/features/snapshot/transport'
+import type { AssetRef, StonkDetailPayload } from '@/features/snapshot/types'
 import { AppFrame } from './app-frame'
-import { pairedCoins, PairedCoin, Stock } from './sample-data'
+import { assetMark } from './asset-identity'
 import {
   AssetPreview,
   Change,
@@ -20,15 +23,49 @@ import {
 } from './ui'
 import { useViewportWidth } from './use-viewport-width'
 
-export function StonkDetailScreen({ stock }: { stock: Stock }) {
+type Coin = StonkDetailPayload['coins'][number]
+
+/** The contract caps `coins` at the top 50 by market cap; the screen never shows more. */
+export const MAX_COINS = 50
+
+export function StonkDetailScreen({ slug }: { slug: string }) {
+  const { data: snapshot, error } = useStonkDetail(slug)
+  if (snapshot) return <StonkDetail key={slug} detail={snapshot.data} />
+  if (error instanceof SnapshotNotFoundError) return <NotFound />
+  // Loading and failure states belong to the data-lifecycle ticket; until then, just the frame.
+  return <AppFrame>{null}</AppFrame>
+}
+
+function NotFound() {
+  return (
+    <AppFrame>
+      <View style={{ paddingVertical: 70, gap: 24 }}>
+        <Text accessibilityRole="header" style={ui.title}>
+          Outside this orbit.
+        </Text>
+        <Text style={ui.body}>This stock is not in the supported collection.</Text>
+        <Link href="/" asChild>
+          <Pressable accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Text style={{ color: colors.lime }}>Back to the stonks board</Text>
+          </Pressable>
+        </Link>
+      </View>
+    </AppFrame>
+  )
+}
+
+function StonkDetail({ detail }: { detail: StonkDetailPayload }) {
+  const { stock } = detail
   const compact = useViewportWidth() < 900
   const [selected, setSelected] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('Market cap')
-  const coins = sortNullsLast(pairedCoins(stock), (coin) =>
-    sort === '24h volume' ? coin.volume : sort === 'Liquidity' ? coin.liquidity : coin.marketCap,
+  const capped = useMemo(() => detail.coins.slice(0, MAX_COINS), [detail.coins])
+  const coins = sortNullsLast(capped, (coin) =>
+    sort === '24h volume' ? coin.volume24h : sort === 'Liquidity' ? coin.liquidity : coin.marketCap,
   )
-  const visible = coins.filter((coin) => matchesQuery(query, coin.name, coin.symbol))
+  const visible = coins.filter((coin) => matchesQuery(query, coin.coin.name, coin.coin.symbol))
+  const hidden = Math.max(detail.totalPaired - capped.length, 0)
 
   return (
     <AppFrame>
@@ -48,21 +85,24 @@ export function StonkDetailScreen({ stock }: { stock: Stock }) {
       </View>
       <View style={[ui.between, { gap: 20 }, compact && { flexDirection: 'column', alignItems: 'flex-start' }]}>
         <View style={[ui.row, { gap: 16 }]}>
-          <TokenMark {...stock} size={compact ? 58 : 68} />
+          <TokenMark {...assetMark(stock)} size={compact ? 58 : 68} />
           <View style={{ gap: 8, flex: 1 }}>
             <View style={[ui.row, { gap: 10, flexWrap: 'wrap' }]}>
               <Text accessibilityRole="header" style={[s.title, compact && { fontSize: 36 }]}>
                 {stock.name}
               </Text>
-              <Pill accent>{stock.ticker}</Pill>
+              <Pill accent>{stock.symbol}</Pill>
             </View>
-            <Text style={ui.body}>Tokenized price {usd(stock.price)} · Sample</Text>
+            <Text style={ui.body}>
+              Tokenized price {usd(detail.price)}
+              {detail.priceWrapper ? ` · ${detail.priceWrapper.token.symbol} on ${detail.priceWrapper.issuer}` : ''}
+            </Text>
           </View>
         </View>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`View ${stock.name} stock on CoinGecko`}
-          onPress={() => setSelected(`${stock.name} · ${stock.ticker}`)}
+          onPress={() => setSelected(`${stock.name} · ${stock.symbol}`)}
           style={s.stockLink}
         >
           <Text style={{ color: colors.text, fontSize: 12 }}>View stock on CoinGecko</Text>
@@ -72,17 +112,23 @@ export function StonkDetailScreen({ stock }: { stock: Stock }) {
       <View style={[s.overview, compact && { flexDirection: 'column' }]}>
         <View style={[s.chartCard, compact && { padding: 18 }]}>
           <View style={[ui.row, { gap: compact ? 10 : 28 }]}>
-            <Metric label="MEME MCAP" value={usd(stock.marketCap)} />
-            <Metric label="24H VOLUME" value={usd(stock.volume)} />
-            <Metric label="LIQUIDITY" value={usd(stock.liquidity)} />
+            <Metric label="MEME MCAP" value={usd(detail.memeMarketCap)} />
+            <Metric label="24H VOLUME" value={usd(detail.volume24h)} />
+            <Metric label="LIQUIDITY" value={usd(detail.liquidity)} />
           </View>
           <View style={[ui.rule, { marginVertical: 22 }]} />
           <View style={ui.between}>
             <Text style={[ui.label, { fontSize: 9 }]}>PAIRED-MEME ACTIVITY</Text>
-            <Text style={{ color: colors.dim, fontSize: 9 }}>7 DAYS · SAMPLE</Text>
+            <Text style={{ color: colors.dim, fontSize: 9 }}>7 DAYS</Text>
           </View>
           <View style={{ marginTop: 10 }}>
-            <Sparkline data={stock.trend} positive={isGain(stock.change)} height={108} fill />
+            {detail.activity7d ? (
+              <Sparkline data={detail.activity7d} positive={isGain(detail.change24h)} height={108} fill />
+            ) : (
+              <Text style={{ color: colors.dim, fontSize: 11, paddingVertical: 40, textAlign: 'center' }}>
+                Activity history unavailable
+              </Text>
+            )}
           </View>
           <View style={ui.between}>
             <Text style={{ color: colors.dim, fontSize: 9 }}>7 days ago</Text>
@@ -107,8 +153,8 @@ export function StonkDetailScreen({ stock }: { stock: Stock }) {
               </View>
             </View>
             <View style={{ alignItems: 'center', gap: 9 }}>
-              <TokenMark {...stock} size={42} round />
-              <Text style={s.diagramLabel}>{stock.ticker} token</Text>
+              <TokenMark {...assetMark(stock)} size={42} round />
+              <Text style={s.diagramLabel}>{stock.symbol} token</Text>
             </View>
           </View>
           <Text style={{ color: '#B1C39E', fontSize: 12, lineHeight: 20 }}>
@@ -127,7 +173,9 @@ export function StonkDetailScreen({ stock }: { stock: Stock }) {
           <View style={[ui.row, { gap: 6, marginTop: 8 }]}>
             <SolanaMark />
             <Text style={{ color: colors.muted, fontSize: 11 }}>
-              {coins.length} illustrative pairs · main liquidity only
+              {hidden > 0
+                ? `Showing ${capped.length} of ${detail.totalPaired} pairs · main liquidity only`
+                : `${detail.totalPaired} pairs · main liquidity only`}
             </Text>
           </View>
         </View>
@@ -160,20 +208,28 @@ export function StonkDetailScreen({ stock }: { stock: Stock }) {
         </View>
         {visible.map((coin) => (
           <MemeRow
-            key={coin.symbol}
+            key={coin.coin.slug}
             coin={coin}
             stock={stock}
             compact={compact}
-            onPress={() => setSelected(`${coin.name} · ${coin.symbol}`)}
+            onPress={() => setSelected(`${coin.coin.name} · ${coin.coin.symbol}`)}
           />
         ))}
         {!visible.length && <EmptyResults onReset={() => setQuery('')} />}
+        {hidden > 0 && (
+          <View style={s.capNote}>
+            <Text style={{ color: colors.muted, fontSize: 11 }}>
+              Showing the top {capped.length} by market cap. {hidden} more paired{' '}
+              {hidden === 1 ? 'coin is' : 'coins are'} not shown.
+            </Text>
+          </View>
+        )}
       </View>
       <View style={[ui.row, { gap: 8, marginTop: 18, alignItems: 'flex-start' }]}>
         <Icon name="info" size={14} />
         <Text style={{ color: colors.dim, fontSize: 11, lineHeight: 18, flex: 1 }}>
-          Illustrative pairings and prices, not verified listings. The preview shows a selection of the sample
-          ecosystem. Tap a memecoin to preview its CoinGecko handoff.
+          Pairings come from main liquidity pools and are not verified listings. Tap a memecoin to preview its CoinGecko
+          handoff.
         </Text>
       </View>
       {selected && <AssetPreview name={selected} onClose={() => setSelected(null)} />}
@@ -187,8 +243,8 @@ function MemeRow({
   compact,
   onPress,
 }: {
-  coin: PairedCoin
-  stock: Stock
+  coin: Coin
+  stock: AssetRef
   compact: boolean
   onPress: () => void
 }) {
@@ -196,7 +252,7 @@ function MemeRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`View ${coin.name} on CoinGecko`}
+      accessibilityLabel={`View ${coin.coin.name} on CoinGecko`}
       onPress={onPress}
       onHoverIn={() => setHovered(true)}
       onHoverOut={() => setHovered(false)}
@@ -204,28 +260,28 @@ function MemeRow({
     >
       <View style={ui.row}>
         <View style={[ui.row, { flex: 1, gap: compact ? 9 : 13, minWidth: 0 }]}>
-          <TokenMark {...coin} size={compact ? 35 : 41} round />
+          <TokenMark {...assetMark(coin.coin)} size={compact ? 35 : 41} round />
           <View style={{ flexShrink: 1, gap: 6 }}>
             <Text numberOfLines={1} style={s.coinName}>
-              {coin.name}
+              {coin.coin.name}
             </Text>
             <Text numberOfLines={1} style={s.pairLabel}>
-              {coin.symbol}
-              <Text style={{ color: colors.lime }}> / {stock.ticker}</Text>
+              {coin.coin.symbol}
+              <Text style={{ color: colors.lime }}> / {stock.symbol}</Text>
             </Text>
           </View>
         </View>
         <View style={[s.priceColumn, { alignItems: 'flex-end', gap: 6 }]}>
           <Text style={s.number}>{usd(coin.price)}</Text>
-          <Change value={coin.change} small />
+          <Change value={coin.change24h} small />
         </View>
         {!compact && (
           <>
-            <Text style={[s.number, s.column]}>{usd(coin.volume)}</Text>
+            <Text style={[s.number, s.column]}>{usd(coin.volume24h)}</Text>
             <Text style={[s.number, s.column]}>{usd(coin.liquidity)}</Text>
             <View style={[s.column, { alignItems: 'flex-end', gap: 6 }]}>
               <Text style={s.number}>{usd(coin.marketCap)}</Text>
-              <Text style={{ color: colors.dim, fontSize: 9 }}>{coin.holders.toLocaleString('en-US')} holders</Text>
+              <Text style={{ color: colors.dim, fontSize: 9 }}>{holdersLabel(coin.holders)}</Text>
             </View>
             <View style={{ width: 32, alignItems: 'flex-end' }}>
               <Icon name="external" size={13} />
@@ -241,7 +297,7 @@ function MemeRow({
           <Text style={s.mobileMetricLabel}>
             LIQ <Text style={s.mobileMetricValue}>{usd(coin.liquidity)}</Text>
           </Text>
-          <Text style={s.mobileMetricLabel}>{(coin.holders / 1000).toFixed(1)}K holders</Text>
+          <Text style={s.mobileMetricLabel}>{holdersLabel(coin.holders, true)}</Text>
           <Icon name="external" size={12} />
         </View>
       )}
@@ -249,7 +305,13 @@ function MemeRow({
   )
 }
 
+function holdersLabel(holders: number | null, short = false) {
+  if (holders === null) return `Holders ${UNAVAILABLE.toLowerCase()}`
+  return short ? `${(holders / 1000).toFixed(1)}K holders` : `${holders.toLocaleString('en-US')} holders`
+}
+
 const s = StyleSheet.create({
+  capNote: { padding: 14, borderTopWidth: 1, borderTopColor: colors.border },
   title: { color: colors.text, fontSize: 43, fontWeight: '700', letterSpacing: -1.5 },
   stockLink: {
     minHeight: 44,

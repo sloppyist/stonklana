@@ -9,6 +9,7 @@ import { renderWithProviders } from '@/test/test-utils'
 import { StocksScreen } from './stocks-screen'
 
 // The frame pulls in expo-router, which the test runtime cannot load; the screen body is under test.
+vi.mock('@/features/snapshot/use-screen-focused', () => ({ useScreenFocused: () => true }))
 vi.mock('./app-frame', () => ({ AppFrame: ({ children }: { children: ReactNode }) => children }))
 
 const at = '2026-10-01T12:00:00.000Z'
