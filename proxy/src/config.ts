@@ -13,6 +13,21 @@ export type Config = {
   discoveryIntervalMs: number
   discoveryPagesPerWrapper: number
   discoveryMaxCalls: number
+  /** Pairing job (spec §5.2/§5.3): the slow membership loop and the fast metric loop. */
+  pairing: {
+    membershipIntervalMs: number
+    stonksIntervalMs: number
+    minLiquidityUsd: number
+    wrapperLimit: number
+    discoveryPages: number
+    verifyPages: number
+    concurrency: number
+    categoryPages: number
+    ohlcvRefreshMs: number
+    ohlcvMaxPerRun: number
+    historySampleMs: number
+  }
+  cacheDir: string
   underlyingFeed: 'none' | 'yahoo'
   maxQuoteAgeMs: number
   priceDivergenceMax: number
@@ -51,6 +66,20 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, cwd = process.c
     discoveryIntervalMs: int(env, 'DISCOVERY_INTERVAL_MS', 15 * 60_000),
     discoveryPagesPerWrapper: int(env, 'DISCOVERY_PAGES', 1),
     discoveryMaxCalls: int(env, 'DISCOVERY_MAX_CALLS', key ? 120 : 12),
+    cacheDir: resolve(cwd, env.SNAPSHOT_DIR?.trim() || 'data/snapshots', '..', 'cache'),
+    pairing: {
+      membershipIntervalMs: int(env, 'PAIRING_MEMBERSHIP_INTERVAL_MS', 30 * 60_000),
+      stonksIntervalMs: int(env, 'STONKS_INTERVAL_MS', 60_000),
+      minLiquidityUsd: int(env, 'PAIRING_MIN_LIQUIDITY_USD', 5_000),
+      wrapperLimit: int(env, 'PAIRING_WRAPPER_LIMIT', 0),
+      discoveryPages: Math.min(10, int(env, 'PAIRING_DISCOVERY_PAGES', 10)),
+      verifyPages: Math.min(10, int(env, 'PAIRING_VERIFY_PAGES', 10)),
+      concurrency: Math.max(1, int(env, 'PAIRING_CONCURRENCY', key ? 4 : 1)),
+      categoryPages: int(env, 'PAIRING_CATEGORY_PAGES', 10),
+      ohlcvRefreshMs: int(env, 'PAIRING_OHLCV_REFRESH_MS', 6 * 3_600_000),
+      ohlcvMaxPerRun: int(env, 'PAIRING_OHLCV_MAX_PER_RUN', key ? 20 : 4),
+      historySampleMs: int(env, 'PAIRING_HISTORY_SAMPLE_MS', 15 * 60_000),
+    },
     underlyingFeed: feed,
     maxQuoteAgeMs: int(env, 'MAX_QUOTE_AGE_MS', 60 * 60_000),
     priceDivergenceMax: int(env, 'PRICE_DIVERGENCE_MAX', 0.05),

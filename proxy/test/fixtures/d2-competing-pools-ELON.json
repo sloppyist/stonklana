@@ -1,0 +1,850 @@
+{
+ "data": [
+  {
+   "id": "solana_2SFFQ4xY7b1nuAyod56pJSwPNUrfwkmtKPRifebr8bQ7",
+   "type": "pool",
+   "attributes": {
+    "base_token_price_usd": "0.00000002947289225",
+    "base_token_price_native_currency": "0.000000000278636847000138",
+    "quote_token_price_usd": "105.240791818633998481582747949",
+    "quote_token_price_native_currency": "1.0",
+    "base_token_price_quote_token": "0.000000000278636847",
+    "quote_token_price_base_token": "3588900788.84472",
+    "address": "2SFFQ4xY7b1nuAyod56pJSwPNUrfwkmtKPRifebr8bQ7",
+    "name": "ELON / SOL",
+    "pool_created_at": "2025-11-13T05:01:00Z",
+    "token_price_usd": "0.00000002947289225",
+    "fdv_usd": "320498.503794137",
+    "market_cap_usd": "29472892.25",
+    "price_change_percentage": {
+     "m5": "0",
+     "m15": "0",
+     "m30": "0",
+     "h1": "0",
+     "h6": "-1.16",
+     "h24": "-0.85"
+    },
+    "transactions": {
+     "m5": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m15": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m30": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h1": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h6": {
+      "buys": 2,
+      "sells": 4,
+      "buyers": 2,
+      "sellers": 4
+     },
+     "h24": {
+      "buys": 15,
+      "sells": 13,
+      "buyers": 12,
+      "sellers": 9
+     }
+    },
+    "volume_usd": {
+     "m5": "0.0",
+     "m15": "0.0",
+     "m30": "0.0",
+     "h1": "0.0",
+     "h6": "30.4089140505",
+     "h24": "59.8375993031"
+    },
+    "reserve_in_usd": "61028.7883"
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_7ZCm8WBN9aLa3o47SoYctU6iLdj7wkGG5SV2hE5CgtD5",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_So11111111111111111111111111111111111111112",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "pancakeswap-v3-solana",
+      "type": "dex"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_EF16cKCMkrtwwdkRKDy7oumVV1n5A6sohGszVmipXcdj",
+   "type": "pool",
+   "attributes": {
+    "base_token_price_usd": "0.00000002946379856",
+    "base_token_price_native_currency": "0.000000000278460396313234",
+    "quote_token_price_usd": "105.240791818633998481582747949",
+    "quote_token_price_native_currency": "1.0",
+    "base_token_price_quote_token": "0.0000000002784603963",
+    "quote_token_price_base_token": "3591174950.69253",
+    "address": "EF16cKCMkrtwwdkRKDy7oumVV1n5A6sohGszVmipXcdj",
+    "name": "ELON / SOL",
+    "pool_created_at": "2023-12-21T16:20:33Z",
+    "token_price_usd": "0.00000002946379856",
+    "fdv_usd": "320399.615839258",
+    "market_cap_usd": "29463798.56",
+    "price_change_percentage": {
+     "m5": "0",
+     "m15": "0",
+     "m30": "0",
+     "h1": "0",
+     "h6": "-1.22",
+     "h24": "-1.45"
+    },
+    "transactions": {
+     "m5": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m15": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m30": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h1": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h6": {
+      "buys": 2,
+      "sells": 4,
+      "buyers": 2,
+      "sellers": 4
+     },
+     "h24": {
+      "buys": 12,
+      "sells": 9,
+      "buyers": 9,
+      "sellers": 9
+     }
+    },
+    "volume_usd": {
+     "m5": "0.0",
+     "m15": "0.0",
+     "m30": "0.0",
+     "h1": "0.0",
+     "h6": "3.1906051076",
+     "h24": "54.3610874323"
+    },
+    "reserve_in_usd": "7453.7435"
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_7ZCm8WBN9aLa3o47SoYctU6iLdj7wkGG5SV2hE5CgtD5",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_So11111111111111111111111111111111111111112",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "raydium",
+      "type": "dex"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_4oJHY5Zw6fjNeEDzAZkpNHFvhhqNnPYz2kJn2TVtT567",
+   "type": "pool",
+   "attributes": {
+    "base_token_price_usd": "1.7875441253",
+    "base_token_price_native_currency": "0.0169838465533851",
+    "quote_token_price_usd": "0.0000000294662821685829506350472287414858125591191",
+    "quote_token_price_native_currency": "0.0000000002799655727479",
+    "base_token_price_quote_token": "60664053.7502035",
+    "quote_token_price_base_token": "0.00000001648422646",
+    "address": "4oJHY5Zw6fjNeEDzAZkpNHFvhhqNnPYz2kJn2TVtT567",
+    "name": "TRUMP / ELON",
+    "pool_created_at": "2025-10-13T01:23:56Z",
+    "token_price_usd": "0.0000000294662821685829506350472287414858125591191",
+    "fdv_usd": "320426.623464709",
+    "market_cap_usd": "29466282.1685829",
+    "price_change_percentage": {
+     "m5": "0",
+     "m15": "0",
+     "m30": "0",
+     "h1": "0",
+     "h6": "-1.55",
+     "h24": "-1.27"
+    },
+    "transactions": {
+     "m5": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m15": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m30": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h1": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h6": {
+      "buys": 6,
+      "sells": 4,
+      "buyers": 5,
+      "sellers": 2
+     },
+     "h24": {
+      "buys": 18,
+      "sells": 17,
+      "buyers": 12,
+      "sellers": 8
+     }
+    },
+    "volume_usd": {
+     "m5": "0.0",
+     "m15": "0.0",
+     "m30": "0.0",
+     "h1": "0.0",
+     "h6": "1.3352936222",
+     "h24": "7.9630636029"
+    },
+    "reserve_in_usd": "243.8349"
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_7ZCm8WBN9aLa3o47SoYctU6iLdj7wkGG5SV2hE5CgtD5",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "orca",
+      "type": "dex"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_AiefXZqZS65rb9b6BtKnQkAnwPh7pHPGVFKPSVNFM8Dx",
+   "type": "pool",
+   "attributes": {
+    "base_token_price_usd": "0.00000003015750793",
+    "base_token_price_native_currency": "0.000000000279019000323349",
+    "quote_token_price_usd": "0.0164277812853286527409075898443720747626624",
+    "quote_token_price_native_currency": "0.0001519907786226",
+    "base_token_price_quote_token": "0.000001835762688",
+    "quote_token_price_base_token": "544732.718726901",
+    "address": "AiefXZqZS65rb9b6BtKnQkAnwPh7pHPGVFKPSVNFM8Dx",
+    "name": "ELON / pippin",
+    "pool_created_at": "2025-12-06T20:25:03Z",
+    "token_price_usd": "0.00000003015750793",
+    "fdv_usd": "327943.253337304",
+    "market_cap_usd": "30157507.93",
+    "price_change_percentage": {
+     "m5": "0",
+     "m15": "0",
+     "m30": "0",
+     "h1": "0",
+     "h6": "0",
+     "h24": "1.55"
+    },
+    "transactions": {
+     "m5": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m15": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m30": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h1": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h6": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h24": {
+      "buys": 1,
+      "sells": 4,
+      "buyers": 1,
+      "sellers": 4
+     }
+    },
+    "volume_usd": {
+     "m5": "0.0",
+     "m15": "0.0",
+     "m30": "0.0",
+     "h1": "0.0",
+     "h6": "0.0",
+     "h24": "0.9901244336"
+    },
+    "reserve_in_usd": "269.6516"
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_7ZCm8WBN9aLa3o47SoYctU6iLdj7wkGG5SV2hE5CgtD5",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_Dfh5DzRgSvvCFDoYc2ciTkMrbDfRKybA4SoFbPmApump",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "raydium-clmm",
+      "type": "dex"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_BVsrZTc3oEHWeGMHzkvjJqQZfU9PGL21r2PBNFmkFFa",
+   "type": "pool",
+   "attributes": {
+    "base_token_price_usd": "0.001917883243",
+    "base_token_price_native_currency": "0.0000182727871503553",
+    "quote_token_price_usd": "0.0000000293847499069082360957715691056243073056922",
+    "quote_token_price_native_currency": "0.0000000002799655727479",
+    "base_token_price_quote_token": "65267.9790983063",
+    "quote_token_price_base_token": "0.0000153214488",
+    "address": "BVsrZTc3oEHWeGMHzkvjJqQZfU9PGL21r2PBNFmkFFa",
+    "name": "GIGA / ELON",
+    "pool_created_at": "2025-03-11T01:08:02Z",
+    "token_price_usd": "0.0000000293847499069082360957715691056243073056922",
+    "fdv_usd": "319540.013231276",
+    "market_cap_usd": "29384749.9069082",
+    "price_change_percentage": {
+     "m5": "0",
+     "m15": "0",
+     "m30": "0",
+     "h1": "0",
+     "h6": "-0.67",
+     "h24": "-2.12"
+    },
+    "transactions": {
+     "m5": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m15": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m30": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h1": {
+      "buys": 0,
+      "sells": 1,
+      "buyers": 0,
+      "sellers": 1
+     },
+     "h6": {
+      "buys": 0,
+      "sells": 2,
+      "buyers": 0,
+      "sellers": 2
+     },
+     "h24": {
+      "buys": 6,
+      "sells": 4,
+      "buyers": 4,
+      "sellers": 4
+     }
+    },
+    "volume_usd": {
+     "m5": "0.0",
+     "m15": "0.0",
+     "m30": "0.0",
+     "h1": "0.237692783",
+     "h6": "0.8760241196",
+     "h24": "2.1896197816"
+    },
+    "reserve_in_usd": "88.1525"
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_63LfDmNb3MQ8mw9MtZ2To9bEA2M71kZUUGq5tiJxcqj9",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_7ZCm8WBN9aLa3o47SoYctU6iLdj7wkGG5SV2hE5CgtD5",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "raydium-clmm",
+      "type": "dex"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_5LjYomcd7sYgZG4QZqMTBNSQhm1rky4gPPhc5Gx1rYG4",
+   "type": "pool",
+   "attributes": {
+    "base_token_price_usd": "0.00000002932945978",
+    "base_token_price_native_currency": "0.0000000002799655727479",
+    "quote_token_price_usd": "105.249662947366713063960821729",
+    "quote_token_price_native_currency": "1.0",
+    "base_token_price_quote_token": "0.0000000002799655727",
+    "quote_token_price_base_token": "3571867748.54088",
+    "address": "5LjYomcd7sYgZG4QZqMTBNSQhm1rky4gPPhc5Gx1rYG4",
+    "name": "ELON / SOL",
+    "pool_created_at": "2023-12-22T00:13:02Z",
+    "token_price_usd": "0.00000002932945978",
+    "fdv_usd": "318938.769118606",
+    "market_cap_usd": "29329459.78",
+    "price_change_percentage": {
+     "m5": "0",
+     "m15": "0",
+     "m30": "0",
+     "h1": "0",
+     "h6": "-1.58",
+     "h24": "-1.78"
+    },
+    "transactions": {
+     "m5": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m15": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m30": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h1": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h6": {
+      "buys": 4,
+      "sells": 1,
+      "buyers": 2,
+      "sellers": 1
+     },
+     "h24": {
+      "buys": 6,
+      "sells": 5,
+      "buyers": 4,
+      "sellers": 4
+     }
+    },
+    "volume_usd": {
+     "m5": "0.0",
+     "m15": "0.0",
+     "m30": "0.0",
+     "h1": "0.0",
+     "h6": "0.2955312007",
+     "h24": "0.7715956943"
+    },
+    "reserve_in_usd": "206.4155"
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_7ZCm8WBN9aLa3o47SoYctU6iLdj7wkGG5SV2hE5CgtD5",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_So11111111111111111111111111111111111111112",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "orca",
+      "type": "dex"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_8h7povQuZLYK25CESQwLswW6f3r5gF9FAHBDVHzyD8xY",
+   "type": "pool",
+   "attributes": {
+    "base_token_price_usd": "0.00000002933148586",
+    "base_token_price_native_currency": "0.000000000280051981160615",
+    "quote_token_price_usd": "104.958440491425204425616513718",
+    "quote_token_price_native_currency": "1.0",
+    "base_token_price_quote_token": "0.0000000002800519812",
+    "quote_token_price_base_token": "3570765669.48649",
+    "address": "8h7povQuZLYK25CESQwLswW6f3r5gF9FAHBDVHzyD8xY",
+    "name": "ELON / SOL",
+    "pool_created_at": "2025-11-11T17:44:27Z",
+    "token_price_usd": "0.00000002933148586",
+    "fdv_usd": "318960.801418764",
+    "market_cap_usd": "29331485.86",
+    "price_change_percentage": {
+     "m5": "0",
+     "m15": "0",
+     "m30": "0",
+     "h1": "0",
+     "h6": "-0.56",
+     "h24": "-2.77"
+    },
+    "transactions": {
+     "m5": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m15": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m30": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h1": {
+      "buys": 1,
+      "sells": 0,
+      "buyers": 1,
+      "sellers": 0
+     },
+     "h6": {
+      "buys": 1,
+      "sells": 1,
+      "buyers": 1,
+      "sellers": 1
+     },
+     "h24": {
+      "buys": 1,
+      "sells": 2,
+      "buyers": 1,
+      "sellers": 2
+     }
+    },
+    "volume_usd": {
+     "m5": "0.0",
+     "m15": "0.0",
+     "m30": "0.0",
+     "h1": "0.2364841714",
+     "h6": "0.3045179301",
+     "h24": "0.3887077433"
+    },
+    "reserve_in_usd": "187.9211"
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_7ZCm8WBN9aLa3o47SoYctU6iLdj7wkGG5SV2hE5CgtD5",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_So11111111111111111111111111111111111111112",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "pancakeswap-v3-solana",
+      "type": "dex"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_4FbnUJdfQSqNaXvF8umtiCst7U38n9YA2ToGDmaeAab4",
+   "type": "pool",
+   "attributes": {
+    "base_token_price_usd": "0.00000003001372793",
+    "base_token_price_native_currency": "0.000000000279019000323349",
+    "quote_token_price_usd": "0.87552558496094430635524521139",
+    "quote_token_price_native_currency": "0.00813921796303003",
+    "base_token_price_quote_token": "0.00000003428081194",
+    "quote_token_price_base_token": "29170837.661943",
+    "address": "4FbnUJdfQSqNaXvF8umtiCst7U38n9YA2ToGDmaeAab4",
+    "name": "ELON / SZ",
+    "pool_created_at": "2026-04-23T10:26:00Z",
+    "token_price_usd": "0.00000003001372793",
+    "fdv_usd": "326379.739499414",
+    "market_cap_usd": "30013727.93",
+    "price_change_percentage": {
+     "m5": "0",
+     "m15": "0",
+     "m30": "0",
+     "h1": "0",
+     "h6": "0",
+     "h24": "0.68"
+    },
+    "transactions": {
+     "m5": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m15": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m30": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h1": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h6": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h24": {
+      "buys": 0,
+      "sells": 3,
+      "buyers": 0,
+      "sellers": 2
+     }
+    },
+    "volume_usd": {
+     "m5": "0.0",
+     "m15": "0.0",
+     "m30": "0.0",
+     "h1": "0.0",
+     "h6": "0.0",
+     "h24": "0.01400555298"
+    },
+    "reserve_in_usd": "818.9865"
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_7ZCm8WBN9aLa3o47SoYctU6iLdj7wkGG5SV2hE5CgtD5",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_BhmPSRoEYPT7epsM87xWKcSoLkgaf7b5SqTzZpufApMQ",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "orca",
+      "type": "dex"
+     }
+    }
+   }
+  }
+ ],
+ "included": [
+  {
+   "id": "solana_7ZCm8WBN9aLa3o47SoYctU6iLdj7wkGG5SV2hE5CgtD5",
+   "type": "token",
+   "attributes": {
+    "address": "7ZCm8WBN9aLa3o47SoYctU6iLdj7wkGG5SV2hE5CgtD5",
+    "name": "Dogelon (Wormhole)",
+    "symbol": "ELON",
+    "decimals": 4,
+    "image_url": "https://coin-images.coingecko.com/coins/images/14962/large/6GxcPRo3_400x400.jpg?1696514622",
+    "coingecko_coin_id": "dogelon-mars"
+   }
+  },
+  {
+   "id": "solana_So11111111111111111111111111111111111111112",
+   "type": "token",
+   "attributes": {
+    "address": "So11111111111111111111111111111111111111112",
+    "name": "Wrapped SOL",
+    "symbol": "SOL",
+    "decimals": 9,
+    "image_url": "https://coin-images.coingecko.com/coins/images/21629/large/solana.jpg?1696520989",
+    "coingecko_coin_id": "wrapped-solana"
+   }
+  },
+  {
+   "id": "pancakeswap-v3-solana",
+   "type": "dex",
+   "attributes": {
+    "name": "Pancakeswap V3 (Solana)"
+   }
+  },
+  {
+   "id": "raydium",
+   "type": "dex",
+   "attributes": {
+    "name": "Raydium"
+   }
+  },
+  {
+   "id": "solana_6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN",
+   "type": "token",
+   "attributes": {
+    "address": "6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN",
+    "name": "OFFICIAL TRUMP",
+    "symbol": "TRUMP",
+    "decimals": 6,
+    "image_url": "https://coin-images.coingecko.com/coins/images/53746/large/trump.png?1737171561",
+    "coingecko_coin_id": "official-trump"
+   }
+  },
+  {
+   "id": "orca",
+   "type": "dex",
+   "attributes": {
+    "name": "Orca"
+   }
+  },
+  {
+   "id": "solana_Dfh5DzRgSvvCFDoYc2ciTkMrbDfRKybA4SoFbPmApump",
+   "type": "token",
+   "attributes": {
+    "address": "Dfh5DzRgSvvCFDoYc2ciTkMrbDfRKybA4SoFbPmApump",
+    "name": "Pippin",
+    "symbol": "pippin",
+    "decimals": 6,
+    "image_url": "https://coin-images.coingecko.com/coins/images/51589/large/pippin_logo.png?1731570163",
+    "coingecko_coin_id": "pippin"
+   }
+  },
+  {
+   "id": "raydium-clmm",
+   "type": "dex",
+   "attributes": {
+    "name": "Raydium (CLMM)"
+   }
+  },
+  {
+   "id": "solana_63LfDmNb3MQ8mw9MtZ2To9bEA2M71kZUUGq5tiJxcqj9",
+   "type": "token",
+   "attributes": {
+    "address": "63LfDmNb3MQ8mw9MtZ2To9bEA2M71kZUUGq5tiJxcqj9",
+    "name": "GIGACHAD",
+    "symbol": "GIGA",
+    "decimals": 5,
+    "image_url": "https://coin-images.coingecko.com/coins/images/34755/large/IMG_0015.png?1705957165",
+    "coingecko_coin_id": "gigachad-2"
+   }
+  },
+  {
+   "id": "solana_BhmPSRoEYPT7epsM87xWKcSoLkgaf7b5SqTzZpufApMQ",
+   "type": "token",
+   "attributes": {
+    "address": "BhmPSRoEYPT7epsM87xWKcSoLkgaf7b5SqTzZpufApMQ",
+    "name": "SuuZcoin",
+    "symbol": "SZ",
+    "decimals": 9,
+    "image_url": null,
+    "coingecko_coin_id": null
+   }
+  }
+ ]
+}

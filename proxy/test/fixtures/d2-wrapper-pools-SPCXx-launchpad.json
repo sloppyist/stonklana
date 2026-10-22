@@ -1,0 +1,550 @@
+{
+ "data": [
+  {
+   "id": "solana_9WKr6TN4Msup5pKSBk3Muk9ytS2cepL8EL2HX4ANSbfM",
+   "type": "pool",
+   "attributes": {
+    "base_token_price_usd": "0.000003557741394",
+    "base_token_price_native_currency": "0.0000000370479881316229",
+    "quote_token_price_usd": "161.5946759459",
+    "quote_token_price_native_currency": "1.49049043161778",
+    "base_token_price_quote_token": "0.00000002485624016",
+    "quote_token_price_base_token": "40231346.0672254",
+    "address": "9WKr6TN4Msup5pKSBk3Muk9ytS2cepL8EL2HX4ANSbfM",
+    "name": "COSMO / SPCXx",
+    "pool_created_at": "2026-10-05T18:07:43Z",
+    "token_price_usd": "161.5946759459",
+    "fdv_usd": "90488253.153729",
+    "market_cap_usd": "64601322.6503313",
+    "price_change_percentage": {
+     "m5": "0",
+     "m15": "0",
+     "m30": "0",
+     "h1": "0",
+     "h6": "0",
+     "h24": "0.44"
+    },
+    "transactions": {
+     "m5": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m15": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m30": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h1": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h6": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h24": {
+      "buys": 3,
+      "sells": 2,
+      "buyers": 3,
+      "sellers": 2
+     }
+    },
+    "volume_usd": {
+     "m5": "0.0",
+     "m15": "0.0",
+     "m30": "0.0",
+     "h1": "0.0",
+     "h6": "0.0",
+     "h24": "1066.5403750495"
+    },
+    "reserve_in_usd": "3898.5565"
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_28qS67uer6myyA6aSu1PwSfCAkz9WRD5Rx8npJTcFAqH",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_Xs3oZwbHvqis4NYcf4YKWmEia2eC84wSiVrcYcTqpH8",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "stonkfun",
+      "type": "dex"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_8N778SuCpVQsWpqEZ82f1pdTFRS2m4vVfSrMX9VPWfS5",
+   "type": "pool",
+   "attributes": {
+    "base_token_price_usd": "0.000004190485572",
+    "base_token_price_native_currency": "0.0000000389069036995479",
+    "quote_token_price_usd": "159.1037044589912228756501829304561221550475533436300603477596",
+    "quote_token_price_native_currency": "1.47721126856936",
+    "base_token_price_quote_token": "0.0000000263380767",
+    "quote_token_price_base_token": "37967844.4724586",
+    "address": "8N778SuCpVQsWpqEZ82f1pdTFRS2m4vVfSrMX9VPWfS5",
+    "name": "Xinu / SPCXx",
+    "pool_created_at": "2026-09-30T17:25:18Z",
+    "token_price_usd": "159.1037044589912228756501829304561221550475533436300603477596",
+    "fdv_usd": "89093382.5790228",
+    "market_cap_usd": "63605497.4364335",
+    "price_change_percentage": {
+     "m5": "0",
+     "m15": "0",
+     "m30": "0",
+     "h1": "0",
+     "h6": "0",
+     "h24": "0.05"
+    },
+    "transactions": {
+     "m5": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m15": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m30": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h1": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h6": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h24": {
+      "buys": 4,
+      "sells": 3,
+      "buyers": 4,
+      "sellers": 3
+     }
+    },
+    "volume_usd": {
+     "m5": "0.0",
+     "m15": "0.0",
+     "m30": "0.0",
+     "h1": "0.0",
+     "h6": "0.0",
+     "h24": "1073.5496400985"
+    },
+    "reserve_in_usd": "3868.7319"
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_CjivuCyYAHdzcjRFaxDEa7qYbiy5BJH7BThrvZdARn9w",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_Xs3oZwbHvqis4NYcf4YKWmEia2eC84wSiVrcYcTqpH8",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "stonkfun",
+      "type": "dex"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_7iGqtrWyEjkidQjAZFAnDGt26TH3JFShd1m2riNxfnB9",
+   "type": "pool",
+   "attributes": {
+    "base_token_price_usd": "0.000003634031028",
+    "base_token_price_native_currency": "0.0000000341431158758324",
+    "quote_token_price_usd": "163.0589299025",
+    "quote_token_price_native_currency": "1.53200121177002",
+    "base_token_price_quote_token": "0.00000002228661153",
+    "quote_token_price_base_token": "44869988.3555273",
+    "address": "7iGqtrWyEjkidQjAZFAnDGt26TH3JFShd1m2riNxfnB9",
+    "name": "MEMELIFE / SPCXx",
+    "pool_created_at": "2026-09-25T06:35:50Z",
+    "token_price_usd": "163.0589299025",
+    "fdv_usd": "91308192.1890381",
+    "market_cap_usd": "65186693.063921",
+    "price_change_percentage": {
+     "m5": "0",
+     "m15": "0",
+     "m30": "0",
+     "h1": "0",
+     "h6": "0",
+     "h24": "-0.07"
+    },
+    "transactions": {
+     "m5": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m15": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m30": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h1": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h6": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h24": {
+      "buys": 4,
+      "sells": 2,
+      "buyers": 3,
+      "sellers": 2
+     }
+    },
+    "volume_usd": {
+     "m5": "0.0",
+     "m15": "0.0",
+     "m30": "0.0",
+     "h1": "0.0",
+     "h6": "0.0",
+     "h24": "1154.8055716519"
+    },
+    "reserve_in_usd": "3590.6783"
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_4PCfzFyKbfqNL1nzqKFbEUhJ7PkQz9aYDw7F5BiyTuVb",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_Xs3oZwbHvqis4NYcf4YKWmEia2eC84wSiVrcYcTqpH8",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "stonkfun",
+      "type": "dex"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_4ZiVcxfUNYqzgJqR9NEZndeoa64mSKg9FQELzhNz2ZsD",
+   "type": "pool",
+   "attributes": {
+    "base_token_price_usd": "0.00000416972485",
+    "base_token_price_native_currency": "0.0000000385961039087596",
+    "quote_token_price_usd": "160.3569092674",
+    "quote_token_price_native_currency": "1.48430703583655",
+    "base_token_price_quote_token": "0.00000002600277636",
+    "quote_token_price_base_token": "38457431.8523295",
+    "address": "4ZiVcxfUNYqzgJqR9NEZndeoa64mSKg9FQELzhNz2ZsD",
+    "name": "SENDIT / SPCXx",
+    "pool_created_at": "2026-09-28T13:31:58Z",
+    "token_price_usd": "160.3569092674",
+    "fdv_usd": "89795140.3151176",
+    "market_cap_usd": "64106495.9235499",
+    "price_change_percentage": {
+     "m5": "0",
+     "m15": "0",
+     "m30": "0",
+     "h1": "0",
+     "h6": "0",
+     "h24": "0.08"
+    },
+    "transactions": {
+     "m5": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m15": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m30": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h1": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h6": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h24": {
+      "buys": 4,
+      "sells": 3,
+      "buyers": 4,
+      "sellers": 3
+     }
+    },
+    "volume_usd": {
+     "m5": "0.0",
+     "m15": "0.0",
+     "m30": "0.0",
+     "h1": "0.0",
+     "h6": "0.0",
+     "h24": "1014.1812974469"
+    },
+    "reserve_in_usd": "4103.8723"
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_AQG5DafG3doobwKbSSH1t6hbKoQyZPagmZgVNU4KsHRL",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_Xs3oZwbHvqis4NYcf4YKWmEia2eC84wSiVrcYcTqpH8",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "stonkfun",
+      "type": "dex"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_3DRcYjAHyea1FK8vB8oMWfNjZSaeCfzrGZAormTRiujM",
+   "type": "pool",
+   "attributes": {
+    "base_token_price_usd": "0.000003620409137",
+    "base_token_price_native_currency": "0.0000000339137798424019",
+    "quote_token_price_usd": "159.9214052292",
+    "quote_token_price_native_currency": "1.49804597329542",
+    "base_token_price_quote_token": "0.00000002263867762",
+    "quote_token_price_base_token": "44172191.3704952",
+    "address": "3DRcYjAHyea1FK8vB8oMWfNjZSaeCfzrGZAormTRiujM",
+    "name": "RASSVET / SPCXx",
+    "pool_created_at": "2026-09-21T21:03:28Z",
+    "token_price_usd": "159.9214052292",
+    "fdv_usd": "89551270.8966022",
+    "market_cap_usd": "63932392.8058414",
+    "price_change_percentage": {
+     "m5": "0",
+     "m15": "0",
+     "m30": "0",
+     "h1": "0",
+     "h6": "0",
+     "h24": "-1.65"
+    },
+    "transactions": {
+     "m5": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m15": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m30": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h1": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h6": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h24": {
+      "buys": 4,
+      "sells": 2,
+      "buyers": 3,
+      "sellers": 2
+     }
+    },
+    "volume_usd": {
+     "m5": "0.0",
+     "m15": "0.0",
+     "m30": "0.0",
+     "h1": "0.0",
+     "h6": "0.0",
+     "h24": "1156.0899653823"
+    },
+    "reserve_in_usd": "3571.4356"
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_6maJNsWusNePaJRuDZCm3A7vu9k2e7ruCxveBx9Rs2XX",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_Xs3oZwbHvqis4NYcf4YKWmEia2eC84wSiVrcYcTqpH8",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "stonkfun",
+      "type": "dex"
+     }
+    }
+   }
+  }
+ ],
+ "included": [
+  {
+   "id": "solana_28qS67uer6myyA6aSu1PwSfCAkz9WRD5Rx8npJTcFAqH",
+   "type": "token",
+   "attributes": {
+    "address": "28qS67uer6myyA6aSu1PwSfCAkz9WRD5Rx8npJTcFAqH",
+    "name": "cosmo",
+    "symbol": "COSMO",
+    "decimals": 6,
+    "image_url": "https://assets.geckoterminal.com/61uhydkhszp7rx0ic6dumins8rts",
+    "coingecko_coin_id": null
+   }
+  },
+  {
+   "id": "solana_Xs3oZwbHvqis4NYcf4YKWmEia2eC84wSiVrcYcTqpH8",
+   "type": "token",
+   "attributes": {
+    "address": "Xs3oZwbHvqis4NYcf4YKWmEia2eC84wSiVrcYcTqpH8",
+    "name": "SpaceX xStock",
+    "symbol": "SPCXx",
+    "decimals": 8,
+    "image_url": "https://coin-images.coingecko.com/coins/images/102173688/large/SPCXx.png?1780961372",
+    "coingecko_coin_id": "spacex-xstocks"
+   }
+  },
+  {
+   "id": "stonkfun",
+   "type": "dex",
+   "attributes": {
+    "name": "StonkFun"
+   }
+  },
+  {
+   "id": "solana_CjivuCyYAHdzcjRFaxDEa7qYbiy5BJH7BThrvZdARn9w",
+   "type": "token",
+   "attributes": {
+    "address": "CjivuCyYAHdzcjRFaxDEa7qYbiy5BJH7BThrvZdARn9w",
+    "name": "Xinu",
+    "symbol": "Xinu",
+    "decimals": 6,
+    "image_url": "https://assets.geckoterminal.com/j6gh8ysjtqdbpj6rbt6ngtz698a1",
+    "coingecko_coin_id": null
+   }
+  },
+  {
+   "id": "solana_4PCfzFyKbfqNL1nzqKFbEUhJ7PkQz9aYDw7F5BiyTuVb",
+   "type": "token",
+   "attributes": {
+    "address": "4PCfzFyKbfqNL1nzqKFbEUhJ7PkQz9aYDw7F5BiyTuVb",
+    "name": "Memelife",
+    "symbol": "MEMELIFE",
+    "decimals": 6,
+    "image_url": "https://assets.geckoterminal.com/atv1i7vehhkmnspyp81epxi5hnk7",
+    "coingecko_coin_id": null
+   }
+  },
+  {
+   "id": "solana_AQG5DafG3doobwKbSSH1t6hbKoQyZPagmZgVNU4KsHRL",
+   "type": "token",
+   "attributes": {
+    "address": "AQG5DafG3doobwKbSSH1t6hbKoQyZPagmZgVNU4KsHRL",
+    "name": "It Broke?",
+    "symbol": "SENDIT",
+    "decimals": 6,
+    "image_url": "https://assets.geckoterminal.com/q7throypxbc6nkmyu1x4mjzhdqwj",
+    "coingecko_coin_id": null
+   }
+  },
+  {
+   "id": "solana_6maJNsWusNePaJRuDZCm3A7vu9k2e7ruCxveBx9Rs2XX",
+   "type": "token",
+   "attributes": {
+    "address": "6maJNsWusNePaJRuDZCm3A7vu9k2e7ruCxveBx9Rs2XX",
+    "name": "Rassvet",
+    "symbol": "RASSVET",
+    "decimals": 6,
+    "image_url": "https://assets.geckoterminal.com/xyk5tut2h9t2by6lt7b0sjggaxx5",
+    "coingecko_coin_id": null
+   }
+  }
+ ]
+}

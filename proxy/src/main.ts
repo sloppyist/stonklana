@@ -1,4 +1,7 @@
 import { loadConfig } from './config.ts'
+import { MembershipStore, runMembership } from './jobs/pairing.ts'
+import { defaultHistoryOptions, HistoryStore } from './jobs/pairing-history.ts'
+import { refreshStonks } from './jobs/stonks.ts'
 import { discoverSharedPools, SharedPoolStore } from './jobs/shared-pools.ts'
 import { refreshTokenizedStocks } from './jobs/tokenized-stocks.ts'
 import { consoleLogger, errorMessage } from './log.ts'
@@ -39,8 +42,24 @@ if (config.underlyingFeed === 'yahoo') {
 }
 
 const publisher = new Publisher(config.snapshotDir, log)
-const sharedPools = new SharedPoolStore(`${config.snapshotDir}/../cache/shared-pools.json`)
+const sharedPools = new SharedPoolStore(`${config.cacheDir}/shared-pools.json`)
 await sharedPools.load()
+
+const pairingConfig = {
+  minLiquidityUsd: config.pairing.minLiquidityUsd,
+  wrapperLimit: config.pairing.wrapperLimit,
+  discoveryPages: config.pairing.discoveryPages,
+  verifyPages: config.pairing.verifyPages,
+  concurrency: config.pairing.concurrency,
+  categoryPages: config.pairing.categoryPages,
+}
+const membership = new MembershipStore(`${config.cacheDir}/pairing-membership.json`)
+await membership.load()
+const history = new HistoryStore(`${config.cacheDir}/pairing-history.json`, {
+  ...defaultHistoryOptions,
+  sampleMs: config.pairing.historySampleMs,
+})
+await history.load()
 
 const scheduler = new Scheduler(log)
 scheduler.add({
@@ -74,6 +93,33 @@ scheduler.add({
     }),
 })
 
+// The slow loop (discovery + competing-pool verification) and the fast loop (pool/token refresh,
+// list + detail snapshots). Each is its own scheduler job, so neither overlaps itself.
+scheduler.add({
+  name: 'pairing-membership',
+  intervalMs: config.pairing.membershipIntervalMs,
+  run: async () => {
+    await runMembership({ map, gt: geckoTerminal, coingecko, store: membership, config: pairingConfig, log })
+  },
+})
+scheduler.add({
+  name: 'stonks',
+  intervalMs: config.pairing.stonksIntervalMs,
+  run: () =>
+    refreshStonks({
+      map,
+      gt: geckoTerminal,
+      membership,
+      history,
+      publisher,
+      config: pairingConfig,
+      log,
+      membershipIntervalMs: config.pairing.membershipIntervalMs,
+      ohlcvRefreshMs: config.pairing.ohlcvRefreshMs,
+      ohlcvMaxPerRun: config.pairing.ohlcvMaxPerRun,
+    }),
+})
+
 const server = createApp({ publisher, map, scheduler, log })
 server.listen(config.port, config.host, () => {
   log.info('server.listening', {
@@ -92,10 +138,15 @@ void (async () => {
   try {
     await scheduler.runNow('shared-pools')
     await scheduler.runNow('tokenized-stocks')
+    // Serve a list from any membership persisted by an earlier run right away; then recompute it.
+    await scheduler.runNow('stonks')
   } catch (error) {
     log.error('startup.failed', { error: errorMessage(error) })
   }
   scheduler.start()
+  // The first membership run takes minutes to tens of minutes keyless: it runs in the background
+  // so the timers (and the fast loop over any persisted membership) are already live.
+  if (await scheduler.runNow('pairing-membership')) await scheduler.runNow('stonks')
 })()
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

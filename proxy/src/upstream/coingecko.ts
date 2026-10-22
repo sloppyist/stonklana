@@ -78,6 +78,8 @@ export function parseCoinMarkets(raw: unknown, url = 'coins/markets'): CoinMarke
 export type CoinGeckoClient = {
   /** One request per <=250 ids. Ids are sent as query parameters (URL-encoded), never as path text. */
   coinsMarkets(ids: string[]): Promise<CoinMarket[]>
+  /** One page (250 rows, biggest market cap first) of a CoinGecko category. Rows are narrowed like `coinsMarkets`. */
+  categoryMarkets(category: string, page: number): Promise<CoinMarket[]>
 }
 
 export function createCoinGeckoClient(http: HttpClient, config: CoinGeckoConfig): CoinGeckoClient {
@@ -98,6 +100,17 @@ export function createCoinGeckoClient(http: HttpClient, config: CoinGeckoConfig)
         out.push(...parseCoinMarkets(await http.getJson(url, { headers }), url))
       }
       return out
+    },
+    async categoryMarkets(category, page) {
+      const query = new URLSearchParams({
+        vs_currency: 'usd',
+        category,
+        order: 'market_cap_desc',
+        per_page: '250',
+        page: String(page),
+      })
+      const url = `${baseUrl}/coins/markets?${query}`
+      return parseCoinMarkets(await http.getJson(url, { headers }), url)
     },
   }
 }

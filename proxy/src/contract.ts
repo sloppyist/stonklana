@@ -31,6 +31,49 @@ export type TokenizedStock = {
   sparkline7d: number[]
 }
 
+export type StonksPayload = {
+  stocks: {
+    stock: AssetRef
+    /** The stock's priced wrapper's 24h change (the wrapper the detail payload names). */
+    change24h: number | null
+    /** Sum of known TOKEN-level memecoin market caps; null when none is known. */
+    memeMarketCap: number | null
+    /** Paired-pool 24h volume (each paired memecoin's largest pool), not all-market activity. */
+    volume24h: number | null
+    /** Percent change of the paired pools' 24h volume vs 24h earlier, like-for-like; null until history exists. */
+    volumeGrowth24h: number | null
+    /** Paired-pool liquidity. */
+    liquidity: number | null
+    pairCount: number
+    topMemes: AssetRef[]
+    activity7d: number[] | null
+  }[]
+}
+
+export type PriceWrapper = { token: AssetRef; mint: string; issuer: string }
+
+export type StonkDetailPayload = {
+  stock: AssetRef
+  priceWrapper: PriceWrapper | null
+  price: number | null
+  change24h: number | null
+  memeMarketCap: number | null
+  volume24h: number | null
+  liquidity: number | null
+  totalPaired: number
+  activity7d: number[] | null
+  coins: {
+    coin: AssetRef
+    price: number | null
+    change24h: number | null
+    volume24h: number | null
+    liquidity: number | null
+    holders: number | null
+    marketCap: number | null
+    sparkline7d: number[]
+  }[]
+}
+
 export type TokenizedStocksPayload = {
   totals: {
     marketCap: number | null

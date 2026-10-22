@@ -40,6 +40,9 @@ export async function fakeUpstreams() {
       if (state.marketsError) throw state.marketsError
       return markets.filter((m) => ids.includes(m.id))
     },
+    async categoryMarkets() {
+      return []
+    },
   }
   const geckoTerminal: GeckoTerminalClient = {
     async tokensMulti(mints) {
@@ -54,6 +57,9 @@ export async function fakeUpstreams() {
       calls.poolsMulti += 1
       if (state.poolsError) throw state.poolsError
       return pools.filter((p) => addresses.includes(p.address))
+    },
+    async poolHourlyOhlcv() {
+      return []
     },
   }
   return { markets, tokens, pools, calls, state, coingecko, geckoTerminal }

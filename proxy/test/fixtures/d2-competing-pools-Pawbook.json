@@ -1,0 +1,435 @@
+{
+ "data": [
+  {
+   "id": "solana_6DCWYp5YSLyZToajDcEW9SoBV3UKYqdK49FP4Q4uKrsp",
+   "type": "pool",
+   "attributes": {
+    "base_token_price_usd": "0.00005806306392",
+    "base_token_price_native_currency": "0.000000454223881025529",
+    "quote_token_price_usd": "736.7404191539",
+    "quote_token_price_native_currency": "6.20922865236143",
+    "base_token_price_quote_token": "0.00000007315302857",
+    "quote_token_price_base_token": "13669974.0188527",
+    "address": "6DCWYp5YSLyZToajDcEW9SoBV3UKYqdK49FP4Q4uKrsp",
+    "name": "Pawbook / METAx",
+    "pool_created_at": "2026-09-30T18:28:49Z",
+    "token_price_usd": "0.00005806306392",
+    "fdv_usd": "54935.5696471112",
+    "market_cap_usd": null,
+    "price_change_percentage": {
+     "m5": "0",
+     "m15": "0",
+     "m30": "0",
+     "h1": "0",
+     "h6": "0",
+     "h24": "0"
+    },
+    "transactions": {
+     "m5": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m15": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m30": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h1": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h6": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h24": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     }
+    },
+    "volume_usd": {
+     "m5": "0.0",
+     "m15": "0.0",
+     "m30": "0.0",
+     "h1": "0.0",
+     "h6": "0.0",
+     "h24": "0.0"
+    },
+    "reserve_in_usd": "12094.8333"
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_7KNdpG22uPpd4LRoYLX2HaHKsDQGALExriVYojeapump",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_Xsa62P5mvPszXL1krVUnU5ar38bBSVcWAB6fmPCo5Zu",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "pump-fun",
+      "type": "dex"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_HPcKsx1Bw4MHYLkYmsKkYbJo2r2wJrwmWriLAiA1NF4F",
+   "type": "pool",
+   "attributes": {
+    "base_token_price_usd": "0.000003054314087",
+    "base_token_price_native_currency": "0.0000000304274080450656",
+    "quote_token_price_usd": "705.0425515672",
+    "quote_token_price_native_currency": "6.71871848570586",
+    "base_token_price_quote_token": "0.000000004528751742",
+    "quote_token_price_base_token": "220811397.26903",
+    "address": "HPcKsx1Bw4MHYLkYmsKkYbJo2r2wJrwmWriLAiA1NF4F",
+    "name": "Pawbook / METAx",
+    "pool_created_at": "2026-09-30T18:29:36Z",
+    "token_price_usd": "0.000003054314087",
+    "fdv_usd": "2889.7972811377",
+    "market_cap_usd": null,
+    "price_change_percentage": {
+     "m5": "0",
+     "m15": "0",
+     "m30": "0",
+     "h1": "0",
+     "h6": "0",
+     "h24": "0"
+    },
+    "transactions": {
+     "m5": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m15": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m30": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h1": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h6": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h24": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     }
+    },
+    "volume_usd": {
+     "m5": "0.0",
+     "m15": "0.0",
+     "m30": "0.0",
+     "h1": "0.0",
+     "h6": "0.0",
+     "h24": "0.0"
+    },
+    "reserve_in_usd": "3242.5891"
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_7KNdpG22uPpd4LRoYLX2HaHKsDQGALExriVYojeapump",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_Xsa62P5mvPszXL1krVUnU5ar38bBSVcWAB6fmPCo5Zu",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "pumpswap",
+      "type": "dex"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_GXT9CZQsC1VmA78uPo845WZ7PN94ZtghQAgJ98tS2ia2",
+   "type": "pool",
+   "attributes": {
+    "base_token_price_usd": "0.000004032661385",
+    "base_token_price_native_currency": "0.0000000291358624441309",
+    "quote_token_price_usd": "117.5559101619",
+    "quote_token_price_native_currency": "1.0",
+    "base_token_price_quote_token": "0.00000002913586244",
+    "quote_token_price_base_token": "34321963.2477857",
+    "address": "GXT9CZQsC1VmA78uPo845WZ7PN94ZtghQAgJ98tS2ia2",
+    "name": "Pawbook / SOL",
+    "pool_created_at": "2026-09-30T18:30:15Z",
+    "token_price_usd": "0.000004032661385",
+    "fdv_usd": "3815.4471263197",
+    "market_cap_usd": null,
+    "price_change_percentage": {
+     "m5": "0",
+     "m15": "0",
+     "m30": "0",
+     "h1": "0",
+     "h6": "0",
+     "h24": "0"
+    },
+    "transactions": {
+     "m5": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m15": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m30": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h1": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h6": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h24": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     }
+    },
+    "volume_usd": {
+     "m5": "0.0",
+     "m15": "0.0",
+     "m30": "0.0",
+     "h1": "0.0",
+     "h6": "0.0",
+     "h24": "0.0"
+    },
+    "reserve_in_usd": "0.00000105861372545772"
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_7KNdpG22uPpd4LRoYLX2HaHKsDQGALExriVYojeapump",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_So11111111111111111111111111111111111111112",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "meteora-damm-v2",
+      "type": "dex"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_6NCr27U6ccPQrDvix6s4XACsQoHzht7WHxnNzySi6sXk",
+   "type": "pool",
+   "attributes": {
+    "base_token_price_usd": "0.000006959051037",
+    "base_token_price_native_currency": "0.0000000283271293103981",
+    "quote_token_price_usd": "117.9344065802",
+    "quote_token_price_native_currency": "1.0",
+    "base_token_price_quote_token": "0.00000002832712931",
+    "quote_token_price_base_token": "35301847.5342974",
+    "address": "6NCr27U6ccPQrDvix6s4XACsQoHzht7WHxnNzySi6sXk",
+    "name": "Pawbook / SOL",
+    "pool_created_at": "2026-09-30T18:30:15Z",
+    "token_price_usd": "0.000006959051037",
+    "fdv_usd": "6584.210462053",
+    "market_cap_usd": null,
+    "price_change_percentage": {
+     "m5": "0",
+     "m15": "0",
+     "m30": "0",
+     "h1": "0",
+     "h6": "0",
+     "h24": "0"
+    },
+    "transactions": {
+     "m5": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m15": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "m30": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h1": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h6": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     },
+     "h24": {
+      "buys": 0,
+      "sells": 0,
+      "buyers": 0,
+      "sellers": 0
+     }
+    },
+    "volume_usd": {
+     "m5": "0.0",
+     "m15": "0.0",
+     "m30": "0.0",
+     "h1": "0.0",
+     "h6": "0.0",
+     "h24": "0.0"
+    },
+    "reserve_in_usd": "0.00000130286697041845"
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_7KNdpG22uPpd4LRoYLX2HaHKsDQGALExriVYojeapump",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_So11111111111111111111111111111111111111112",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "meteora-damm-v2",
+      "type": "dex"
+     }
+    }
+   }
+  }
+ ],
+ "included": [
+  {
+   "id": "solana_7KNdpG22uPpd4LRoYLX2HaHKsDQGALExriVYojeapump",
+   "type": "token",
+   "attributes": {
+    "address": "7KNdpG22uPpd4LRoYLX2HaHKsDQGALExriVYojeapump",
+    "name": "Pawbook",
+    "symbol": "Pawbook",
+    "decimals": 6,
+    "image_url": "https://assets.geckoterminal.com/w2qns0sjfszb5wmll9jll1kkaigf",
+    "coingecko_coin_id": null
+   }
+  },
+  {
+   "id": "solana_Xsa62P5mvPszXL1krVUnU5ar38bBSVcWAB6fmPCo5Zu",
+   "type": "token",
+   "attributes": {
+    "address": "Xsa62P5mvPszXL1krVUnU5ar38bBSVcWAB6fmPCo5Zu",
+    "name": "Meta xStock",
+    "symbol": "METAx",
+    "decimals": 8,
+    "image_url": "https://coin-images.coingecko.com/coins/images/55628/large/Ticker_META__Company_Name_Meta_Platforms_Inc.__size_200x200_2x.png?1746862467",
+    "coingecko_coin_id": "meta-xstock"
+   }
+  },
+  {
+   "id": "pump-fun",
+   "type": "dex",
+   "attributes": {
+    "name": "Pump.fun"
+   }
+  },
+  {
+   "id": "pumpswap",
+   "type": "dex",
+   "attributes": {
+    "name": "PumpSwap"
+   }
+  },
+  {
+   "id": "solana_So11111111111111111111111111111111111111112",
+   "type": "token",
+   "attributes": {
+    "address": "So11111111111111111111111111111111111111112",
+    "name": "Wrapped SOL",
+    "symbol": "SOL",
+    "decimals": 9,
+    "image_url": "https://coin-images.coingecko.com/coins/images/21629/large/solana.jpg?1696520989",
+    "coingecko_coin_id": "wrapped-solana"
+   }
+  },
+  {
+   "id": "meteora-damm-v2",
+   "type": "dex",
+   "attributes": {
+    "name": "Meteora DAMM V2"
+   }
+  }
+ ]
+}

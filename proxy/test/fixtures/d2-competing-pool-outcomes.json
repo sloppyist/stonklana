@@ -1,0 +1,104 @@
+[
+ {
+  "symbol": "Pawbook",
+  "mint": "7KNdpG22uPpd4LRoYLX2HaHKsDQGALExriVYojeapump",
+  "note": "wrapper pool is the largest; batched top_pools shortcut points at a different pool (shortcut false negative)",
+  "pagesNeeded": 1,
+  "poolCount": 4,
+  "cappedAtPage10": false,
+  "trueLargestPool": "6DCWYp5YSLyZToajDcEW9SoBV3UKYqdK49FP4Q4uKrsp",
+  "trueLargestReserveUsd": 12094.8333,
+  "wrapperPoolIsLargest": true,
+  "tie": false,
+  "wrapperPools": [
+   {
+    "wrapper": "metax",
+    "pool": "6DCWYp5YSLyZToajDcEW9SoBV3UKYqdK49FP4Q4uKrsp",
+    "reserveUsd": 12094.8333,
+    "dex": "pump-fun",
+    "wrapperIsBase": false
+   }
+  ],
+  "batchedTopPool": "HPcKsx1Bw4MHYLkYmsKkYbJo2r2wJrwmWriLAiA1NF4F"
+ },
+ {
+  "symbol": "ELON",
+  "mint": "7ZCm8WBN9aLa3o47SoYctU6iLdj7wkGG5SV2hE5CgtD5",
+  "note": "wrapper pool is NOT the largest (69 pools, 4 pages); wrapper loses",
+  "pagesNeeded": 4,
+  "poolCount": 69,
+  "cappedAtPage10": false,
+  "trueLargestPool": "BCYdThFyyq7SJnwWrb8zAtA91duKBzF4eudfACkd7AYD",
+  "trueLargestReserveUsd": 715468.2854,
+  "wrapperPoolIsLargest": false,
+  "tie": false,
+  "wrapperPools": [
+   {
+    "wrapper": "crclx",
+    "pool": "GmLnmai3RJbnqvDehpCNTKupSn1tbfrFSBJtsfbDGkcC",
+    "reserveUsd": 89431.0506,
+    "dex": "raydium-clmm",
+    "wrapperIsBase": true
+   },
+   {
+    "wrapper": "mstrx",
+    "pool": "9uQAuR63JMH1ztM29KzkRhGKsCmaUh3rdcL1cG5mg4ou",
+    "reserveUsd": 57352.156,
+    "dex": "raydium-clmm",
+    "wrapperIsBase": true
+   }
+  ],
+  "batchedTopPool": "2SFFQ4xY7b1nuAyod56pJSwPNUrfwkmtKPRifebr8bQ7"
+ },
+ {
+  "symbol": "cbBTC",
+  "mint": "cbbtcf3aa214zXHbiAZQwf4122FBYbraNdFqgw4iMij",
+  "note": "incomplete coverage: 200 pools = page cap, a non-meme major",
+  "pagesNeeded": 10,
+  "poolCount": 200,
+  "cappedAtPage10": true,
+  "trueLargestPool": "4Qn1Q3t7Xk4nime7vRc39zcVim3PM1CdQQ4zqf7emaiW",
+  "trueLargestReserveUsd": 99486897.4168,
+  "wrapperPoolIsLargest": false,
+  "tie": false,
+  "wrapperPools": [
+   {
+    "wrapper": "mstrx",
+    "pool": "CJJV5dsFXcSoKvjmurS1nfBioH3KcTkP1s23SgQz1Jrs",
+    "reserveUsd": 50319.6118,
+    "dex": "raydium-clmm",
+    "wrapperIsBase": true
+   },
+   {
+    "wrapper": "mstrx",
+    "pool": "3UHLLUbaiR4RXnQW89jeLo7L9TG7fnFAjxuaPSLaGTAj",
+    "reserveUsd": 3216.8168,
+    "dex": "orca",
+    "wrapperIsBase": true
+   }
+  ],
+  "batchedTopPool": "HxA6SKW5qA4o12fjVgTpXdq2YnZ5Zv1s7SB4FFomsyLM"
+ },
+ {
+  "symbol": "STONKS",
+  "mint": "CcEeacMuqBJsgCdVxpgyNs6kqpDpNMLpL66AiKGijRhs",
+  "note": "multi-pool candidate whose wrapper pool wins",
+  "pagesNeeded": 1,
+  "poolCount": 12,
+  "cappedAtPage10": false,
+  "trueLargestPool": "4yqvniCmEi6hZCxYsrfu8gYwC85N7eWniVqBGE3HhLyR",
+  "trueLargestReserveUsd": 10847.1288,
+  "wrapperPoolIsLargest": true,
+  "tie": false,
+  "wrapperPools": [
+   {
+    "wrapper": "spyx",
+    "pool": "4yqvniCmEi6hZCxYsrfu8gYwC85N7eWniVqBGE3HhLyR",
+    "reserveUsd": 10887.2117,
+    "dex": "pumpswap",
+    "wrapperIsBase": false
+   }
+  ],
+  "batchedTopPool": "4yqvniCmEi6hZCxYsrfu8gYwC85N7eWniVqBGE3HhLyR"
+ }
+]

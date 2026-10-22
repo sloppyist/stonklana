@@ -127,7 +127,8 @@ export function AppFrame({ children, onRefresh, refreshing = false }: AppFramePr
             tokenized stocks on Solana.
           </Text>
           <Text style={ui.body}>
-            Market data is provided by CoinGecko and on-chain pool data by GeckoTerminal, refreshed about every minute.
+            Market data is provided by CoinGecko and on-chain pool data by GeckoTerminal. Prices and volumes refresh about
+            every minute; which memecoins pair to which stock is re-checked about every half hour.
             {' \u201cAs of\u201d'} shows the age of the oldest source reading behind a screen, not when your device last
             loaded it, and a stale badge appears after two minutes. Data can be delayed, incomplete or wrong. It is
             information, not financial advice.
