@@ -3,8 +3,9 @@
 A small Node 24 + TypeScript service that builds the app's snapshots on a schedule and serves them
 as static JSON (spec §5.3, §5.5). It holds the CoinGecko key server-side; the app never sees it.
 
-Status: the **Tokenized Stocks** snapshot is built here. `/v1/stonks` and `/v1/stonks/{slug}` return
-`503 {"error":"not built yet"}` until the pairing job lands (`src/jobs/stonks.ts`).
+Status: the **Tokenized Stocks** snapshot and the **Stonks** list/detail snapshots (the pairing job)
+are built here. `/v1/stonks` and `/v1/stonks/{slug}` return `503 {"error":"not built yet"}` until the
+first pairing membership has been computed (minutes to tens of minutes on a cold keyless start).
 
 **Do not deploy or expose this publicly yet.** Public exposure needs (1) a paid CoinGecko plan,
 (2) the D4 items: CoinGecko's written answer on a public derived snapshot (`research/spike-d4-attribution.md`),
@@ -27,6 +28,10 @@ snapshot, then repeats on the intervals below. Keyless, the first snapshot takes
 (requests are spaced to respect the shared per-IP limits). Snapshots are written to
 `data/snapshots/*.json` (gitignored) and served byte-for-byte.
 
+Keyless pairing run (a subset of the wrappers; the full universe needs a paid key, see the pairing section):
+`PAIRING_WRAPPER_LIMIT=4 pnpm start`. The first Stonks snapshot appears after the first slow-loop run
+(about 40 minutes for 4 wrappers); before that `/v1/stonks` is `503`.
+
 To point the app at it: `cd app && EXPO_PUBLIC_SNAPSHOT_BASE_URL=http://localhost:8787 npx expo export -p web -c`.
 
 ## Environment
@@ -44,6 +49,15 @@ To point the app at it: `cd app && EXPO_PUBLIC_SNAPSHOT_BASE_URL=http://localhos
 | `CG_MIN_INTERVAL_MS` / `GT_MIN_INTERVAL_MS` | `12000` / `15000` keyless, `250` keyed | Minimum gap between request starts per upstream. Retries honour `Retry-After` and back off. |
 | `MAX_QUOTE_AGE_MS` | `3600000` | A CoinGecko row older than this publishes null price/change/market cap/series. |
 | `PRICE_DIVERGENCE_MAX` | `0.05` | Price is withheld (null) when GeckoTerminal and CoinGecko differ by more than this fraction (D3: split/scaled-token artefacts). |
+| `PAIRING_MEMBERSHIP_INTERVAL_MS` | `1800000` | The slow loop (discovery + competing-pool verification). |
+| `STONKS_INTERVAL_MS` | `60000` | The fast loop (pool/token refresh, list + detail snapshots). |
+| `PAIRING_MIN_LIQUIDITY_USD` | `5000` | Eligibility floor: a memecoin needs a wrapper pool with at least this much liquidity (spec §5.2). |
+| `PAIRING_WRAPPER_LIMIT` | `0` (all) | Scan only the N most liquid wrappers. **Keyless runs must set this** (e.g. `4`); a full-universe scan needs a paid key. Unscanned wrappers are disclosed in `coverage.notes`. |
+| `PAIRING_DISCOVERY_PAGES` / `PAIRING_VERIFY_PAGES` | `10` / `10` | Pool-list pages per wrapper / per candidate (20 pools a page; 10 is GeckoTerminal's non-Analyst cap). |
+| `PAIRING_CONCURRENCY` | `1` keyless, `4` keyed | Parallel competing-pool lookups (request starts are still spaced by the rate limiter). |
+| `PAIRING_CATEGORY_PAGES` | `10` | Pages (250 coins) read from each CoinGecko meme category; cached 24 h. |
+| `PAIRING_OHLCV_REFRESH_MS` / `PAIRING_OHLCV_MAX_PER_RUN` | `21600000` / `20` keyed, `4` keyless | How stale a pool's hourly OHLCV may get before refetch, and the cap on OHLCV calls in one fast-loop run (keeps that loop fast; series fill in over several runs). |
+| `PAIRING_HISTORY_SAMPLE_MS` | `900000` | Gap between stored 24h-volume snapshots (for `volumeGrowth24h`). |
 | `UNDERLYING_FEED` | `none` | `none`: `underlyingPrice: null`, `marketSession: 'unknown'`. `yahoo`: Yahoo chart price + Pyth Hermes keyless market hours. |
 
 ### `UNDERLYING_FEED=yahoo` is for private testing only
@@ -79,6 +93,48 @@ hosted IP is not dependable.
 - `src/upstream/`: rate-limited retrying clients (`http.ts`, `coingecko.ts`, `geckoterminal.ts`, plus `yahoo.ts`/`pyth.ts` for the private underlying feed).
 - `src/jobs/tokenized-stocks.ts`: the snapshot build. `src/jobs/shared-pools.ts`: finds pools trading two wrappers so volume is counted once.
 - `src/links.ts`: outbound CoinGecko URLs exist only for ids that the mint map names AND CoinGecko's API returned (and GeckoTerminal agrees on); otherwise `coingeckoUrl` is `null`.
+
+## The pairing job (Stonks snapshots)
+
+D1 was negative (no API exposes `/en/stonks`), so this is the D2 fallback from `research/spike-d1-d2-pairing.md`,
+as two scheduler jobs that each have their own overlap guard:
+
+**Slow loop, `pairing-membership` (default every 30 min; `src/jobs/pairing.ts`).** Persists the membership to
+`data/cache/pairing-membership.json`.
+
+1. `tokens/multi` over every mapped wrapper: Solana reserve, to rank wrappers. `PAIRING_WRAPPER_LIMIT` keeps the N most liquid.
+2. Each scanned wrapper's pools, paginated to the page cap (a wrapper that fills 10 pages is recorded as truncated).
+3. Candidates are the counterparties of those pools, wrapper on **either** side. Dropped: wrapper-vs-wrapper pools, mints on the canonical denylist (wSOL, stables, LSTs, BTC/ETH wrappers; matched on mint, never symbol), reserve-outlier pools, and anything whose best wrapper pool is under the floor.
+4. `tokens/multi` over the candidates for name, symbol, image, token-level market cap and CoinGecko id. A candidate with a CoinGecko id is kept only if the id is in the `meme-token` / `solana-meme-coins` category (read from CoinGecko, cached 24 h; if the lists are unavailable every CoinGecko-listed token is treated as a non-meme and that is disclosed).
+5. The competing-pool lookup: every pool of the candidate across Solana, paginated. A listing that ends on the page cap, or fails, is **unverified**: the candidate is excluded, counted in `coverage.unverifiedPairings` and disclosed.
+6. The pool with the largest USD reserve wins (equal reserves: lowest pool address). The candidate qualifies iff the winner's other side is a mapped wrapper; it is assigned to that wrapper's stock, once.
+
+**Reserve-outlier guard.** A pool with at least $100k reserve and 24h volume below 0.01% of its reserve is ignored in every role (recorded example: `SOLOMON / GLDx`, $32.8M reserve, $0.73 volume). Ignored pools are counted in the coverage notes. The fast loop applies the same guard to live figures.
+
+**Fast loop, `stonks` (default every 60 s; `src/jobs/stonks.ts`).** `pools/multi` for the winning pools (primary: a failure aborts the build and the last snapshots keep being served), `tokens/multi` for the member coins (failure: price and market cap null, disclosed), then it builds the list plus one detail snapshot per mapped stock, publishes the details and finally the list. Wrapper price and 24h change are read from the published Tokenized Stocks snapshot (same staleness and divergence guards), from the most liquid wrapper that has a price, named in `priceWrapper` with its mint and issuer; this loop spends no CoinGecko call on prices. `observedFrom` is the oldest of the GeckoTerminal fetch and the wrapper snapshot's `observedFrom`.
+
+**Field rules.**
+- `volume24h`, `liquidity` (list, detail, per coin) are **paired-pool** metrics: each memecoin's main pool, summed once per pool. Labelled as such in `coverage.notes`.
+- `memeMarketCap`: sum of **token-level** market caps GeckoTerminal actually reports; a coin without one is `null` (never FDV, never pool-level mcap), and `coverage.notes` says how many are unknown.
+- `holders`: always `null` (only available at one call per coin).
+- Coin `change24h`: the main pool's 24h change when the coin is the pool's base token; `null` when it is the quote (the data has no honest figure), counted in the notes.
+- Detail `coins` are the top 50 by market cap (then by volume); `totalPaired` is the full count. The list only includes stocks with at least one pair; every mapped stock has a detail snapshot.
+- `coverage.complete` is `false` whenever there is any note (there always is: the floor and paired-pool disclosures).
+
+**History (`src/jobs/pairing-history.ts`, `data/cache/pairing-history.json`).**
+- `volumeGrowth24h`: every 15 min the fast loop stores each paired pool's 24h volume (kept 26 h). Growth is `(Σ now / Σ 24h ago - 1) * 100` over the pools present in both, using the snapshot nearest 24 h old (within 30 min). It is `null` for the first 24 h, and when the earlier sum is zero. Pools that joined since are left out and counted in the notes.
+- `activity7d`: seven points, oldest first: the rolling 24h volume of the **current** paired pools ending 144 h, 120 h ... 24 h ago (from hourly pool OHLCV, one call per pool, refreshed every 6 h), then the live 24h volume. This is a **constant-membership back-cast** (today's pairs applied retroactively); the notes say so. It is `null` for a stock until every one of its pools has a series. Per-coin `sparkline7d` is the same OHLCV's hourly closes (candidate side) plus the live price; `[]` until fetched.
+
+### Measured job duration and request budget (pairing)
+
+Keyless, one residential IP, 2026-10-22, `PAIRING_WRAPPER_LIMIT=4` (CRCLx, the Anthropic PreStock, NVDAx, SPYx: the four most liquid; of 67 mapped wrappers 51 have Solana liquidity), $5k floor, GeckoTerminal at one request per 15 s:
+
+| | Requests | Duration |
+|---|---|---|
+| Slow loop (one full run) | 124 GeckoTerminal (1 wrapper-reserve screen, 40 discovery pages: all 4 wrappers hit the 200-pool cap, 2 candidate-metadata, 81 competing-pool pages for 61 candidates) + 20 CoinGecko (meme-category pages) = 144 | 2,418 s (40 min). 695 counterparties, 68 above the floor, 61 verified, 60 qualified, 1 lost, 1 unverified, 6 classified out |
+| Fast loop (one run, 60 paired pools) | 8 (2 `pools/multi`, 2 `tokens/multi`, 4 OHLCV) | 124-186 s, i.e. **over the 60 s target keyless** (request starts are spaced 15 s apart, and the Tokenized Stocks job shares the limiter) |
+
+Extrapolation to the full universe (about 31 liquid xStocks plus PreStocks; spike D2 section 4): about 1,000 requests per slow run. Keyless that is hours (about 3.5 h at the observed 4.7 requests/min), so the full universe needs a paid key. The fast loop costs `ceil(pairs/30)` `pools/multi` + `ceil(pairs/30)` `tokens/multi` + at most `PAIRING_OHLCV_MAX_PER_RUN` OHLCV calls: with 600 pairs, 40 + 20 = 60 calls per minute plus the OHLCV refresh (about 100 per hour on average), i.e. about 2.7M calls a month: Lite or above at a $5k floor; at a $10k floor roughly a third of that. On a 500 calls/min plan the fast loop is a few seconds, so the 60 s target holds there; credits, not rate, are the constraint (spike D2 section 3). Set `PAIRING_CONCURRENCY` above 1 with a key. A restart reuses a persisted membership younger than one interval instead of rescanning.
 
 ### Field rules (spike D3)
 

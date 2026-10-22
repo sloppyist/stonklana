@@ -325,7 +325,19 @@ export async function buildStonks(deps: StonksDeps): Promise<BuiltStonks | null>
       })
     }
     const extra = [...b.stockNotes]
-    if (b.mine.length === 0) extra.push(`No memecoin currently pairs to ${stock.ticker}.`)
+    if (b.mine.length === 0) {
+      // Zero is only a finding for a stock whose liquid wrappers were all scanned.
+      const scanned = new Set(member.wrappers.scannedMints ?? [])
+      const liquid = stock.wrappers.filter((w) => (member.wrapperReserves[w.mint] ?? 0) > 0)
+      const unscanned = liquid.filter((w) => !scanned.has(w.mint))
+      if (unscanned.length > 0) {
+        extra.push(
+          `${unscanned.map((w) => w.symbol).join(', ')} ${unscanned.length === 1 ? 'was' : 'were'} not scanned for pairings: the paired count of 0 means unknown, not none.`,
+        )
+      } else {
+        extra.push(`No memecoin currently pairs to ${stock.ticker}.`)
+      }
+    }
     details.set(stock.slug, {
       observedFrom: observedFor(b),
       coverage: coverageFor(extra),

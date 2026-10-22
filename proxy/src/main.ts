@@ -146,7 +146,9 @@ void (async () => {
   scheduler.start()
   // The first membership run takes minutes to tens of minutes keyless: it runs in the background
   // so the timers (and the fast loop over any persisted membership) are already live.
-  if (await scheduler.runNow('pairing-membership')) await scheduler.runNow('stonks')
+  // A membership persisted by an earlier run that is still within one interval is reused as is.
+  const age = Date.now() - Date.parse(membership.get().computedAt ?? '')
+  if (!(age < config.pairing.membershipIntervalMs) && (await scheduler.runNow('pairing-membership'))) await scheduler.runNow('stonks')
 })()
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

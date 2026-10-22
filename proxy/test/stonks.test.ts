@@ -54,7 +54,7 @@ function membershipState(entries: MembershipEntry[], o: Partial<MembershipState>
   return {
     ...base,
     computedAt: '2026-10-22T09:40:00.000Z',
-    wrappers: { universe: 7, eligible: 4, limit: 0, scanned: 4, truncated: [], failed: [] },
+    wrappers: { universe: 7, eligible: 4, limit: 0, scanned: 4, truncated: [], failed: [], scannedMints: [MINTS.NVDAX, MINTS.SPCXX] },
     candidates: { ...base.candidates, floorUsd: 5000, qualified: entries.length },
     classification: { categoriesAvailable: true, categoriesTruncated: false },
     wrapperReserves: { [MINTS.NVDAX]: 3_000_000, [MINTS.NVDAON]: 40_000, [MINTS.SPCXX]: 2_000_000 },
@@ -159,6 +159,21 @@ describe('the Stonks list and detail snapshots', () => {
     expect(spacex).toMatchObject({ priceWrapper: null, price: null, change24h: null, totalPaired: 0, coins: [], activity7d: null })
   })
 
+  it('says "unknown, not none" for a stock whose wrappers were not scanned, and "none" when they were', async () => {
+    const m = addr('Mm', 52)
+    const e = await env([entry(m, 'nvidia', MINTS.NVDAX, addr('Pq', 52))])
+    e.gt.add(pool(addr('Pq', 52), m, MINTS.NVDAX, 8_000, 500))
+    await refreshStonks(e.deps())
+    const scanned = parseDetail(await read(e.dir, 'stonks/spacex'))
+    expect(scanned.coverage.notes.join(' ')).toMatch(/No memecoin currently pairs to SPCX/)
+    await e.membership.set(membershipState([entry(m, 'nvidia', MINTS.NVDAX, addr('Pq', 52))], { wrappers: { ...membershipState([]).wrappers, scannedMints: [MINTS.NVDAX] } }))
+    e.clock.now = new Date(T0.getTime() + 60_000)
+    await refreshStonks(e.deps())
+    const unscanned = parseDetail(await read(e.dir, 'stonks/spacex'))
+    expect(unscanned.coverage.notes.join(' ')).toMatch(/SPCXx was not scanned for pairings: the paired count of 0 means unknown, not none/)
+    expect(unscanned.data.totalPaired).toBe(0)
+  })
+
   it('falls through to the next wrapper when the most liquid one has no price', async () => {
     const m = addr('Mm', 44)
     const e = await env([entry(m, 'nvidia', MINTS.NVDAX, addr('Pq', 44))], { wrapperReserves: { [MINTS.NVDAX]: 3_000_000, [MINTS.NVDAON]: 40_000 } })
@@ -175,7 +190,7 @@ describe('the Stonks list and detail snapshots', () => {
     const m = addr('Mm', 45)
     const e = await env([entry(m, 'spacex', MINTS.SPCXX, addr('Pq', 45))], {
       candidates: { ...emptyMembershipState().candidates, floorUsd: 5000, unverified: 3, qualified: 1 },
-      wrappers: { universe: 7, eligible: 9, limit: 4, scanned: 4, truncated: ['SPCXx'], failed: [] },
+      wrappers: { universe: 7, eligible: 9, limit: 4, scanned: 4, truncated: ['SPCXx'], failed: [], scannedMints: [MINTS.SPCXX] },
     })
     e.gt.add(pool(addr('Pq', 45), m, MINTS.SPCXX, 8_000, 500))
     await publishTokenized(e.publisher)

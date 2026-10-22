@@ -216,6 +216,8 @@ export type MembershipState = {
     /** Scanned wrappers that filled GeckoTerminal's page cap, so pools beyond it were not seen. */
     truncated: string[]
     failed: string[]
+    /** Mints of the wrappers whose pools were actually read (so a stock with none scanned is "unknown", not "zero"). */
+    scannedMints: string[]
   }
   candidates: {
     counterparties: number
@@ -242,7 +244,7 @@ export const emptyMembershipState = (): MembershipState => ({
   computedAt: null,
   durationMs: 0,
   requests: { geckoterminal: 0, coingecko: 0 },
-  wrappers: { universe: 0, eligible: 0, limit: 0, scanned: 0, truncated: [], failed: [] },
+  wrappers: { universe: 0, eligible: 0, limit: 0, scanned: 0, truncated: [], failed: [], scannedMints: [] },
   candidates: {
     counterparties: 0,
     floorUsd: 0,
@@ -395,6 +397,7 @@ export async function runMembership(deps: MembershipDeps): Promise<MembershipSta
   const discovered = new Map<string, PoolStats>()
   const truncated: string[] = []
   const failed: string[] = []
+  const scannedMints: string[] = []
   let scanned = 0
   for (const mint of toScan) {
     const listing = await listAllPools(deps.gt, mint, cfg.discoveryPages, countGt)
@@ -405,7 +408,9 @@ export async function runMembership(deps: MembershipDeps): Promise<MembershipSta
       continue
     }
     scanned += 1
+    scannedMints.push(mint)
     if (!listing.complete) truncated.push(symbolByWrapper.get(mint) ?? mint)
+    log.info('membership.wrapper_scanned', { wrapper: symbolByWrapper.get(mint), pools: listing.pools.length, complete: listing.complete })
   }
   if (toScan.length > 0 && scanned === 0) throw new Error('membership: no wrapper could be scanned')
 
@@ -461,7 +466,10 @@ export async function runMembership(deps: MembershipDeps): Promise<MembershipSta
 
   // 5-6. Competing pools across the chain, then the largest-pool test; each mint at most once.
   const verifiedAt = now().toISOString()
+  let verifiedSoFar = 0
   const results = await mapConcurrent(toVerify, cfg.concurrency, async (candidate) => {
+    verifiedSoFar += 1
+    if (verifiedSoFar % 10 === 0) log.info('membership.verifying', { done: verifiedSoFar, of: toVerify.length })
     const listing = await listAllPools(deps.gt, candidate.mint, cfg.verifyPages, countGt)
     const complete = listing.complete && !listing.failed
     return {
@@ -510,7 +518,7 @@ export async function runMembership(deps: MembershipDeps): Promise<MembershipSta
     computedAt: finishedAt.toISOString(),
     durationMs: finishedAt.getTime() - startedMs,
     requests,
-    wrappers: { universe: rows.length, eligible: eligible.length, limit: cfg.wrapperLimit, scanned, truncated, failed },
+    wrappers: { universe: rows.length, eligible: eligible.length, limit: cfg.wrapperLimit, scanned, truncated, failed, scannedMints },
     candidates: {
       counterparties: found.counterparties,
       floorUsd: cfg.minLiquidityUsd,
