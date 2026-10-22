@@ -193,7 +193,7 @@ export async function buildTokenizedStocks(deps: TokenizedStocksDeps): Promise<B
     notes.push(`Solana 24h volume covers ${tokensWithData} of ${tokensTotal} tokens; tokens without Solana pool data are not counted.`)
   }
   if (staleOrDiverging > 0) {
-    notes.push(`${staleOrDiverging} token${staleOrDiverging === 1 ? '' : 's'} with missing, stale or inconsistent price data show no price, change or market cap.`)
+    notes.push(`${staleOrDiverging} token${staleOrDiverging === 1 ? '' : 's'} with missing, stale or inconsistent price data show no price or 24h change.`)
   }
   if (noCoinId > 0) {
     notes.push(`${noCoinId} token${noCoinId === 1 ? ' has' : 's have'} no CoinGecko listing: price and market cap unavailable.`)
