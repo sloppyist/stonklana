@@ -228,7 +228,7 @@ function SwapBody({
       )}
 
       <Text style={s.fine}>
-        Your wallet signs every swap; Stonklana never holds your funds or keys. Swaps are routed by Jupiter. This is not
+        Your wallet signs every swap; Stonklana never holds your funds or keys. Powered by Jupiter. This is not
         investment advice: memecoins and tokenized assets can lose all of their value.
       </Text>
     </Sheet>
