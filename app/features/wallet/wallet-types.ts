@@ -64,6 +64,12 @@ export interface UseWalletReturn {
   sendTransactions: (instructions: Instruction[]) => Promise<string>
   signIn: (input: WalletSignInInput) => Promise<WalletSignInOutput>
   signMessages: <K extends Uint8Array | Uint8Array[]>(message: K) => Promise<K>
+  /**
+   * Sign (do NOT send) one serialized transaction and return the signed wire bytes. For flows where a
+   * third party builds the transaction and lands it (Jupiter `/order` + `/execute`). Rejects when the
+   * wallet declines or cannot sign transactions; never submits anything itself.
+   */
+  signTransaction: (transaction: Uint8Array) => Promise<Uint8Array>
 }
 
 export interface WalletProviderProps {

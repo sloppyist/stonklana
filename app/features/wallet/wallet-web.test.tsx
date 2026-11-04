@@ -167,6 +167,12 @@ vi.mock('@solana/react', () => {
       requireFeature(account, 'solana:signMessage')
       return async (input: { message: Uint8Array }) => account.impl.signMessage({ account, message: input.message })
     },
+    useSignTransaction: (account: FakeAccount) => {
+      requireFeature(account, 'solana:signTransaction')
+      return async (input: { transaction: Uint8Array }) => ({
+        signedTransaction: new Uint8Array([...input.transaction, 9]),
+      })
+    },
     useWalletAccountTransactionSendingSigner: (account: FakeAccount) => {
       requireFeature(account, 'solana:signAndSendTransaction')
       return { address: account.address }
@@ -499,6 +505,26 @@ describe('wallet seam (web)', () => {
       signedBatch = await seen()!.signMessages(batch)
     })
     expect(signedBatch).toEqual([concat(batch[0]), concat(batch[1])])
+  })
+
+  it('signs (without sending) a serialized transaction when the account supports it', async () => {
+    const fakeAccount = makeAccount({ features: [...REQUIRED_FEATURES, 'solana:signTransaction'] })
+    kit.wallets = [makeWallet({ accounts: [fakeAccount] })]
+    const { seen } = await renderWallet()
+    await expect(seen()!.signTransaction(new Uint8Array([1]))).rejects.toThrow(/connect a wallet/i)
+    await connectWallet(seen)
+    let signed: Uint8Array | undefined
+    await act(async () => {
+      signed = await seen()!.signTransaction(new Uint8Array([1, 2]))
+    })
+    expect(signed).toEqual(new Uint8Array([1, 2, 9]))
+  })
+
+  it('reports unsupported (not a render crash) when the account cannot sign transactions', async () => {
+    kit.wallets = [makeWallet({ accounts: [makeAccount()] })]
+    const { seen } = await renderWallet()
+    await connectWallet(seen)
+    await expect(seen()!.signTransaction(new Uint8Array([1]))).rejects.toThrow(/does not support signing transactions/i)
   })
 
   it('signs in with the connected account', async () => {

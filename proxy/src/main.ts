@@ -9,6 +9,7 @@ import { loadMintMap, wrapperRows } from './mint-map.ts'
 import { Publisher } from './publish.ts'
 import { Scheduler } from './scheduler.ts'
 import { createApp } from './server.ts'
+import { createSwapHandler, loadSwapConfig } from './swap.ts'
 import { noUnderlyingFeed, createYahooPythFeed, type UnderlyingFeed } from './underlying.ts'
 import { createCoinGeckoClient } from './upstream/coingecko.ts'
 import { createDexScreenerClient, createDexScreenerMarket, createMergedMarket } from './upstream/dexscreener.ts'
@@ -138,7 +139,8 @@ scheduler.add({
     }),
 })
 
-const server = createApp({ publisher, map, scheduler, log })
+const swapConfig = loadSwapConfig()
+const server = createApp({ publisher, map, scheduler, swap: createSwapHandler(swapConfig, { log }), log })
 server.listen(config.port, config.host, () => {
   log.info('server.listening', {
     host: config.host,
@@ -146,6 +148,7 @@ server.listen(config.port, config.host, () => {
     wrappers: rows.length,
     keyed: config.coingeckoApiKey !== null,
     dataSources: config.dataSources,
+    swapKeyed: swapConfig.apiKey !== null,
     underlyingFeed: config.underlyingFeed,
     tokenizedIntervalMs: config.tokenizedIntervalMs,
   })

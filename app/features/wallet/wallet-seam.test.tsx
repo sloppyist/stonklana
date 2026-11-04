@@ -3,6 +3,17 @@ import { createElement, Fragment, type ReactNode } from 'react'
 import { Text } from 'react-native'
 import { describe, expect, it, vi } from 'vitest'
 import { createSolanaDevnet } from '@wallet-ui/core'
+import {
+  address,
+  appendTransactionMessageInstruction,
+  compileTransaction,
+  createTransactionMessage,
+  getTransactionEncoder,
+  pipe,
+  setTransactionMessageFeePayer,
+  setTransactionMessageLifetimeUsingBlockhash,
+  type Transaction,
+} from '@solana/kit'
 import { useWallet } from '@/features/wallet/use-wallet'
 import { WalletProvider } from '@/features/wallet/wallet-provider'
 import type { UseWalletReturn } from '@/features/wallet/wallet-types'
@@ -38,6 +49,7 @@ function buildMobileWallet() {
     sendTransactions: vi.fn(),
     signIn: vi.fn(),
     signMessages: vi.fn(),
+    signTransaction: vi.fn(),
   }
 }
 
@@ -64,7 +76,37 @@ describe('wallet seam (native pass-through)', () => {
       sendTransactions: mobileWallet.sendTransactions,
       signIn: mobileWallet.signIn,
       signMessages: mobileWallet.signMessages,
+      signTransaction: expect.any(Function),
     })
+  })
+
+  it('signTransaction decodes wire bytes for the kit and re-encodes what it returns', async () => {
+    const payer = address('GsbwXfJraMomNxBcjK9jJ3YuPBQTd7pTvbwEfJvvZoP1')
+    const tx = compileTransaction(
+      pipe(
+        createTransactionMessage({ version: 0 }),
+        (m) => setTransactionMessageFeePayer(payer, m),
+        (m) =>
+          setTransactionMessageLifetimeUsingBlockhash(
+            { blockhash: '4NCYB3kRT8sCNodPNuCZo8VUh4xqpBQxsxed2wd9xaD4' as never, lastValidBlockHeight: 1n },
+            m,
+          ),
+        (m) => appendTransactionMessageInstruction({ programAddress: address('11111111111111111111111111111111') }, m),
+      ),
+    )
+    const wire = new Uint8Array(getTransactionEncoder().encode(tx))
+    const signTransaction = vi.fn(async (t: Transaction) => t)
+    kit.mobileWallet = { ...buildMobileWallet(), signTransaction }
+    let seen: UseWalletReturn | undefined
+    function Reader() {
+      seen = useWallet()
+      return null
+    }
+    await render(<Reader />)
+    const out = await seen!.signTransaction(wire)
+    expect(signTransaction).toHaveBeenCalledOnce()
+    expect(signTransaction.mock.calls[0]![0].messageBytes).toEqual(tx.messageBytes)
+    expect(out).toEqual(wire)
   })
 
   it('useWallet reflects a disconnected wallet as an undefined account', async () => {

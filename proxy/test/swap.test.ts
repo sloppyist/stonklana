@@ -1,0 +1,128 @@
+import type { AddressInfo } from 'node:net'
+import { describe, expect, it } from 'vitest'
+import { createApp } from '../src/server.ts'
+import { buildOrderParams, createSwapHandler, loadSwapConfig, parseExecuteBody, RateLimiter } from '../src/swap.ts'
+import { buildDeps } from './helpers.ts'
+
+const SOL = 'So11111111111111111111111111111111111111112'
+const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
+const REF = 'GsbwXfJraMomNxBcjK9jJ3YuPBQTd7pTvbwEfJvvZoP1'
+const REQ_ID = '01a1a6b1-c99b-758a-8917-fba917839baa'
+const cfg = loadSwapConfig({ JUPITER_API_KEY: 'secret-key', SWAP_ORDER_PER_MINUTE: '3', SWAP_EXECUTE_PER_MINUTE: '2' })
+const q = (s: string) => new URLSearchParams(s)
+
+describe('swap order params', () => {
+  it('forwards only the allow-list and requires referral params together', () => {
+    const ok = buildOrderParams(q(`inputMint=${SOL}&outputMint=${USDC}&amount=100&evil=1&referralAccount=${REF}&referralFee=50`), cfg)
+    expect(String(ok)).not.toContain('evil')
+    expect(String(ok)).toContain('referralFee=50')
+    expect(buildOrderParams(q(`inputMint=${SOL}&outputMint=${USDC}&amount=100&referralFee=50`), cfg)).toMatch(/go together/)
+  })
+  it('rejects bad mints, amounts and fees outside 50..cap', () => {
+    expect(buildOrderParams(q(`inputMint=nope&outputMint=${USDC}&amount=1`), cfg)).toMatch(/inputMint/)
+    expect(buildOrderParams(q(`inputMint=${SOL}&outputMint=${SOL}&amount=1`), cfg)).toMatch(/differ/)
+    expect(buildOrderParams(q(`inputMint=${SOL}&outputMint=${USDC}&amount=0`), cfg)).toMatch(/amount/)
+    expect(buildOrderParams(q(`inputMint=${SOL}&outputMint=${USDC}&amount=1.5`), cfg)).toMatch(/amount/)
+    for (const fee of ['49', '101', '255']) {
+      expect(buildOrderParams(q(`inputMint=${SOL}&outputMint=${USDC}&amount=1&referralAccount=${REF}&referralFee=${fee}`), cfg)).toMatch(/between 50 and 100/)
+    }
+  })
+  it('validates the execute body', () => {
+    expect(parseExecuteBody(JSON.stringify({ signedTransaction: 'AQAB', requestId: REQ_ID }))).toMatch(/base64/)
+    expect(parseExecuteBody(JSON.stringify({ signedTransaction: 'A'.repeat(100), requestId: 'x' }))).toMatch(/UUID/)
+    expect(parseExecuteBody(JSON.stringify({ signedTransaction: 'A'.repeat(3000), requestId: REQ_ID }))).toMatch(/base64/)
+    expect(parseExecuteBody(JSON.stringify({ signedTransaction: 'A'.repeat(100), requestId: REQ_ID }))).toEqual({ signedTransaction: 'A'.repeat(100), requestId: REQ_ID })
+  })
+  it('rate limiter counts per key per window', () => {
+    let t = 0
+    const rl = new RateLimiter(2, 1000, () => t)
+    expect([rl.hit('a'), rl.hit('a'), rl.hit('a')]).toEqual([0, 0, 1])
+    expect(rl.hit('b')).toBe(0)
+    t = 1500
+    expect(rl.hit('a')).toBe(0)
+  })
+})
+
+describe('swap passthrough over HTTP', () => {
+  async function start(upstream: typeof fetch) {
+    const { publisher, deps } = await buildDeps()
+    const server = createApp({ publisher, map: deps.map, swap: createSwapHandler(cfg, { fetch: upstream }) })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    return { base: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, close: () => new Promise((r) => server.close(r)) }
+  }
+
+  it('adds the key server-side, shares quote-only calls, never echoes the key, and rate limits', async () => {
+    const seen: { url: string; key: string | null }[] = []
+    const upstream = (async (url: string, init: RequestInit) => {
+      seen.push({ url, key: new Headers(init.headers).get('x-api-key') })
+      return new Response(JSON.stringify({ requestId: REQ_ID, outAmount: '1' }), { status: 200 })
+    }) as unknown as typeof fetch
+    const s = await start(upstream)
+    try {
+      const path = `/v1/swap/order?inputMint=${SOL}&outputMint=${USDC}&amount=100`
+      const a = await fetch(s.base + path)
+      const b = await fetch(s.base + path)
+      expect(a.status).toBe(200)
+      expect(await b.text()).not.toContain('secret-key')
+      expect(seen).toHaveLength(1) // second call served from the short quote cache
+      expect(seen[0]?.key).toBe('secret-key')
+      expect(seen[0]?.url).toContain('https://api.jup.ag/swap/v2/order?')
+      expect((await fetch(s.base + '/v1/swap/order?amount=1')).status).toBe(400)
+      expect((await fetch(s.base + path)).status).toBe(429) // 4th hit this minute (limit 3)
+      const ex = await fetch(s.base + '/v1/swap/execute', {
+        method: 'POST',
+        body: JSON.stringify({ signedTransaction: 'A'.repeat(100), requestId: REQ_ID }),
+      })
+      expect(ex.status).toBe(200)
+      expect(seen.at(-1)?.url).toBe('https://api.jup.ag/swap/v2/execute')
+      expect((await fetch(s.base + '/v1/swap/execute')).status).toBe(405)
+      const pre = await fetch(s.base + '/v1/swap/execute', { method: 'OPTIONS' })
+      expect(pre.headers.get('access-control-allow-methods')).toContain('POST')
+    } finally {
+      await s.close()
+    }
+  })
+
+  it('relays upstream 4xx reasons and masks 5xx and non-JSON', async () => {
+    let next: Response = new Response(JSON.stringify({ error: 'Failed to get quotes' }), { status: 400 })
+    const s = await start((async () => next) as unknown as typeof fetch)
+    try {
+      const path = (n: number) => `/v1/swap/order?inputMint=${SOL}&outputMint=${USDC}&amount=${n}`
+      const a = await fetch(s.base + path(1))
+      expect([a.status, await a.json()]).toEqual([400, { error: 'Failed to get quotes' }])
+      next = new Response('<html>boom</html>', { status: 200 })
+      expect((await fetch(s.base + path(2))).status).toBe(502)
+    } finally {
+      await s.close()
+    }
+  })
+
+  it('reads mint decimals through the server-side RPC, once per mint', async () => {
+    let calls = 0
+    const s = await start((async () => {
+      calls += 1
+      return new Response(JSON.stringify({ result: { value: { data: { parsed: { type: 'mint', info: { decimals: 5 } } } } } }))
+    }) as unknown as typeof fetch)
+    try {
+      const url = `${s.base}/v1/swap/mint?mint=${USDC}`
+      expect(await (await fetch(url)).json()).toEqual({ mint: USDC, decimals: 5 })
+      await fetch(url)
+      expect(calls).toBe(1)
+      expect((await fetch(`${s.base}/v1/swap/mint?mint=nope`)).status).toBe(400)
+    } finally {
+      await s.close()
+    }
+  })
+
+  it('is 404 when swaps are not wired', async () => {
+    const { publisher, deps } = await buildDeps()
+    const server = createApp({ publisher, map: deps.map })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    try {
+      const r = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/v1/swap/order`)
+      expect(r.status).toBe(404)
+    } finally {
+      await new Promise((r) => server.close(r))
+    }
+  })
+})

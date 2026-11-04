@@ -4,18 +4,21 @@ import { silentLogger } from './log.ts'
 import type { MintMap } from './mint-map.ts'
 import type { Publisher } from './publish.ts'
 import type { Scheduler } from './scheduler.ts'
+import type { SwapHandler } from './swap.ts'
 
 export type ServerDeps = {
   publisher: Publisher
   /** Supported stock slugs: `/v1/stonks/{slug}` is 404 for anything else. */
   map: MintMap
   scheduler?: Scheduler
+  /** Jupiter swap passthrough (`/v1/swap/*`); absent = those routes are 404. */
+  swap?: SwapHandler
   log?: Logger
 }
 
 const CORS = {
   'access-control-allow-origin': '*',
-  'access-control-allow-methods': 'GET, OPTIONS',
+  'access-control-allow-methods': 'GET, POST, OPTIONS',
   'access-control-allow-headers': 'content-type',
   'access-control-max-age': '600',
 }
@@ -62,9 +65,13 @@ export function createApp(deps: ServerDeps): Server {
       res.writeHead(204, CORS)
       return res.end()
     }
+    const path = url.pathname.replace(/\/+$/, '') || '/'
+    if (deps.swap && path.startsWith('/v1/swap/')) {
+      const result = await deps.swap.handle(req, path, url)
+      return send(res, result.status, result.body, result.headers)
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') return sendError(res, 405, 'method not allowed', { allow: 'GET, OPTIONS' })
 
-    const path = url.pathname.replace(/\/+$/, '') || '/'
     if (path === '/healthz') {
       return send(res, 200, JSON.stringify({ ok: true, jobs: deps.scheduler?.statuses() ?? [] }), { 'cache-control': 'no-store' })
     }

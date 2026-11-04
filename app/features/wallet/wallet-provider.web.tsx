@@ -1,6 +1,6 @@
 import type { SolanaClusterId } from '@wallet-ui/core'
 import { createWalletUiConfig, useConnect, useWalletUi, WalletUi } from '@wallet-ui/react'
-import { useSignIn, useSignMessage, useWalletAccountTransactionSendingSigner } from '@solana/react'
+import { useSignIn, useSignMessage, useSignTransaction, useWalletAccountTransactionSendingSigner } from '@solana/react'
 import {
   appendTransactionMessageInstructions,
   createTransactionMessage,
@@ -161,6 +161,7 @@ interface ConnectedOps {
   sendTransactions: UseWalletReturn['sendTransactions']
   signIn: UseWalletReturn['signIn']
   signMessages: UseWalletReturn['signMessages']
+  signTransaction: UseWalletReturn['signTransaction']
 }
 
 // Features the app cannot function without, enforced at two levels. Wallets
@@ -405,6 +406,9 @@ function WebWalletBridge({
       signMessages: async () => {
         throw new Error('Connect a wallet before signing messages.')
       },
+      signTransaction: async () => {
+        throw new Error('Connect a wallet before signing a transaction.')
+      },
     }
   }, [account, base, connectedOps, signInDisconnected])
 
@@ -480,10 +484,36 @@ function ConnectedBridgeWithSignIn(props: ConnectedBridgeProps) {
 
 // Mounted only for accounts that satisfy `isCompatibleAccount`: both hooks
 // below throw at render when the account lacks the feature or the chain.
-function ConnectedBridgeWithSigning({
+function ConnectedBridgeWithSigning(props: ConnectedBridgeProps & { signIn: UseWalletReturn['signIn'] }) {
+  // `solana:signTransaction` is optional (swaps need it, nothing else does): the hook throws at render
+  // for an account without it, so it gets its own gated layer like `signIn`.
+  if (props.account.features.includes('solana:signTransaction' as never)) {
+    return <ConnectedBridgeWithSignTransaction {...props} />
+  }
+  return <ConnectedBridgeCoreSigning {...props} signTransaction={signTransactionUnsupported} />
+}
+
+async function signTransactionUnsupported(): Promise<Uint8Array> {
+  throw new Error('This wallet does not support signing transactions, which swaps need.')
+}
+
+function ConnectedBridgeWithSignTransaction(props: ConnectedBridgeProps & { signIn: UseWalletReturn['signIn'] }) {
+  const signWithAccount = useSignTransaction(props.account, props.base.chain)
+  const signTransaction = useCallback(
+    async (transaction: Uint8Array): Promise<Uint8Array> => {
+      const { signedTransaction } = await signWithAccount({ transaction })
+      return signedTransaction as Uint8Array
+    },
+    [signWithAccount],
+  )
+  return <ConnectedBridgeCoreSigning {...props} signTransaction={signTransaction} />
+}
+
+function ConnectedBridgeCoreSigning({
   signIn,
+  signTransaction,
   ...props
-}: ConnectedBridgeProps & { signIn: UseWalletReturn['signIn'] }) {
+}: ConnectedBridgeProps & { signIn: UseWalletReturn['signIn']; signTransaction: UseWalletReturn['signTransaction'] }) {
   const { account, base } = props
   const signer = useWalletAccountTransactionSendingSigner(account, base.chain)
   const signMessage = useSignMessage(account)
@@ -525,7 +555,13 @@ function ConnectedBridgeWithSigning({
   )
 
   return (
-    <ConnectedBridgeCore {...props} sendTransactions={sendTransactions} signIn={signIn} signMessages={signMessages} />
+    <ConnectedBridgeCore
+      {...props}
+      sendTransactions={sendTransactions}
+      signIn={signIn}
+      signMessages={signMessages}
+      signTransaction={signTransaction}
+    />
   )
 }
 
@@ -550,6 +586,9 @@ function ConnectedBridgeUnsupported(props: ConnectedBridgeProps) {
       sendTransactions={sendTransactions}
       signIn={signInUnsupported}
       signMessages={signMessages}
+      signTransaction={async () => {
+        throw new Error(`The connected account cannot sign transactions on ${chain}.`)
+      }}
     />
   )
 }
@@ -561,7 +600,8 @@ function ConnectedBridgeCore({
   sendTransactions,
   signIn,
   signMessages,
-}: ConnectedBridgeProps & Pick<UseWalletReturn, 'sendTransactions' | 'signIn' | 'signMessages'>) {
+  signTransaction,
+}: ConnectedBridgeProps & Pick<UseWalletReturn, 'sendTransactions' | 'signIn' | 'signMessages' | 'signTransaction'>) {
   // Fulfill a sign-in that was requested while the disconnected contract
   // was being vended. Runs on EVERY commit, not just mount: the context
   // still serves the disconnected signIn for the commit between "account
@@ -600,7 +640,7 @@ function ConnectedBridgeCore({
   const opsRef = useRef<ConnectedOps | null>(null)
   // Render-phase write by design: the ref is read only by the post-commit
   // publish effect below, so the committed render's write is the one read.
-  opsRef.current = { account: toWalletAccount(account), sendTransactions, signIn, signMessages }
+  opsRef.current = { account: toWalletAccount(account), sendTransactions, signIn, signMessages, signTransaction }
   useEffect(() => {
     publishOps(opsRef.current)
     return () => publishOps(null)

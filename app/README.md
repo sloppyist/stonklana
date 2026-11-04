@@ -24,6 +24,16 @@ pnpm web
 | `EXPO_PUBLIC_SNAPSHOT_BASE_URL`     | Origin of the snapshot proxy in `proxy/`. **Required for every real build.** All three screens read `${BASE_URL}/v1/...`.      |
 | `EXPO_PUBLIC_SNAPSHOT_FIXTURE_MODE` | Demos and tests only: serve bundled fixtures in `ok`, `fail`, `empty`, `stale` or `unknown-age`. Ignored if a base URL is set. |
 
+## Swaps
+
+| Variable                           | Effect                                                                                                                       |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `EXPO_PUBLIC_SWAP_BASE_URL`        | Proxy origin for `/v1/swap/*`. Defaults to `EXPO_PUBLIC_SNAPSHOT_BASE_URL`. With neither, Buy buttons are hidden.            |
+| `EXPO_PUBLIC_JUP_REFERRAL_ACCOUNT` | Jupiter referral account that receives the integrator fee. **Unset: swaps work and no Stonklana fee is requested or shown.** |
+| `EXPO_PUBLIC_JUP_FEE_BPS`          | Fee in basis points, default `50` (0.5%). Clamped to 50..100 in code. Ignored without a referral account.                    |
+
+The Jupiter API key lives only in the proxy (`JUPITER_API_KEY`, see `proxy/README.md`). Design and owner setup steps: `docs/superpowers/specs/2026-11-04-stonklana-swaps-design.md`.
+
 The transport is chosen once, in `features/snapshot/default-transport.ts`: a base URL means HTTP; otherwise an explicit, valid fixture mode means fixtures; otherwise every request fails with a "No snapshot source configured" error and the screens show their error state. A build never falls back to sample data silently.
 
 Copy `.env.example` to `.env` for local development. The development value is the proxy running locally:
