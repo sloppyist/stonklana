@@ -97,6 +97,23 @@ describe('swap passthrough over HTTP', () => {
     }
   })
 
+  it('reads mint decimals through the server-side RPC, once per mint', async () => {
+    let calls = 0
+    const s = await start((async () => {
+      calls += 1
+      return new Response(JSON.stringify({ result: { value: { data: { parsed: { type: 'mint', info: { decimals: 5 } } } } } }))
+    }) as unknown as typeof fetch)
+    try {
+      const url = `${s.base}/v1/swap/mint?mint=${USDC}`
+      expect(await (await fetch(url)).json()).toEqual({ mint: USDC, decimals: 5 })
+      await fetch(url)
+      expect(calls).toBe(1)
+      expect((await fetch(`${s.base}/v1/swap/mint?mint=nope`)).status).toBe(400)
+    } finally {
+      await s.close()
+    }
+  })
+
   it('is 404 when swaps are not wired', async () => {
     const { publisher, deps } = await buildDeps()
     const server = createApp({ publisher, map: deps.map })

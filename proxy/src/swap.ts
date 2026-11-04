@@ -18,6 +18,8 @@ export type SwapConfig = {
   orderCacheMs: number
   trustForwardedFor: boolean
   timeoutMs: number
+  /** Solana JSON-RPC used only to read a mint's decimals (browsers cannot call the public endpoint). */
+  rpcUrl: string
 }
 
 const num = (env: NodeJS.ProcessEnv, key: string, fallback: number): number => {
@@ -42,6 +44,7 @@ export function loadSwapConfig(env: NodeJS.ProcessEnv = process.env): SwapConfig
     orderCacheMs: num(env, 'SWAP_ORDER_CACHE_MS', 4_000),
     trustForwardedFor: env.SWAP_TRUST_FORWARDED_FOR === '1',
     timeoutMs: num(env, 'SWAP_TIMEOUT_MS', 10_000),
+    rpcUrl: env.SOLANA_RPC_URL?.trim() || 'https://api.mainnet-beta.solana.com',
   }
 }
 
@@ -163,6 +166,7 @@ export function createSwapHandler(
   const orderLimit = new RateLimiter(cfg.orderPerMinute, 60_000, now)
   const executeLimit = new RateLimiter(cfg.executePerMinute, 60_000, now)
   const cache = new Map<string, { at: number; result: SwapResult }>()
+  const decimalsCache = new Map<string, number>()
 
   const clientKey = (req: IncomingMessage): string => {
     if (cfg.trustForwardedFor) {
@@ -223,6 +227,40 @@ export function createSwapHandler(
           cache.set(search, { at: now(), result })
         }
         return result
+      }
+      if (path === '/v1/swap/mint') {
+        if (req.method !== 'GET') return fail(405, 'method not allowed', { allow: 'GET, OPTIONS' })
+        const mint = url.searchParams.get('mint')
+        if (!mint || !BASE58.test(mint)) return fail(400, 'mint must be a base58 address')
+        const known = decimalsCache.get(mint)
+        const ok = (decimals: number) => ({
+          status: 200,
+          body: JSON.stringify({ mint, decimals }),
+          headers: { 'cache-control': 'public, max-age=86400' },
+        })
+        if (known !== undefined) return ok(known)
+        const wait = orderLimit.hit(clientKey(req))
+        if (wait) return fail(429, 'too many requests', { 'retry-after': String(wait) })
+        try {
+          const res = await doFetch(cfg.rpcUrl, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getAccountInfo', params: [mint, { encoding: 'jsonParsed' }] }),
+            signal: AbortSignal.timeout(cfg.timeoutMs),
+          })
+          const body = (await res.json()) as { result?: { value?: { data?: { parsed?: { type?: unknown; info?: { decimals?: unknown } } } } | null } }
+          const parsed = body.result?.value?.data?.parsed
+          const decimals = parsed?.info?.decimals
+          if (parsed?.type !== 'mint' || typeof decimals !== 'number' || !Number.isInteger(decimals)) {
+            return fail(404, 'not a token mint')
+          }
+          if (decimalsCache.size > 2_000) decimalsCache.clear()
+          decimalsCache.set(mint, decimals)
+          return ok(decimals)
+        } catch (error) {
+          log.warn('swap.rpc_failed', { error: errorMessage(error) })
+          return fail(502, 'could not read token details')
+        }
       }
       if (path === '/v1/swap/execute') {
         if (req.method !== 'POST') return fail(405, 'method not allowed', { allow: 'POST, OPTIONS' })
