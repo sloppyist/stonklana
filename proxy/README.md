@@ -58,6 +58,11 @@ To point the app at it: `cd app && EXPO_PUBLIC_SNAPSHOT_BASE_URL=http://localhos
 | `PAIRING_CATEGORY_PAGES` | `10` | Pages (250 coins) read from each CoinGecko meme category; cached 24 h. |
 | `PAIRING_OHLCV_REFRESH_MS` / `PAIRING_OHLCV_MAX_PER_RUN` | `21600000` / `20` keyed, `4` keyless | How stale a pool's hourly OHLCV may get before refetch, and the cap on OHLCV calls in one fast-loop run (keeps that loop fast; series fill in over several runs). |
 | `PAIRING_HISTORY_SAMPLE_MS` | `900000` | Gap between stored 24h-volume snapshots (for `volumeGrowth24h`). |
+| `JUPITER_API_KEY` | unset | Optional Jupiter (portal.jup.ag) key for the swap passthrough `GET /v1/swap/order` and `POST /v1/swap/execute`. Sent as `x-api-key` server-side only; never logged or served. Keyless works but is limited to 0.5 req/s on `/order`. |
+| `JUPITER_BASE_URL` | `https://api.jup.ag/swap/v2` | Swap V2 base. Must be https (or loopback for tests). |
+| `SWAP_MAX_FEE_BPS` | `100` | Largest `referralFee` (integrator fee) the proxy forwards. Jupiter's own range is 50..255. |
+| `SWAP_ORDER_PER_MINUTE` / `SWAP_EXECUTE_PER_MINUTE` | `30` / `10` | Per-client rate limits on the swap routes. `SWAP_TRUST_FORWARDED_FOR=1` keys them on `X-Forwarded-For` behind a trusted reverse proxy. |
+| `SWAP_ORDER_CACHE_MS` | `4000` | Quote-only `/order` calls (no `taker`) with identical parameters share one upstream call in this window. |
 | `UNDERLYING_FEED` | `none` | `none`: `underlyingPrice: null`, `marketSession: 'unknown'`. `yahoo`: Yahoo chart price + Pyth Hermes keyless market hours. |
 
 ### `UNDERLYING_FEED=yahoo` is for private testing only
