@@ -262,12 +262,12 @@ export function RefreshFailedStrip({
   )
 }
 
-/** Nothing cached and the request failed: a full error state with retry. Navigation stays in the frame. */
+/** Nothing cached and the request failed: the screen's whole content, with retry. Navigation stays in the frame. */
 export function ErrorState({ what, onRetry, retrying }: { what: string; onRetry: () => void; retrying: boolean }) {
   return (
     <View style={s.errorBox} accessibilityRole="alert" testID="error-state">
       <Icon name="info" size={28} color={colors.red} />
-      <Text accessibilityRole="header" style={ui.title}>
+      <Text accessibilityRole="header" style={[ui.title, { textAlign: 'center' }]}>
         Couldn’t load {what}.
       </Text>
       <Text style={[ui.body, { textAlign: 'center', maxWidth: 380 }]}>
@@ -390,7 +390,7 @@ const s = StyleSheet.create({
     backgroundColor: colors.raised,
   },
   stripButtonText: { color: colors.text, fontSize: 12, fontWeight: '600' },
-  errorBox: { alignItems: 'center', gap: 18, paddingVertical: 70, paddingHorizontal: 20 },
+  errorBox: { alignItems: 'center', justifyContent: 'center', gap: 18, paddingVertical: 96, paddingHorizontal: 20 },
   emptyBox: { alignItems: 'center', gap: 14, paddingVertical: 56, paddingHorizontal: 24 },
   skeletonRow: {
     flexDirection: 'row',

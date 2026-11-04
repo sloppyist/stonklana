@@ -57,6 +57,15 @@ export function StocksScreen() {
     </>
   )
 
+  // Cold error (§8.1): the error replaces the page content; the frame chrome stays navigable.
+  if (view.phase === 'error') {
+    return (
+      <AppFrame {...pull}>
+        <ErrorState what="the tokenized stocks" onRetry={view.retry} retrying={view.retrying} />
+      </AppFrame>
+    )
+  }
+
   return (
     <AppFrame {...pull}>
       {view.phase === 'ready' && view.refreshError !== null && (
@@ -88,46 +97,44 @@ export function StocksScreen() {
         Familiar companies. A different way to explore them.{compact ? '\n' : ' '}Discover their tokenized counterparts
         in one place.
       </Text>
-      {view.phase !== 'error' && (
-        <View style={[s.stats, compact && { flexWrap: 'wrap', gap: 24, padding: 22 }]}>
-          {(loading || payload?.totals.marketCap != null) && (
-            <View style={compact ? { width: '43%' } : { flex: 1 }}>
-              <Metric
-                label="MARKET CAP · ALL CHAINS"
-                value={usd(payload?.totals.marketCap)}
-                note={partial ? 'Partial total · All chains' : 'All chains'}
-                loading={loading}
-              />
-            </View>
-          )}
-          {(loading || payload?.totals.volume24h != null) && (
-            <View style={compact ? { width: '43%' } : { flex: 1 }}>
-              <Metric
-                label="24H VOLUME"
-                value={usd(payload?.totals.volume24h)}
-                note={volumeNote(payload?.totals.volumeCoverage, partial)}
-                loading={loading}
-              />
-            </View>
-          )}
-          <View style={compact ? { width: '43%' } : { flex: 0.8 }}>
+      <View style={[s.stats, compact && { flexWrap: 'wrap', gap: 24, padding: 22 }]}>
+        {(loading || payload?.totals.marketCap != null) && (
+          <View style={compact ? { width: '43%' } : { flex: 1 }}>
             <Metric
-              label="STOCK TOKENS"
-              value={count(payload && all.length)}
-              note="Tracked on Solana"
+              label="MARKET CAP · ALL CHAINS"
+              value={usd(payload?.totals.marketCap)}
+              note={partial ? 'Partial total · All chains' : 'All chains'}
               loading={loading}
             />
           </View>
-          <View style={compact ? { width: '43%' } : { flex: 0.7 }}>
+        )}
+        {(loading || payload?.totals.volume24h != null) && (
+          <View style={compact ? { width: '43%' } : { flex: 1 }}>
             <Metric
-              label="ISSUERS"
-              value={count(payload && issuers.length)}
-              note={issuers.join(' & ')}
+              label="24H VOLUME"
+              value={usd(payload?.totals.volume24h)}
+              note={volumeNote(payload?.totals.volumeCoverage, partial)}
               loading={loading}
             />
           </View>
+        )}
+        <View style={compact ? { width: '43%' } : { flex: 0.8 }}>
+          <Metric
+            label="STOCK TOKENS"
+            value={count(payload && all.length)}
+            note="Tracked on Solana"
+            loading={loading}
+          />
         </View>
-      )}
+        <View style={compact ? { width: '43%' } : { flex: 0.7 }}>
+          <Metric
+            label="ISSUERS"
+            value={count(payload && issuers.length)}
+            note={issuers.join(' & ')}
+            loading={loading}
+          />
+        </View>
+      </View>
       {snapshot && (
         <View style={{ marginTop: 14 }}>
           <Provenance snapshot={snapshot} />
@@ -146,7 +153,7 @@ export function StocksScreen() {
         <View style={s.highlights}>{highlights}</View>
       )}
       <View style={[ui.between, { marginTop: 32, marginBottom: 18, gap: 12 }]}>
-        <View>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <Text accessibilityRole="header" style={ui.title}>
             The stock collection
           </Text>
@@ -156,7 +163,7 @@ export function StocksScreen() {
           </Text>
         </View>
         {!compact && (
-          <View style={{ width: 250 }}>
+          <View style={{ width: 250, flexShrink: 0 }}>
             <SearchField value={query} onChangeText={setQuery} placeholder="Search stocks or symbols" />
           </View>
         )}
@@ -166,8 +173,9 @@ export function StocksScreen() {
           <SearchField value={query} onChangeText={setQuery} placeholder="Search stocks or symbols" />
         </View>
       )}
-      <View style={[ui.between, { gap: 8, marginBottom: 14, flexWrap: 'wrap' }]}>
-        <View style={{ flexShrink: 1 }}>
+      {/* No wrap: a wrapped sort control overflows the row's measured height on Android and ends up under the table. */}
+      <View style={[ui.between, { gap: 8, marginBottom: 14 }]}>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <Chips options={['All issuers', ...issuers]} value={activeIssuer} onChange={setIssuer} />
         </View>
         <Pressable
@@ -181,9 +189,7 @@ export function StocksScreen() {
         </Pressable>
       </View>
       <View style={s.table}>
-        {view.phase === 'error' ? (
-          <ErrorState what="the tokenized stocks" onRetry={view.retry} retrying={view.retrying} />
-        ) : payload && all.length === 0 ? (
+        {payload && all.length === 0 ? (
           <EmptyState
             title="No tokenized stocks yet"
             body="No tokenized stocks are listed in the current snapshot. This is not an error — check back soon."

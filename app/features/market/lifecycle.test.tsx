@@ -43,6 +43,8 @@ type Suite = {
   /** On screen only when the full payload's rows are: a label pattern for link rows, or exact text. */
   rowText: string | RegExp
   emptyTitle: string
+  /** Page furniture that a cold error replaces; `null` when the screen has none beyond the error. */
+  furniture: string[]
 }
 
 const detail = stonkDetailPayload('spacex')
@@ -56,6 +58,7 @@ const suites: Suite[] = [
     empty: { stocks: [] },
     rowText: /^View .* paired memecoins$/,
     emptyTitle: 'The board is empty',
+    furniture: ['The stonks board', 'Meet meme street.', 'Find a stock or ticker'],
   },
   {
     name: 'StocksScreen',
@@ -67,6 +70,7 @@ const suites: Suite[] = [
     },
     rowText: /^View .* on CoinGecko$/,
     emptyTitle: 'No tokenized stocks yet',
+    furniture: ['The stock collection', 'Search stocks or symbols'],
   },
   {
     name: 'StonkDetailScreen',
@@ -76,6 +80,7 @@ const suites: Suite[] = [
     // Fixture memecoins carry no verified CoinGecko URL, so their rows are not links; match a coin name instead.
     rowText: detail.coins[0].coin.name,
     emptyTitle: 'No paired memecoins indexed yet',
+    furniture: [],
   },
 ]
 
@@ -84,7 +89,7 @@ function hasRows(rowText: string | RegExp) {
   return found.length > 0
 }
 
-describe.each(suites)('$name data lifecycle', ({ element, full, empty, rowText, emptyTitle }) => {
+describe.each(suites)('$name data lifecycle', ({ element, full, empty, rowText, emptyTitle, furniture }) => {
   it('shows skeleton rows while the first request is in flight, never a spinner-only screen', async () => {
     const { transport } = switchable(full, 'pending')
     await mount(element, transport)
@@ -120,6 +125,17 @@ describe.each(suites)('$name data lifecycle', ({ element, full, empty, rowText, 
     await waitFor(() => expect(hasRows(rowText)).toBe(true))
     expect(fetchSnapshot.mock.calls.length).toBeGreaterThan(calls)
     expect(screen.queryByTestId('error-state')).toBeNull()
+  })
+
+  it('lets a cold error take over the content area instead of sitting below the page furniture', async () => {
+    const { transport } = switchable(full, 'fail')
+    await mount(element, transport)
+    await waitFor(() => expect(screen.getByTestId('error-state')).toBeTruthy())
+    for (const text of furniture) {
+      expect(screen.queryByText(text)).toBeNull()
+      expect(screen.queryByPlaceholderText(text)).toBeNull()
+    }
+    expect(screen.queryByText('Unavailable until the data loads.')).toBeNull()
   })
 
   it('keeps the last rows and their timestamp when a refresh fails, with a dismissible strip and retry', async () => {

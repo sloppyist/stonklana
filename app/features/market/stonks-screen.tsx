@@ -65,6 +65,15 @@ export function StonksScreen() {
   const pairTotal = sumKnown(stocks.map((stock) => stock.pairCount))
   const partial = snapshot ? !snapshot.coverage.complete : false
 
+  // Cold error (§8.1): the error replaces the page content; the frame chrome stays navigable.
+  if (view.phase === 'error') {
+    return (
+      <AppFrame {...pull}>
+        <ErrorState what="the stonks board" onRetry={view.retry} retrying={view.retrying} />
+      </AppFrame>
+    )
+  }
+
   return (
     <AppFrame {...pull}>
       {view.phase === 'ready' && view.refreshError !== null && (
@@ -104,37 +113,35 @@ export function StonksScreen() {
         )}
       </View>
 
-      {view.phase !== 'error' && (
-        <View style={[s.summary, compact && { marginTop: 26, paddingVertical: 20, gap: 12 }]}>
-          {(loading || volumeTotal !== null) && (
-            <>
-              <Metric
-                label={compact ? 'MEME VOLUME' : 'PAIRED-MEME VOLUME · 24H'}
-                value={usd(volumeTotal)}
-                note={partial ? 'Partial total' : undefined}
-                loading={loading}
-              />
-              <View style={s.summaryDivider} />
-            </>
-          )}
-          {(loading || pairTotal !== null) && (
-            <>
-              <Metric
-                label="MEME PAIRS"
-                value={String(pairTotal ?? '—')}
-                note={partial ? 'Partial total' : undefined}
-                loading={loading}
-              />
-              <View style={s.summaryDivider} />
-            </>
-          )}
-          <Metric
-            label={compact ? 'STOCKS' : 'STOCKS IN ORBIT'}
-            value={snapshot ? String(stocks.length).padStart(2, '0') : UNAVAILABLE}
-            loading={loading}
-          />
-        </View>
-      )}
+      <View style={[s.summary, compact && { marginTop: 26, paddingVertical: 20, gap: 12 }]}>
+        {(loading || volumeTotal !== null) && (
+          <>
+            <Metric
+              label={compact ? 'MEME VOLUME' : 'PAIRED-MEME VOLUME · 24H'}
+              value={usd(volumeTotal)}
+              note={partial ? 'Partial total' : undefined}
+              loading={loading}
+            />
+            <View style={s.summaryDivider} />
+          </>
+        )}
+        {(loading || pairTotal !== null) && (
+          <>
+            <Metric
+              label="MEME PAIRS"
+              value={String(pairTotal ?? '—')}
+              note={partial ? 'Partial total' : undefined}
+              loading={loading}
+            />
+            <View style={s.summaryDivider} />
+          </>
+        )}
+        <Metric
+          label={compact ? 'STOCKS' : 'STOCKS IN ORBIT'}
+          value={snapshot ? String(stocks.length).padStart(2, '0') : UNAVAILABLE}
+          loading={loading}
+        />
+      </View>
       {snapshot && (
         <View style={{ marginTop: 14 }}>
           <Provenance snapshot={snapshot} />
@@ -164,9 +171,7 @@ export function StonksScreen() {
         {!compact && <Text style={[ui.label, { fontSize: 9 }]}>HIGH TO LOW</Text>}
       </View>
       <View style={s.board}>
-        {view.phase === 'error' ? (
-          <ErrorState what="the stonks board" onRetry={view.retry} retrying={view.retrying} />
-        ) : snapshot && stocks.length === 0 ? (
+        {snapshot && stocks.length === 0 ? (
           <EmptyState
             title="The board is empty"
             body="No stock has paired memecoins in the current snapshot. This is not an error — check back soon."
@@ -266,7 +271,7 @@ function LeaderCard({ leader, compact, showOrbit }: { leader: StockEntry; compac
 }
 
 /** Shown when the payload has no stocks: nothing to link to, so nothing is claimed. */
-function LeaderEmpty({ compact, phase }: { compact: boolean; phase: 'loading' | 'error' | 'ready' }) {
+function LeaderEmpty({ compact, phase }: { compact: boolean; phase: 'loading' | 'ready' }) {
   if (phase !== 'ready') {
     return (
       <View style={StyleSheet.flatten([s.leaderCard, compact && { width: '100%', minHeight: 230 }])}>
@@ -274,15 +279,11 @@ function LeaderEmpty({ compact, phase }: { compact: boolean; phase: 'loading' | 
           <View style={s.leaderDot} />
           <Text style={s.leaderLabel}>MOST MEME ACTION</Text>
         </View>
-        {phase === 'loading' ? (
-          <View style={{ marginTop: 24, gap: 14 }}>
-            <SkeletonBlock width="60%" height={26} radius={8} />
-            <SkeletonBlock width="35%" height={12} radius={6} />
-            <SkeletonBlock width="75%" height={38} radius={8} />
-          </View>
-        ) : (
-          <Text style={[s.leaderSymbol, { marginTop: 20 }]}>Unavailable until the data loads.</Text>
-        )}
+        <View style={{ marginTop: 24, gap: 14 }}>
+          <SkeletonBlock width="60%" height={26} radius={8} />
+          <SkeletonBlock width="35%" height={12} radius={6} />
+          <SkeletonBlock width="75%" height={38} radius={8} />
+        </View>
       </View>
     )
   }

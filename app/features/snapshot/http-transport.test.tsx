@@ -72,6 +72,57 @@ describe('HTTP transport', () => {
     expect(proxy.calls.mock.calls[0][0]).toBe('http://proxy.test/v1/stonks')
   })
 
+  describe('request timeout', () => {
+    /** A fetch that accepts the request and never answers, but honours abort like the real one. */
+    const hanging = () =>
+      vi.fn(
+        (_input: RequestInfo | URL, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+          }),
+      )
+
+    it('rejects a request that never answers as a transport error after the timeout', async () => {
+      vi.useFakeTimers()
+      try {
+        const fetchImpl = hanging()
+        const transport = createHttpTransport('http://p.test', fetchImpl, 5_000)
+        const result = transport.fetchSnapshot('/v1/stonks').then(
+          () => 'resolved',
+          (error: Error) => error.message,
+        )
+        await vi.advanceTimersByTimeAsync(4_999)
+        expect(fetchImpl.mock.calls[0][1]?.signal?.aborted).toBe(false)
+        await vi.advanceTimersByTimeAsync(1)
+        expect(await result).toMatch(/timed out after 5000ms/)
+        expect(fetchImpl.mock.calls[0][1]?.signal?.aborted).toBe(true)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('does not time out a request that answers in time, and leaves no timer behind', async () => {
+      vi.useFakeTimers()
+      try {
+        const proxy = fakeProxy({ kind: 'ok' })
+        await createHttpTransport('http://p.test', proxy.fetchImpl, 5_000).fetchSnapshot('/v1/stonks')
+        expect(vi.getTimerCount()).toBe(0)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('still aborts the request when the caller cancels, without calling it a timeout', async () => {
+      const fetchImpl = hanging()
+      const caller = new AbortController()
+      const result = createHttpTransport('http://p.test', fetchImpl).fetchSnapshot('/v1/stonks', {
+        signal: caller.signal,
+      })
+      caller.abort()
+      await expect(result).rejects.toMatchObject({ name: 'AbortError' })
+    })
+  })
+
   it('maps a 404 to SnapshotNotFoundError and a malformed envelope to SnapshotParseError', async () => {
     const missing = fakeProxy({ kind: 'status', status: 404 })
     await expect(
