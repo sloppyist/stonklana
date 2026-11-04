@@ -1,7 +1,8 @@
-import type { AssetRef, StonkDetailPayload, StonksPayload, TokenizedStocksPayload } from '../contract.ts'
+import type { AssetRef, DataSource, RowSource, StonkDetailPayload, StonksPayload, TokenizedStocksPayload } from '../contract.ts'
 import { errorMessage, silentLogger, type Logger } from '../log.ts'
 import type { MintMap, MintMapStock } from '../mint-map.ts'
 import type { BuiltSnapshot, Publisher } from '../publish.ts'
+import { fromDexScreener } from '../upstream/dexscreener.ts'
 import type { GeckoTerminalClient, PoolStats, TokenStats } from '../upstream/geckoterminal.ts'
 import { isSuspectPool, defaultPairingConfig, type MembershipEntry, type MembershipState, type MembershipStore, type PairingConfig } from './pairing.ts'
 import { toSeries, type HistoryStore } from './pairing-history.ts'
@@ -165,6 +166,14 @@ export async function buildStonks(deps: StonksDeps): Promise<BuiltStonks | null>
     }
     if (!priceWrapper && tokenized) stockNotes.push(`No priced ${stock.ticker} wrapper: price and 24h change are unavailable.`)
 
+    const stockSources = new Set<DataSource>()
+    const addSources = (source: RowSource | undefined) => {
+      if (source === undefined) return
+      if (source !== 'dexscreener') stockSources.add('coingecko')
+      if (source !== 'coingecko') stockSources.add('dexscreener')
+    }
+    addSources(chosen?.row?.source)
+
     const coins = mine.map((p) => {
       const token = tokenMap.get(p.entry.mint)
       const ok = p.pool !== null && !p.suspect
@@ -176,6 +185,19 @@ export async function buildStonks(deps: StonksDeps): Promise<BuiltStonks | null>
       let change: number | null = null
       if (ok && p.entry.candidateSide === 'base') change = p.pool?.baseChange24h ?? null
       if (change === null) changeUnavailable.n += 1
+      // Which supplier(s) the published figures came from. Only values that are actually shown count.
+      const shown = [
+        { value: price, row: token, field: 'priceUsd' },
+        { value: marketCap, row: token, field: 'marketCapUsd' },
+        { value: change, row: p.pool, field: 'baseChange24h' },
+        { value: ok ? (p.pool?.volume24hUsd ?? null) : null, row: p.pool, field: 'volume24hUsd' },
+        { value: ok ? (p.pool?.reserveUsd ?? null) : null, row: p.pool, field: 'reserveUsd' },
+      ].filter((x) => x.value !== null)
+      const dsUsed = shown.some((x) => fromDexScreener(x.row ?? undefined, x.field))
+      const cgUsed = shown.some((x) => !fromDexScreener(x.row ?? undefined, x.field))
+      const source: RowSource | undefined = cgUsed && dsUsed ? 'mixed' : dsUsed ? 'dexscreener' : cgUsed ? 'coingecko' : undefined
+      addSources(source)
+      const dexscreenerUrl = dsUsed ? (fromDexScreener(p.pool ?? undefined, 'reserveUsd') ? p.pool?.dexscreenerUrl : token?.dexscreenerUrl) : null
       return {
         coin: {
           slug: p.entry.coingeckoId ?? p.entry.mint,
@@ -191,6 +213,8 @@ export async function buildStonks(deps: StonksDeps): Promise<BuiltStonks | null>
         holders: null,
         marketCap,
         sparkline7d: closes && closes.length >= 2 ? (price !== null ? [...closes, price] : closes) : [],
+        ...(source ? { source } : {}),
+        ...(dexscreenerUrl ? { dexscreenerUrl } : {}),
       }
     })
     coins.sort(
@@ -226,6 +250,7 @@ export async function buildStonks(deps: StonksDeps): Promise<BuiltStonks | null>
       growth,
       activity7d,
       coins,
+      sources: stockSources,
     }
   }
 
@@ -250,7 +275,11 @@ export async function buildStonks(deps: StonksDeps): Promise<BuiltStonks | null>
   notes.push(
     `Only memecoins with at least ${usd(member.candidates.floorUsd)} of liquidity in a wrapper pool are considered. Stablecoins, SOL, liquid staking tokens, BTC/ETH wrappers and CoinGecko-listed assets outside CoinGecko's meme categories are not counted.`,
   )
-  if (!member.classification.categoriesAvailable) {
+  if (member.classification.coingeckoDisabled) {
+    notes.push(
+      'CoinGecko is not an enabled data source, so established assets outside the meme categories cannot be told apart from memecoins: only stablecoins, SOL, staking tokens and BTC/ETH wrappers are excluded. Pair discovery uses DexScreener (at most 30 pairs per query), so some pairs may be missing, and 7d charts are unavailable.',
+    )
+  } else if (!member.classification.categoriesAvailable) {
     notes.push('CoinGecko meme categories were unavailable: every CoinGecko-listed token was treated as a non-meme.')
   } else if (member.classification.categoriesTruncated) {
     notes.push('CoinGecko meme-category lists were read only in part: a few memes with a CoinGecko listing may be excluded.')
@@ -300,6 +329,13 @@ export async function buildStonks(deps: StonksDeps): Promise<BuiltStonks | null>
     `Volume and liquidity are those of each memecoin's main pool (paired-pool metrics), not all-market activity. Pairings were last computed ${member.computedAt} and are re-checked about every ${Math.round((deps.membershipIntervalMs ?? 1_800_000) / 60_000)} minutes.`,
   )
 
+  const sourcesOf = (set: ReadonlySet<DataSource>) => {
+    const list = (['coingecko', 'dexscreener'] as const).filter((x) => set.has(x))
+    return list.length > 0 ? { sources: list } : {}
+  }
+  const allSources = new Set<DataSource>()
+  for (const b of built.values()) if (b.mine.length > 0) for (const x of b.sources) allSources.add(x)
+
   const coverageFor = (extra: string[]) => ({
     complete: false, // always has at least the paired-pool and floor disclosures
     notes: [...notes, ...extra],
@@ -347,6 +383,7 @@ export async function buildStonks(deps: StonksDeps): Promise<BuiltStonks | null>
     details.set(stock.slug, {
       observedFrom: observedFor(b),
       coverage: coverageFor(extra),
+      ...sourcesOf(b.sources),
       data: {
         stock: b.stockRef,
         priceWrapper: b.priceWrapper,
@@ -367,7 +404,7 @@ export async function buildStonks(deps: StonksDeps): Promise<BuiltStonks | null>
 
   const observedFrom = new Date(Math.min(...observations.filter(Number.isFinite))).toISOString()
   return {
-    list: { observedFrom, coverage: coverageFor([]), data: { stocks: listRows } },
+    list: { observedFrom, coverage: coverageFor([]), ...sourcesOf(allSources), data: { stocks: listRows } },
     details,
     stats: { stocks: listRows.length, pairs, poolsRefreshed: poolMap.size, requests, ohlcvCalls },
   }

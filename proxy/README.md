@@ -39,6 +39,8 @@ To point the app at it: `cd app && EXPO_PUBLIC_SNAPSHOT_BASE_URL=http://localhos
 | Variable | Default | Meaning |
 |---|---|---|
 | `COINGECKO_API_KEY` | unset | Optional. Set: pro host `pro-api.coingecko.com` + `x-cg-pro-api-key`, and the keyed `/onchain` endpoints replace keyless GeckoTerminal. Unset: public `api.coingecko.com` and `api.geckoterminal.com`. Never logged or served. |
+| `DATA_SOURCES` | `coingecko,dexscreener` | Comma list: `coingecko` (CoinGecko + GeckoTerminal), `dexscreener`, or both. `dexscreener` alone needs no CoinGecko key or account: see spec §5.6 for what is missing in that mode. |
+| `DS_MIN_INTERVAL_MS` | `250` | Minimum gap between DexScreener request starts. DexScreener documents 300 requests/minute (200 ms) on the endpoints used. |
 | `COINGECKO_KEY_TIER` | `pro` | `demo` sends `x-cg-demo-api-key` to the public host (Demo plan keys). |
 | `MINT_MAP_PATH` | `../app/constants/mint-map.json` | The supported universe. Tokenized Stocks = one row per wrapper. |
 | `SNAPSHOT_DIR` | `data/snapshots` | Where published files live. |

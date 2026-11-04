@@ -1,0 +1,231 @@
+{
+ "schemaVersion": "1.0.0",
+ "pairs": [
+  {
+   "chainId": "solana",
+   "dexId": "pumpfun",
+   "url": "https://dexscreener.com/solana/jb4w9lmzvkjemxxffctxykmmmzn4mgwsdmhcgrfyo8za",
+   "pairAddress": "JB4W9LmZVkJEMxxfFCtXyKmmmZn4mGWsdmhCGrfYo8ZA",
+   "baseToken": {
+    "address": "C3x55drBGnHwaGm8vAnyCCQRWW4zQM7pqJVRYVpJpump",
+    "name": "carfart",
+    "symbol": "carfart"
+   },
+   "quoteToken": {
+    "address": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+    "name": "Tesla xStock",
+    "symbol": "TSLAx"
+   },
+   "priceNative": "0.00000001272",
+   "priceUsd": "0.000004854",
+   "txns": {
+    "m5": {
+     "buys": 0,
+     "sells": 0
+    },
+    "h1": {
+     "buys": 0,
+     "sells": 0
+    },
+    "h6": {
+     "buys": 0,
+     "sells": 0
+    },
+    "h24": {
+     "buys": 0,
+     "sells": 2
+    }
+   },
+   "volume": {
+    "h24": 141.91,
+    "h6": 0,
+    "h1": 0,
+    "m5": 0
+   },
+   "priceChange": {
+    "h24": -3.71
+   },
+   "fdv": 4854.26,
+   "marketCap": 4854.26,
+   "pairCreatedAt": 1792423030000,
+   "info": {
+    "imageUrl": "https://cdn.dexscreener.com/cms/images/Ng5qM2my-gt__Z4p?width=800&height=800&quality=95&format=auto",
+    "header": "https://cdn.dexscreener.com/cms/images/h2Iz1K1lJdgM_X5a?width=1500&height=500&quality=95&format=auto",
+    "openGraph": "https://cdn.dexscreener.com/token-images/og/solana/C3x55drBGnHwaGm8vAnyCCQRWW4zQM7pqJVRYVpJpump?timestamp=1793798100000",
+    "websites": [],
+    "socials": [
+     {
+      "url": "https://x.com/gandalfsprays/status/2115232603452154219?s=46",
+      "type": "twitter"
+     }
+    ]
+   }
+  },
+  {
+   "chainId": "solana",
+   "dexId": "pumpfun",
+   "url": "https://dexscreener.com/solana/2p784kzgkcxde4882vl4gp4nfmj7sbyji9ricgna6fst",
+   "pairAddress": "2P784KZgKcXDE4882VL4gp4nFmJ7sByji9RiCGNA6fST",
+   "baseToken": {
+    "address": "HZWx1WGSygHc4MUu1dsDpC91LKNwzFyrRu3D6FvKpump",
+    "name": "TESLACAT",
+    "symbol": "TCAT"
+   },
+   "quoteToken": {
+    "address": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+    "name": "Tesla xStock",
+    "symbol": "TSLAx"
+   },
+   "priceNative": "0.000000008054",
+   "priceUsd": "0.000003024",
+   "txns": {
+    "m5": {
+     "buys": 0,
+     "sells": 0
+    },
+    "h1": {
+     "buys": 0,
+     "sells": 1
+    },
+    "h6": {
+     "buys": 0,
+     "sells": 10
+    },
+    "h24": {
+     "buys": 1911,
+     "sells": 1079
+    }
+   },
+   "volume": {
+    "h24": 89512.43,
+    "h6": 27.85,
+    "h1": 0.16,
+    "m5": 0
+   },
+   "priceChange": {
+    "h1": -0.12,
+    "h6": -3.9,
+    "h24": -18.77
+   },
+   "fdv": 3024.76,
+   "marketCap": 3024.76,
+   "pairCreatedAt": 1793753794000
+  },
+  {
+   "chainId": "solana",
+   "dexId": "pumpswap",
+   "url": "https://dexscreener.com/solana/ccuqgu7lytrxcseppf58ufmyztewhbqardcwj6huvryn",
+   "pairAddress": "CcuQGu7LYTrXCSePPf58ufMyZtewHBQardcWJ6HuVRYN",
+   "baseToken": {
+    "address": "6xc3RU6UMZinBJJgeMaNBqRbanTdG1QTq47tCXXwpump",
+    "name": "Robotaxi Coin",
+    "symbol": "Robotaxi"
+   },
+   "quoteToken": {
+    "address": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+    "name": "Tesla xStock",
+    "symbol": "TSLAx"
+   },
+   "priceNative": "0.00000003924",
+   "priceUsd": "0.00001475",
+   "txns": {
+    "m5": {
+     "buys": 0,
+     "sells": 0
+    },
+    "h1": {
+     "buys": 0,
+     "sells": 1
+    },
+    "h6": {
+     "buys": 3,
+     "sells": 6
+    },
+    "h24": {
+     "buys": 163,
+     "sells": 174
+    }
+   },
+   "volume": {
+    "h24": 25832.72,
+    "h6": 131.83,
+    "h1": 0.17,
+    "m5": 0
+   },
+   "priceChange": {
+    "h1": -0.98,
+    "h6": -3.18,
+    "h24": -17.82
+   },
+   "liquidity": {
+    "usd": 10883.14,
+    "base": 428686604,
+    "quote": 12.1308
+   },
+   "fdv": 14083,
+   "marketCap": 14083,
+   "pairCreatedAt": 1793154897000,
+   "info": {
+    "imageUrl": "https://cdn.dexscreener.com/cms/images/_SnE9FffUyLC7U2n?width=800&height=800&quality=95&format=auto",
+    "openGraph": "https://cdn.dexscreener.com/token-images/og/solana/6xc3RU6UMZinBJJgeMaNBqRbanTdG1QTq47tCXXwpump?timestamp=1793798100000",
+    "websites": [],
+    "socials": [
+     {
+      "url": "https://x.com/WXWXWWWXWXWXWXW/status/2115270153550073990",
+      "type": "twitter"
+     }
+    ]
+   }
+  },
+  {
+   "chainId": "solana",
+   "dexId": "pumpfun",
+   "url": "https://dexscreener.com/solana/gwtik58pztxstnmvi7tzmy8mj6ezpi9dp5f4ay6jfhqa",
+   "pairAddress": "Gwtik58pZTxstnmVi7TZmy8Mj6ezpi9dP5F4aY6JfhQA",
+   "baseToken": {
+    "address": "HjpVv2VhGeSZnbHVnZt2WafLFJXKTr5bLiWBybjApump",
+    "name": "Megacoin",
+    "symbol": "MEGA"
+   },
+   "quoteToken": {
+    "address": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+    "name": "Tesla xStock",
+    "symbol": "TSLAx"
+   },
+   "priceNative": "0.000000008096",
+   "priceUsd": "0.000003042",
+   "txns": {
+    "m5": {
+     "buys": 0,
+     "sells": 0
+    },
+    "h1": {
+     "buys": 1,
+     "sells": 4
+    },
+    "h6": {
+     "buys": 235,
+     "sells": 200
+    },
+    "h24": {
+     "buys": 235,
+     "sells": 200
+    }
+   },
+   "volume": {
+    "h24": 18846.56,
+    "h6": 18846.56,
+    "h1": 612.52,
+    "m5": 0
+   },
+   "priceChange": {
+    "h1": -8.4,
+    "h6": -26.39,
+    "h24": -26.39
+   },
+   "fdv": 3042.08,
+   "marketCap": 3042.08,
+   "pairCreatedAt": 1793791266000
+  }
+ ]
+}

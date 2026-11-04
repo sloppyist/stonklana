@@ -247,7 +247,7 @@ export type MembershipState = {
     unverified: number
     qualified: number
   }
-  classification: { categoriesAvailable: boolean; categoriesTruncated: boolean }
+  classification: { categoriesAvailable: boolean; categoriesTruncated: boolean; coingeckoDisabled?: boolean }
   /** Solana reserve per mapped wrapper mint (USD): ranks the "most liquid wrapper" for pricing. */
   wrapperReserves: Record<string, number>
   /** CoinGecko meme-category ids -> web slug, cached to avoid re-reading ~25 pages every run. */
@@ -312,7 +312,8 @@ export class MembershipStore {
 export type MembershipDeps = {
   map: MintMap
   gt: GeckoTerminalClient
-  coingecko: CoinGeckoClient
+  /** `null` when CoinGecko is not an enabled data source: no meme-category classification is possible. */
+  coingecko: CoinGeckoClient | null
   store: MembershipStore
   config?: Partial<PairingConfig>
   now?: () => Date
@@ -439,7 +440,7 @@ export async function runMembership(deps: MembershipDeps): Promise<MembershipSta
   for (let i = 0; i < candidateMints.length; i += 30) countGt()
   if (candidateMints.length > 0) for (const t of await deps.gt.tokensMulti(candidateMints)) tokenByMint.set(t.mint, t)
 
-  const needsCategories = found.candidates.some((c) => tokenByMint.get(c.mint)?.coingeckoCoinId)
+  const needsCategories = deps.coingecko !== null && found.candidates.some((c) => tokenByMint.get(c.mint)?.coingeckoCoinId)
   let memeIds: Record<string, string | null> | null = null
   let categoriesTruncated = false
   let categoryCache = deps.store.get().memeCategoryCache
@@ -450,7 +451,7 @@ export async function runMembership(deps: MembershipDeps): Promise<MembershipSta
       categoriesTruncated = categoryCache.truncated
     } else {
       try {
-        const loaded = await loadMemeCategories(deps.coingecko, cfg.categoryPages, countCg)
+        const loaded = await loadMemeCategories(deps.coingecko as CoinGeckoClient, cfg.categoryPages, countCg)
         memeIds = loaded.ids
         categoriesTruncated = loaded.truncated
         categoryCache = { fetchedAt: now().toISOString(), truncated: loaded.truncated, ids: loaded.ids }
@@ -554,7 +555,11 @@ export async function runMembership(deps: MembershipDeps): Promise<MembershipSta
       unverified,
       qualified: entries.size,
     },
-    classification: { categoriesAvailable: needsCategories ? memeIds !== null : true, categoriesTruncated },
+    classification: {
+      categoriesAvailable: needsCategories ? memeIds !== null : true,
+      categoriesTruncated,
+      ...(deps.coingecko === null ? { coingeckoDisabled: true } : {}),
+    },
     wrapperReserves,
     memeCategoryCache: categoryCache,
     entries: [...entries.values()].sort((a, b) => a.mint.localeCompare(b.mint)),

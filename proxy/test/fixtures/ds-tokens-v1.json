@@ -1,0 +1,119 @@
+[
+ {
+  "chainId": "solana",
+  "dexId": "raydium",
+  "url": "https://dexscreener.com/solana/8adabqktrs6hvmjyc6ezebgdiaxhlygridwkwwp1npff",
+  "pairAddress": "8aDaBQkTrS6HVMjyc6EZebgdiaXhLYGriDWKWWp1NpFF",
+  "labels": [
+   "CLMM"
+  ],
+  "baseToken": {
+   "address": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+   "name": "Tesla xStock",
+   "symbol": "TSLAx"
+  },
+  "quoteToken": {
+   "address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+   "name": "USD Coin",
+   "symbol": "USDC"
+  },
+  "priceNative": "377.9404",
+  "priceUsd": "377.94",
+  "txns": {
+   "m5": {
+    "buys": 25,
+    "sells": 0
+   },
+   "h1": {
+    "buys": 410,
+    "sells": 278
+   },
+   "h6": {
+    "buys": 1296,
+    "sells": 1359
+   },
+   "h24": {
+    "buys": 5232,
+    "sells": 5236
+   }
+  },
+  "volume": {
+   "h24": 2385056.21,
+   "h6": 674480.21,
+   "h1": 184215.07,
+   "m5": 7541.11
+  },
+  "priceChange": {
+   "m5": 0.17,
+   "h1": 0.58,
+   "h6": -0.93,
+   "h24": -6.4
+  },
+  "liquidity": {
+   "usd": 2358206.21,
+   "base": 3540.07355,
+   "quote": 1020269
+  },
+  "fdv": 377940,
+  "marketCap": 71248854,
+  "pairCreatedAt": 1770810191000
+ },
+ {
+  "chainId": "solana",
+  "dexId": "raydium",
+  "url": "https://dexscreener.com/solana/ckwjzwm7oj3nu4653n1epdrqxbxayxopfipeenlouf8y",
+  "pairAddress": "CKwJZwm7oj3nu4653N1EpDrqXbXAYXoPFiPeEnLouF8y",
+  "labels": [
+   "CLMM"
+  ],
+  "baseToken": {
+   "address": "XsbEhLAtcf6HdfpFZ5xEMdqW8nfAvcsP5bdudRLJzJp",
+   "name": "Apple xStock",
+   "symbol": "AAPLx"
+  },
+  "quoteToken": {
+   "address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+   "name": "USD Coin",
+   "symbol": "USDC"
+  },
+  "priceNative": "338.006413",
+  "priceUsd": "338.0064",
+  "txns": {
+   "m5": {
+    "buys": 1,
+    "sells": 1
+   },
+   "h1": {
+    "buys": 46,
+    "sells": 14
+   },
+   "h6": {
+    "buys": 136,
+    "sells": 65
+   },
+   "h24": {
+    "buys": 1588,
+    "sells": 2022
+   }
+  },
+  "volume": {
+   "h24": 474263.19,
+   "h6": 47218.95,
+   "h1": 17158.57,
+   "m5": 234.89
+  },
+  "priceChange": {
+   "h1": 0.74,
+   "h6": 1.45,
+   "h24": 3.67
+  },
+  "liquidity": {
+   "usd": 327420.15,
+   "base": 362.3111,
+   "quote": 204956
+  },
+  "fdv": 338006,
+  "marketCap": 338006,
+  "pairCreatedAt": 1751034866000
+ }
+]

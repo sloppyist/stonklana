@@ -12,6 +12,10 @@ export type AssetRef = {
   coingeckoUrl: string | null
 }
 
+/** A data supplier. Rows use `mixed` when both contributed a value (CoinGecko/GeckoTerminal preferred). */
+export type DataSource = 'coingecko' | 'dexscreener'
+export type RowSource = DataSource | 'mixed'
+
 export type MarketSession = 'open' | 'closed' | 'halted' | 'unknown'
 
 export type TokenizedStock = {
@@ -29,6 +33,10 @@ export type TokenizedStock = {
   volume24h: number | null
   /** CoinGecko asset-wide hourly 7d series. */
   sparkline7d: number[]
+  /** Optional (added with DexScreener): who supplied this row's market figures. Absent = coingecko. */
+  source?: RowSource
+  /** Optional: DexScreener page of the row's main pair; only when `source` includes dexscreener. */
+  dexscreenerUrl?: string | null
 }
 
 export type StonksPayload = {
@@ -71,6 +79,10 @@ export type StonkDetailPayload = {
     holders: number | null
     marketCap: number | null
     sparkline7d: number[]
+    /** Optional (added with DexScreener): see TokenizedStock.source. */
+    source?: RowSource
+    /** Optional: DexScreener page of the coin's main pair. */
+    dexscreenerUrl?: string | null
   }[]
 }
 

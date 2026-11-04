@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { mkdir, open, readFile, rename, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import type { DataSource } from './contract.ts'
 import type { Logger } from './log.ts'
 import { silentLogger } from './log.ts'
 
@@ -12,6 +13,8 @@ export type BuiltSnapshot<T> = {
   observedFrom: string | null
   coverage: Coverage
   data: T
+  /** Suppliers whose data is in the payload; omitted by older builds (readers assume coingecko). */
+  sources?: DataSource[]
 }
 
 export type Envelope<T> = BuiltSnapshot<T> & { snapshotId: string; generatedAt: string }
@@ -22,7 +25,7 @@ const NAME = /^[a-z0-9][a-z0-9-]*(\/[a-z0-9][a-z0-9-]*)*$/
 
 /** Content hash of everything except `generatedAt`: the id changes only when the content does. */
 export function snapshotIdOf<T>(built: BuiltSnapshot<T>): string {
-  const canonical = JSON.stringify({ observedFrom: built.observedFrom, coverage: built.coverage, data: built.data })
+  const canonical = JSON.stringify({ observedFrom: built.observedFrom, coverage: built.coverage, data: built.data, sources: built.sources })
   return createHash('sha256').update(canonical).digest('hex').slice(0, 16)
 }
 
@@ -71,6 +74,7 @@ export class Publisher {
       generatedAt: this.now().toISOString(),
       observedFrom: built.observedFrom,
       coverage: built.coverage,
+      ...(built.sources ? { sources: built.sources } : {}),
       data: built.data,
     }
     const body = `${JSON.stringify(envelope)}\n`

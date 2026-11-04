@@ -11,6 +11,7 @@ import { Scheduler } from './scheduler.ts'
 import { createApp } from './server.ts'
 import { noUnderlyingFeed, createYahooPythFeed, type UnderlyingFeed } from './underlying.ts'
 import { createCoinGeckoClient } from './upstream/coingecko.ts'
+import { createDexScreenerClient, createDexScreenerMarket, createMergedMarket } from './upstream/dexscreener.ts'
 import { createGeckoTerminalClient } from './upstream/geckoterminal.ts'
 import { createHttpClient } from './upstream/http.ts'
 import { createPythClient } from './upstream/pyth.ts'
@@ -23,11 +24,27 @@ const rows = wrapperRows(map)
 
 const keyConfig = { apiKey: config.coingeckoApiKey, keyTier: config.coingeckoKeyTier }
 // One rate limiter per upstream host, shared by every job that talks to it.
-const coingecko = createCoinGeckoClient(createHttpClient({ name: 'coingecko', minIntervalMs: config.cgMinIntervalMs, log }), keyConfig)
-const geckoTerminal = createGeckoTerminalClient(
-  createHttpClient({ name: 'geckoterminal', minIntervalMs: config.gtMinIntervalMs, log }),
-  keyConfig,
-)
+const useCoinGecko = config.dataSources.includes('coingecko')
+const useDexScreener = config.dataSources.includes('dexscreener')
+const coingecko = useCoinGecko
+  ? createCoinGeckoClient(createHttpClient({ name: 'coingecko', minIntervalMs: config.cgMinIntervalMs, log }), keyConfig)
+  : null
+const geckoTerminalOnly = useCoinGecko
+  ? createGeckoTerminalClient(createHttpClient({ name: 'geckoterminal', minIntervalMs: config.gtMinIntervalMs, log }), keyConfig)
+  : null
+// DexScreener sits behind the same interface as GeckoTerminal: alone, or filling GeckoTerminal's gaps.
+const dexscreenerClient = useDexScreener
+  ? createDexScreenerClient(createHttpClient({ name: 'dexscreener', minIntervalMs: config.dsMinIntervalMs, log }))
+  : null
+const dsOptions = {
+  aggregateMints: new Set(rows.map((r) => r.wrapper.mint)),
+  searchSymbols: new Map(rows.map((r) => [r.wrapper.mint, r.wrapper.symbol] as const)),
+  log,
+}
+const geckoTerminal =
+  geckoTerminalOnly && dexscreenerClient
+    ? createMergedMarket(geckoTerminalOnly, dexscreenerClient, dsOptions)
+    : (geckoTerminalOnly ?? createDexScreenerMarket(dexscreenerClient as NonNullable<typeof dexscreenerClient>, dsOptions))
 
 let underlying: UnderlyingFeed = noUnderlyingFeed
 if (config.underlyingFeed === 'yahoo') {
@@ -84,6 +101,7 @@ scheduler.add({
       map,
       coingecko,
       geckoTerminal,
+      dexscreener: useDexScreener,
       underlying,
       sharedPools,
       publisher,
@@ -127,6 +145,7 @@ server.listen(config.port, config.host, () => {
     port: config.port,
     wrappers: rows.length,
     keyed: config.coingeckoApiKey !== null,
+    dataSources: config.dataSources,
     underlyingFeed: config.underlyingFeed,
     tokenizedIntervalMs: config.tokenizedIntervalMs,
   })

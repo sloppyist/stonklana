@@ -1,3 +1,4 @@
+import type { RowSource } from '../contract.ts'
 import { coingeckoEndpoint, type CoinGeckoConfig } from './coingecko.ts'
 import { UpstreamError, type HttpClient } from './http.ts'
 
@@ -19,6 +20,14 @@ export type TokenStats = {
   fdvUsd: number | null
   /** True when GeckoTerminal reports `launchpad_details` (born on a launchpad). */
   launchpad: boolean
+  /** Who supplied the figures; absent = GeckoTerminal. Set by the DexScreener fill-in (see dexscreener.ts). */
+  source?: RowSource
+  /** 24h change in percent of the token's main pair (DexScreener only; GeckoTerminal does not supply it here). */
+  change24h?: number | null
+  /** DexScreener page of the token's main pair, when DexScreener supplied anything. */
+  dexscreenerUrl?: string | null
+  /** With `source: 'mixed'`: the fields DexScreener filled in. */
+  dexscreenerFields?: string[]
 }
 
 export type PoolStats = {
@@ -30,6 +39,12 @@ export type PoolStats = {
   /** 24h price change in percent of the BASE token in this pool, or null. */
   baseChange24h: number | null
   dex: string | null
+  /** Who supplied the figures; absent = GeckoTerminal. */
+  source?: RowSource
+  /** DexScreener page of the pair, when DexScreener supplied anything. */
+  dexscreenerUrl?: string | null
+  /** With `source: 'mixed'`: the fields DexScreener filled in. */
+  dexscreenerFields?: string[]
 }
 
 /** One hourly candle: unix seconds (bucket start), close in USD, volume in USD. */

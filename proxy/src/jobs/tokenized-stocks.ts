@@ -1,10 +1,11 @@
-import type { AssetRef, MarketSession, TokenizedStock, TokenizedStocksPayload } from '../contract.ts'
+import type { AssetRef, DataSource, MarketSession, RowSource, TokenizedStock, TokenizedStocksPayload } from '../contract.ts'
 import { coingeckoUrl, verifyCoinPage } from '../links.ts'
 import { errorMessage, silentLogger, type Logger } from '../log.ts'
 import { wrapperRows, type MintMap } from '../mint-map.ts'
 import type { BuiltSnapshot, Publisher } from '../publish.ts'
 import type { UnderlyingFeed, UnderlyingReading } from '../underlying.ts'
 import type { CoinGeckoClient, CoinMarket } from '../upstream/coingecko.ts'
+import { fromDexScreener } from '../upstream/dexscreener.ts'
 import type { GeckoTerminalClient, TokenStats } from '../upstream/geckoterminal.ts'
 import type { SharedPool, SharedPoolStore } from './shared-pools.ts'
 
@@ -12,8 +13,11 @@ export const TOKENIZED_STOCKS_SNAPSHOT = 'tokenized-stocks'
 
 export type TokenizedStocksDeps = {
   map: MintMap
-  coingecko: CoinGeckoClient
+  /** `null` when CoinGecko is not an enabled data source (DexScreener-only). */
+  coingecko: CoinGeckoClient | null
   geckoTerminal: GeckoTerminalClient
+  /** DexScreener is an enabled data source: it fills prices CoinGecko has no listing for, and may stand in for CoinGecko. */
+  dexscreener?: boolean
   underlying: UnderlyingFeed
   sharedPools: SharedPoolStore
   now?: () => Date
@@ -80,7 +84,16 @@ export async function buildTokenizedStocks(deps: TokenizedStocksDeps): Promise<B
   // 1. CoinGecko markets: price, change, market cap, series, logo. The primary source; failure aborts the build.
   const ids = chunkUnique(rows.flatMap((r) => (r.wrapper.coingeckoId ? [r.wrapper.coingeckoId] : [])))
   const markets = new Map<string, CoinMarket>()
-  if (ids.length > 0) for (const m of await deps.coingecko.coinsMarkets(ids)) markets.set(m.id, m)
+  const dexscreener = deps.dexscreener === true
+  if (ids.length > 0 && deps.coingecko) {
+    try {
+      for (const m of await deps.coingecko.coinsMarkets(ids)) markets.set(m.id, m)
+    } catch (error) {
+      if (!dexscreener) throw error // CoinGecko is the only price source: nothing is published
+      log.warn('build.coingecko_failed', { error: errorMessage(error) })
+      notes.push('CoinGecko unavailable: prices, market caps and 7d series come from DexScreener only where it lists the token.')
+    }
+  }
 
   // 2. GeckoTerminal token stats (Solana volume, price cross-check). Failure => volume null, disclosed.
   const mints = rows.map((r) => r.wrapper.mint)
@@ -127,11 +140,12 @@ export async function buildTokenizedStocks(deps: TokenizedStocksDeps): Promise<B
   const observations: number[] = []
   const usedMarketCaps = new Map<string, number>() // distinct CoinGecko ids -> market cap
   const volumes = new Map<string, number | null>()
+  const usedSources = new Set<DataSource>()
 
   const tokens: TokenizedStock[] = rows.map(({ stock, wrapper }) => {
     const market = wrapper.coingeckoId ? markets.get(wrapper.coingeckoId) : undefined
     const stats = gt.get(wrapper.mint)
-    if (!wrapper.coingeckoId) noCoinId += 1
+    if (!wrapper.coingeckoId && deps.coingecko) noCoinId += 1
 
     const lastUpdated = market?.lastUpdated ? Date.parse(market.lastUpdated) : NaN
     const fresh = market !== undefined && Number.isFinite(lastUpdated) && now.getTime() - lastUpdated <= maxAge
@@ -142,7 +156,7 @@ export async function buildTokenizedStocks(deps: TokenizedStocksDeps): Promise<B
       stats?.priceUsd != null &&
       stats.priceUsd > 0 &&
       Math.abs(stats.priceUsd / market.currentPrice - 1) > divergenceMax
-    if ((market && (!fresh || diverges)) || (!market && wrapper.coingeckoId)) staleOrDiverging += 1
+    if (deps.coingecko && ((market && (!fresh || diverges)) || (!market && wrapper.coingeckoId))) staleOrDiverging += 1
     const usable = fresh && !diverges && market !== undefined
     if (fresh) observations.push(lastUpdated)
 
@@ -151,6 +165,16 @@ export async function buildTokenizedStocks(deps: TokenizedStocksDeps): Promise<B
 
     const volume = stats?.volume24hUsd ?? null
     volumes.set(wrapper.mint, volume)
+
+    // DexScreener fills the price/change of a token CoinGecko has no usable row for (never over a
+    // stale or diverging CoinGecko row, which is withheld on purpose).
+    const dsPrice = !market && dexscreener && fromDexScreener(stats, 'priceUsd') ? (stats?.priceUsd ?? null) : null
+    const dsChange = dsPrice !== null && fromDexScreener(stats, 'change24h') ? (stats?.change24h ?? null) : null
+    const cgUsed = usable || marketCap !== null || (volume !== null && !fromDexScreener(stats, 'volume24hUsd'))
+    const dsUsed = dsPrice !== null || (volume !== null && fromDexScreener(stats, 'volume24hUsd'))
+    const source: RowSource | undefined = cgUsed && dsUsed ? 'mixed' : dsUsed ? 'dexscreener' : cgUsed ? 'coingecko' : undefined
+    if (cgUsed) usedSources.add('coingecko')
+    if (dsUsed) usedSources.add('dexscreener')
 
     const reading = stock.equitySymbol ? readings.get(stock.equitySymbol) : undefined
     const session: MarketSession = reading?.session ?? 'unknown'
@@ -165,7 +189,8 @@ export async function buildTokenizedStocks(deps: TokenizedStocksDeps): Promise<B
       slug: wrapper.coingeckoId ?? wrapper.symbol.toLowerCase(),
       name: market?.name ?? stock.name,
       symbol: wrapper.symbol,
-      logoUrl: market?.image ?? null,
+      // Without a CoinGecko row the logo can still come from DexScreener's token info.
+      logoUrl: market?.image ?? (dexscreener ? (stats?.imageUrl ?? null) : null),
       coingeckoUrl: page ? coingeckoUrl(page) : null,
     }
     return {
@@ -175,11 +200,13 @@ export async function buildTokenizedStocks(deps: TokenizedStocksDeps): Promise<B
       underlyingPrice: reading?.price ?? null,
       underlyingObservedAt: reading?.price != null ? (reading.observedAt ?? null) : null,
       marketSession: session,
-      price: usable ? market.currentPrice : null,
-      change24h: usable ? market.change24h : null,
+      price: usable ? market.currentPrice : dsPrice,
+      change24h: usable ? market.change24h : dsChange,
       marketCap,
       volume24h: volume,
       sparkline7d: usable ? market.sparkline7d : [],
+      ...(source ? { source } : {}),
+      ...(dsUsed && stats?.dexscreenerUrl ? { dexscreenerUrl: stats.dexscreenerUrl } : {}),
     }
   })
 
@@ -196,7 +223,12 @@ export async function buildTokenizedStocks(deps: TokenizedStocksDeps): Promise<B
     notes.push(`${staleOrDiverging} token${staleOrDiverging === 1 ? '' : 's'} with missing, stale or inconsistent price data show no price or 24h change.`)
   }
   if (noCoinId > 0) {
-    notes.push(`${noCoinId} token${noCoinId === 1 ? ' has' : 's have'} no CoinGecko listing: price and market cap unavailable.`)
+    notes.push(
+      `${noCoinId} token${noCoinId === 1 ? ' has' : 's have'} no CoinGecko listing: market cap unavailable${dexscreener ? '; price only where DexScreener lists the token' : ' and price unavailable'}.`,
+    )
+  }
+  if (!deps.coingecko) {
+    notes.push('CoinGecko is not an enabled data source: market caps and 7d price series are not published, and prices come from DexScreener.')
   }
   if (gt.size > 0) {
     if (state.discoveredAt === null) {
@@ -221,6 +253,7 @@ export async function buildTokenizedStocks(deps: TokenizedStocksDeps): Promise<B
   return {
     observedFrom,
     coverage: { complete: notes.length === 0, notes, unverifiedPairings: 0 },
+    ...(usedSources.size > 0 ? { sources: (['coingecko', 'dexscreener'] as const).filter((x) => usedSources.has(x)) } : {}),
     data: {
       totals: {
         marketCap: caps.length > 0 ? caps.reduce((a, b) => a + b, 0) : null,

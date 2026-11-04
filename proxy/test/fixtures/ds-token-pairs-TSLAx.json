@@ -1,0 +1,413 @@
+[
+ {
+  "chainId": "solana",
+  "dexId": "raydium",
+  "url": "https://dexscreener.com/solana/8adabqktrs6hvmjyc6ezebgdiaxhlygridwkwwp1npff",
+  "pairAddress": "8aDaBQkTrS6HVMjyc6EZebgdiaXhLYGriDWKWWp1NpFF",
+  "labels": [
+   "CLMM"
+  ],
+  "baseToken": {
+   "address": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+   "name": "Tesla xStock",
+   "symbol": "TSLAx"
+  },
+  "quoteToken": {
+   "address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+   "name": "USD Coin",
+   "symbol": "USDC"
+  },
+  "priceNative": "377.9404",
+  "priceUsd": "377.94",
+  "txns": {
+   "m5": {
+    "buys": 25,
+    "sells": 13
+   },
+   "h1": {
+    "buys": 450,
+    "sells": 278
+   },
+   "h6": {
+    "buys": 1296,
+    "sells": 1363
+   },
+   "h24": {
+    "buys": 5232,
+    "sells": 5236
+   }
+  },
+  "volume": {
+   "h24": 2385056.21,
+   "h6": 675368.65,
+   "h1": 197268.13,
+   "m5": 10901.51
+  },
+  "priceChange": {
+   "m5": 0.1,
+   "h1": 0.88,
+   "h6": -0.95,
+   "h24": -6.4
+  },
+  "liquidity": {
+   "usd": 2358206.21,
+   "base": 3540.07355,
+   "quote": 1020269
+  },
+  "fdv": 377940,
+  "marketCap": 71248854,
+  "pairCreatedAt": 1770810191000
+ },
+ {
+  "chainId": "solana",
+  "dexId": "orca",
+  "url": "https://dexscreener.com/solana/9p7abufv31ycgu9kckvnoqmmvby67dqtdm2m6hp9xokn",
+  "pairAddress": "9p7abUFv31ycgu9kckvnoqMMvBy67dqTDM2m6HP9xokN",
+  "labels": [
+   "wp"
+  ],
+  "baseToken": {
+   "address": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+   "name": "Tesla xStock",
+   "symbol": "TSLAx"
+  },
+  "quoteToken": {
+   "address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+   "name": "USD Coin",
+   "symbol": "USDC"
+  },
+  "priceNative": "377.9208",
+  "priceUsd": "377.92",
+  "txns": {
+   "m5": {
+    "buys": 15,
+    "sells": 15
+   },
+   "h1": {
+    "buys": 193,
+    "sells": 210
+   },
+   "h6": {
+    "buys": 845,
+    "sells": 1051
+   },
+   "h24": {
+    "buys": 3825,
+    "sells": 4440
+   }
+  },
+  "volume": {
+   "h24": 325542.9,
+   "h6": 50986.14,
+   "h1": 8984.35,
+   "m5": 534.68
+  },
+  "priceChange": {
+   "m5": 0.12,
+   "h1": 0.85,
+   "h6": -0.96,
+   "h24": -6.45
+  },
+  "liquidity": {
+   "usd": 99186.58,
+   "base": 205.6719,
+   "quote": 21458
+  },
+  "fdv": 377921,
+  "marketCap": 71245151,
+  "pairCreatedAt": 1751470463000
+ },
+ {
+  "chainId": "solana",
+  "dexId": "raydium",
+  "url": "https://dexscreener.com/solana/ckmjdiqbcrqr8xk5fjnfiqxucfsgchilv9ywyvne5rj8",
+  "pairAddress": "CKmjDiqBCRqR8xk5FjnFiQXuCFsGchiLv9YwYVnE5RJ8",
+  "labels": [
+   "CLMM"
+  ],
+  "baseToken": {
+   "address": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+   "name": "Tesla xStock",
+   "symbol": "TSLAx"
+  },
+  "quoteToken": {
+   "address": "So11111111111111111111111111111111111111112",
+   "name": "Wrapped SOL",
+   "symbol": "SOL"
+  },
+  "priceNative": "4.07757",
+  "priceUsd": "377.58",
+  "txns": {
+   "m5": {
+    "buys": 3,
+    "sells": 0
+   },
+   "h1": {
+    "buys": 88,
+    "sells": 17
+   },
+   "h6": {
+    "buys": 216,
+    "sells": 280
+   },
+   "h24": {
+    "buys": 756,
+    "sells": 1287
+   }
+  },
+  "volume": {
+   "h24": 162261.1,
+   "h6": 32306.01,
+   "h1": 6620.69,
+   "m5": 348.87
+  },
+  "priceChange": {
+   "m5": 0.11,
+   "h1": 0.24,
+   "h6": -1.14,
+   "h24": -6.33
+  },
+  "liquidity": {
+   "usd": 113934.72,
+   "base": 169.5283,
+   "quote": 539.1311
+  },
+  "fdv": 377584,
+  "marketCap": 71181636,
+  "pairCreatedAt": 1751314889000
+ },
+ {
+  "chainId": "solana",
+  "dexId": "raydium",
+  "url": "https://dexscreener.com/solana/hhqunubmwlryzkscdy1c3deefbgtigbgohjpanogmvum",
+  "pairAddress": "HHQUnUbmWLrYzkscDY1C3deEFbGtiGBGoHjpANogmvum",
+  "labels": [
+   "CLMM"
+  ],
+  "baseToken": {
+   "address": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+   "name": "Tesla xStock",
+   "symbol": "TSLAx"
+  },
+  "quoteToken": {
+   "address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+   "name": "USD Coin",
+   "symbol": "USDC"
+  },
+  "priceNative": "377.4051",
+  "priceUsd": "377.40",
+  "txns": {
+   "m5": {
+    "buys": 0,
+    "sells": 0
+   },
+   "h1": {
+    "buys": 27,
+    "sells": 8
+   },
+   "h6": {
+    "buys": 119,
+    "sells": 185
+   },
+   "h24": {
+    "buys": 362,
+    "sells": 849
+   }
+  },
+  "volume": {
+   "h24": 180823.45,
+   "h6": 50634.25,
+   "h1": 6750.68,
+   "m5": 0
+  },
+  "priceChange": {
+   "h1": 0.69,
+   "h6": -1.02,
+   "h24": -6.43
+  },
+  "liquidity": {
+   "usd": 340179.46,
+   "base": 731.9974,
+   "quote": 63919
+  },
+  "fdv": 377405,
+  "marketCap": 71147941,
+  "pairCreatedAt": 1751192437000
+ },
+ {
+  "chainId": "solana",
+  "dexId": "meteora",
+  "url": "https://dexscreener.com/solana/chgfdefkfydwgpascsznpkdzvplknevoab4ueorppkgk",
+  "pairAddress": "CHGfdEfKFYDWGPASCsZnpkDzvpLKNEVoAb4UEorPPkGK",
+  "labels": [
+   "DLMM"
+  ],
+  "baseToken": {
+   "address": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+   "name": "Tesla xStock",
+   "symbol": "TSLAx"
+  },
+  "quoteToken": {
+   "address": "So11111111111111111111111111111111111111112",
+   "name": "Wrapped SOL",
+   "symbol": "SOL"
+  },
+  "priceNative": "4.08661",
+  "priceUsd": "378.42",
+  "txns": {
+   "m5": {
+    "buys": 1,
+    "sells": 0
+   },
+   "h1": {
+    "buys": 13,
+    "sells": 5
+   },
+   "h6": {
+    "buys": 40,
+    "sells": 49
+   },
+   "h24": {
+    "buys": 197,
+    "sells": 282
+   }
+  },
+  "volume": {
+   "h24": 43909.53,
+   "h6": 7018.48,
+   "h1": 1806.19,
+   "m5": 228.51
+  },
+  "priceChange": {
+   "m5": 0.24,
+   "h1": 0.55,
+   "h6": -0.51,
+   "h24": -6.35
+  },
+  "liquidity": {
+   "usd": 18150.03,
+   "base": 22.1834,
+   "quote": 105.3495
+  },
+  "fdv": 378421,
+  "marketCap": 71339423,
+  "pairCreatedAt": 1772154456000
+ },
+ {
+  "chainId": "solana",
+  "dexId": "orca",
+  "url": "https://dexscreener.com/solana/26uy4d6pbhgxydpwubp3sfyc4jjf6qqjpdxcjphtux3h",
+  "pairAddress": "26UY4D6pBHgxYdPWuBP3sfyc4jJf6qQjPDxCJPhtUx3H",
+  "labels": [
+   "wp"
+  ],
+  "baseToken": {
+   "address": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+   "name": "Tesla xStock",
+   "symbol": "TSLAx"
+  },
+  "quoteToken": {
+   "address": "So11111111111111111111111111111111111111112",
+   "name": "Wrapped SOL",
+   "symbol": "SOL"
+  },
+  "priceNative": "4.04461",
+  "priceUsd": "375.097",
+  "txns": {
+   "m5": {
+    "buys": 0,
+    "sells": 0
+   },
+   "h1": {
+    "buys": 1,
+    "sells": 3
+   },
+   "h6": {
+    "buys": 18,
+    "sells": 83
+   },
+   "h24": {
+    "buys": 105,
+    "sells": 307
+   }
+  },
+  "volume": {
+   "h24": 3920.98,
+   "h6": 1951.26,
+   "h1": 223.14,
+   "m5": 0
+  },
+  "priceChange": {
+   "h1": -0.23,
+   "h6": -1.9,
+   "h24": -11.15
+  },
+  "liquidity": {
+   "usd": 15634.8,
+   "base": 13.2253,
+   "quote": 115.0961
+  },
+  "fdv": 375098,
+  "marketCap": 70712970,
+  "pairCreatedAt": 1751925328000
+ },
+ {
+  "chainId": "solana",
+  "dexId": "meteora",
+  "url": "https://dexscreener.com/solana/8is7sbzmylututvu5h4qepkgeqp7wam7rq6qpxxta4pb",
+  "pairAddress": "8is7SBzMYLUTUtVU5H4QEPkgeQP7WaM7rQ6QPxXTa4PB",
+  "labels": [
+   "DLMM"
+  ],
+  "baseToken": {
+   "address": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+   "name": "Tesla xStock",
+   "symbol": "TSLAx"
+  },
+  "quoteToken": {
+   "address": "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh",
+   "name": "NVIDIA xStock",
+   "symbol": "NVDAx"
+  },
+  "priceNative": "1.8492",
+  "priceUsd": "378.073",
+  "txns": {
+   "m5": {
+    "buys": 3,
+    "sells": 0
+   },
+   "h1": {
+    "buys": 33,
+    "sells": 18
+   },
+   "h6": {
+    "buys": 55,
+    "sells": 60
+   },
+   "h24": {
+    "buys": 85,
+    "sells": 144
+   }
+  },
+  "volume": {
+   "h24": 714.16,
+   "h6": 633.84,
+   "h1": 311.55,
+   "m5": 6.87
+  },
+  "priceChange": {
+   "m5": 0.23,
+   "h1": 0.97,
+   "h6": -0.74,
+   "h24": -6.87
+  },
+  "liquidity": {
+   "usd": 5817.28,
+   "base": 0.08641,
+   "quote": 28.2935
+  },
+  "fdv": 378074,
+  "marketCap": 71273955,
+  "pairCreatedAt": 1780546408000
+ }
+]

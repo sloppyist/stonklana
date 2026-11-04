@@ -1,14 +1,19 @@
 import { resolve } from 'node:path'
+import type { DataSource } from './contract.ts'
 
 export type Config = {
   host: string
   port: number
   snapshotDir: string
   mintMapPath: string
+  /** Enabled upstream suppliers (DATA_SOURCES). `coingecko` covers CoinGecko and GeckoTerminal. */
+  dataSources: DataSource[]
   coingeckoApiKey: string | null
   coingeckoKeyTier: 'pro' | 'demo'
   cgMinIntervalMs: number
   gtMinIntervalMs: number
+  /** Minimum gap between DexScreener request starts. */
+  dsMinIntervalMs: number
   tokenizedIntervalMs: number
   discoveryIntervalMs: number
   discoveryPagesPerWrapper: number
@@ -41,6 +46,18 @@ function int(env: NodeJS.ProcessEnv, key: string, fallback: number): number {
   return n
 }
 
+const SOURCES: readonly DataSource[] = ['coingecko', 'dexscreener']
+
+/** `coingecko,dexscreener` (default), `dexscreener` or `coingecko`: comma list, order and repeats ignored. */
+export function parseDataSources(raw: string | undefined): DataSource[] {
+  const parts = (raw?.trim() || 'coingecko,dexscreener').split(',').map((p) => p.trim().toLowerCase())
+  const unknown = parts.filter((p) => !SOURCES.includes(p as DataSource))
+  if (unknown.length > 0 || parts.some((p) => p === '')) {
+    throw new Error(`DATA_SOURCES must be a comma list of ${SOURCES.join(', ')}, got ${raw}`)
+  }
+  return SOURCES.filter((s) => parts.includes(s))
+}
+
 /**
  * Environment -> config. Keyless defaults are deliberately slow (spike D3: CoinGecko ~5 calls/min
  * per IP, GeckoTerminal worse). With COINGECKO_API_KEY the gaps shrink to the plan's rate.
@@ -52,20 +69,26 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, cwd = process.c
   if (feed !== 'none' && feed !== 'yahoo') throw new Error(`UNDERLYING_FEED must be "none" or "yahoo", got ${feed}`)
   const tier = env.COINGECKO_KEY_TIER?.trim() || 'pro'
   if (tier !== 'pro' && tier !== 'demo') throw new Error(`COINGECKO_KEY_TIER must be "pro" or "demo", got ${tier}`)
+  const dataSources = parseDataSources(env.DATA_SOURCES)
+  // Faster cadences when the CoinGecko free-tier limits do not bind (a key, or CoinGecko not in use).
+  const roomy = key !== null || !dataSources.includes('coingecko')
   return {
     // Loopback by default: nothing is publicly exposed until D4 clears it and someone sets HOST.
     host: env.HOST?.trim() || '127.0.0.1',
     port: int(env, 'PORT', 8787),
     snapshotDir: resolve(cwd, env.SNAPSHOT_DIR?.trim() || 'data/snapshots'),
     mintMapPath: resolve(cwd, env.MINT_MAP_PATH?.trim() || '../app/constants/mint-map.json'),
+    dataSources,
     coingeckoApiKey: key,
     coingeckoKeyTier: tier,
     cgMinIntervalMs: int(env, 'CG_MIN_INTERVAL_MS', key ? 250 : 12_000),
     gtMinIntervalMs: int(env, 'GT_MIN_INTERVAL_MS', key ? 250 : 15_000),
-    tokenizedIntervalMs: int(env, 'TOKENIZED_INTERVAL_MS', key ? 120_000 : 600_000),
+    // DexScreener documents 300 requests/minute on the endpoints we use (200 ms apart); 250 ms leaves headroom.
+    dsMinIntervalMs: int(env, 'DS_MIN_INTERVAL_MS', 250),
+    tokenizedIntervalMs: int(env, 'TOKENIZED_INTERVAL_MS', roomy ? 120_000 : 600_000),
     discoveryIntervalMs: int(env, 'DISCOVERY_INTERVAL_MS', 15 * 60_000),
     discoveryPagesPerWrapper: int(env, 'DISCOVERY_PAGES', 1),
-    discoveryMaxCalls: int(env, 'DISCOVERY_MAX_CALLS', key ? 120 : 12),
+    discoveryMaxCalls: int(env, 'DISCOVERY_MAX_CALLS', roomy ? 120 : 12),
     cacheDir: resolve(cwd, env.SNAPSHOT_DIR?.trim() || 'data/snapshots', '..', 'cache'),
     pairing: {
       membershipIntervalMs: int(env, 'PAIRING_MEMBERSHIP_INTERVAL_MS', 30 * 60_000),
@@ -74,7 +97,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, cwd = process.c
       wrapperLimit: int(env, 'PAIRING_WRAPPER_LIMIT', 0),
       discoveryPages: Math.min(10, int(env, 'PAIRING_DISCOVERY_PAGES', 10)),
       verifyPages: Math.min(10, int(env, 'PAIRING_VERIFY_PAGES', 10)),
-      concurrency: Math.max(1, int(env, 'PAIRING_CONCURRENCY', key ? 4 : 1)),
+      concurrency: Math.max(1, int(env, 'PAIRING_CONCURRENCY', roomy ? 4 : 1)),
       categoryPages: int(env, 'PAIRING_CATEGORY_PAGES', 10),
       ohlcvRefreshMs: int(env, 'PAIRING_OHLCV_REFRESH_MS', 6 * 3_600_000),
       ohlcvMaxPerRun: int(env, 'PAIRING_OHLCV_MAX_PER_RUN', key ? 20 : 4),
