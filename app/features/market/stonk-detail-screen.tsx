@@ -7,6 +7,7 @@ import { useStonkDetail } from '@/features/snapshot/hooks'
 import { SnapshotNotFoundError } from '@/features/snapshot/transport'
 import type { AssetRef, StonkDetailPayload } from '@/features/snapshot/types'
 import { AppFrame } from './app-frame'
+import { DexScreenerLink } from './data-sources'
 import { AssetLogo } from './asset-logo'
 import { ExternalLink, linkTarget } from './external-link'
 import {
@@ -147,7 +148,7 @@ function StonkDetail({
   ).filter(([, value]) => value !== null)
 
   return (
-    <AppFrame {...pull}>
+    <AppFrame {...pull} sources={view.snapshot.sources}>
       {view.refreshError !== null && (
         <RefreshFailedStrip
           what={stock.name}
@@ -285,7 +286,10 @@ function StonkDetail({
           )}
         </View>
         {visible.map((coin) => (
-          <MemeRow key={coin.coin.slug} coin={coin} stock={stock} compact={compact} />
+          <View key={coin.coin.slug}>
+            <MemeRow coin={coin} stock={stock} compact={compact} />
+            <DexScreenerLink url={coin.dexscreenerUrl} source={coin.source} name={coin.coin.name} />
+          </View>
         ))}
         {detail.coins.length === 0 ? (
           <EmptyState

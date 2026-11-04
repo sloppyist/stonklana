@@ -3,6 +3,8 @@ import { PropsWithChildren, useState } from 'react'
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { colors, ui } from '@/constants/theme'
+import type { DataSource } from '@/features/snapshot/types'
+import { DEXSCREENER_URL, usedSources } from './data-sources'
 import { ExternalLink } from './external-link'
 import { Action, BrandMark, Icon, Sheet, SolanaMark } from './ui'
 import { useViewportWidth } from './use-viewport-width'
@@ -10,14 +12,18 @@ import { useViewportWidth } from './use-viewport-width'
 const COINGECKO_API_URL = 'https://www.coingecko.com/en/api?utm_source=stonklana&utm_medium=referral'
 const COINGECKO_URL = 'https://www.coingecko.com/en/api'
 const GECKOTERMINAL_URL = 'https://www.geckoterminal.com'
+const DEXSCREENER_ATTRIBUTION_URL = `${DEXSCREENER_URL}/?utm_source=stonklana&utm_medium=referral`
 
 type AppFrameProps = PropsWithChildren<{
   /** Pull-to-refresh handler supplied by the screen; the frame owns the scroll container. */
   onRefresh?: () => void | Promise<unknown>
   refreshing?: boolean
+  /** Suppliers of the data on screen (the snapshot's `sources`); drives the attribution. Unknown = CoinGecko. */
+  sources?: readonly DataSource[]
 }>
 
-export function AppFrame({ children, onRefresh, refreshing = false }: AppFrameProps) {
+export function AppFrame({ children, onRefresh, refreshing = false, sources }: AppFrameProps) {
+  const used = usedSources(sources)
   const width = useViewportWidth()
   const compact = width < 720
   const pathname = usePathname()
@@ -101,9 +107,17 @@ export function AppFrame({ children, onRefresh, refreshing = false }: AppFramePr
           </View>
           <View style={[ui.row, { gap: 4 }]}>
             <Text style={s.footerText}>Data provided by </Text>
-            <ExternalLink url={COINGECKO_API_URL} label="CoinGecko" style={s.footerLink}>
-              <Text style={[s.footerText, s.footerLinkText]}>CoinGecko</Text>
-            </ExternalLink>
+            {used.coingecko && (
+              <ExternalLink url={COINGECKO_API_URL} label="CoinGecko" style={s.footerLink}>
+                <Text style={[s.footerText, s.footerLinkText]}>CoinGecko</Text>
+              </ExternalLink>
+            )}
+            {used.coingecko && used.dexscreener && <Text style={s.footerText}> and </Text>}
+            {used.dexscreener && (
+              <ExternalLink url={DEXSCREENER_ATTRIBUTION_URL} label="DEX Screener" style={s.footerLink}>
+                <Text style={[s.footerText, s.footerLinkText]}>DEX Screener</Text>
+              </ExternalLink>
+            )}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="About this data"
@@ -127,35 +141,75 @@ export function AppFrame({ children, onRefresh, refreshing = false }: AppFramePr
             tokenized stocks on Solana.
           </Text>
           <Text style={ui.body}>
-            Market data is provided by CoinGecko and on-chain pool data by GeckoTerminal. Prices and volumes refresh
-            about every minute; which memecoins pair to which stock is re-checked about every half hour.
+            {marketDataSentence(used)} Prices and volumes refresh about every minute; which memecoins pair to which
+            stock is re-checked about every half hour.
             {' \u201cAs of\u201d'} shows the age of the oldest source reading behind a screen, not when your device last
             loaded it, and a stale badge appears after two minutes. Data can be delayed, incomplete or wrong. It is
             information, not financial advice.
           </Text>
-          <Text style={ui.body}>
-            Powered by CoinGecko API. Market data provided by CoinGecko (coingecko.com/en/api). On-chain data provided
-            by GeckoTerminal (geckoterminal.com). Stonklana is independent and is not affiliated with or endorsed by
-            CoinGecko or GeckoTerminal.
-          </Text>
+          <Text style={ui.body}>{attributionSentence(used)}</Text>
           <View style={[ui.row, { gap: 10, flexWrap: 'wrap' }]}>
-            <ExternalLink url={COINGECKO_URL} label="CoinGecko" style={s.aboutLink}>
-              <Text style={s.aboutLinkText}>CoinGecko</Text>
-            </ExternalLink>
-            <ExternalLink url={GECKOTERMINAL_URL} label="GeckoTerminal" style={s.aboutLink}>
-              <Text style={s.aboutLinkText}>GeckoTerminal</Text>
-            </ExternalLink>
+            {used.coingecko && (
+              <ExternalLink url={COINGECKO_URL} label="CoinGecko" style={s.aboutLink}>
+                <Text style={s.aboutLinkText}>CoinGecko</Text>
+              </ExternalLink>
+            )}
+            {used.coingecko && (
+              <ExternalLink url={GECKOTERMINAL_URL} label="GeckoTerminal" style={s.aboutLink}>
+                <Text style={s.aboutLinkText}>GeckoTerminal</Text>
+              </ExternalLink>
+            )}
+            {used.dexscreener && (
+              <ExternalLink url={DEXSCREENER_ATTRIBUTION_URL} label="DEX Screener" style={s.aboutLink}>
+                <Text style={s.aboutLinkText}>DEX Screener</Text>
+              </ExternalLink>
+            )}
           </View>
           <Text style={ui.body}>A liquidity pairing does not imply equity ownership or company endorsement.</Text>
-          <Text style={ui.body}>
-            CoinGecko API and its data are the property of CoinGecko. Use of this app is at your own risk, and CoinGecko
-            has no liability for how this information is used.
-          </Text>
+          <Text style={ui.body}>{ownershipSentence(used)}</Text>
           <Action onPress={() => setShowInfo(false)}>Got it</Action>
         </Sheet>
       )}
     </SafeAreaView>
   )
+}
+
+type Used = ReturnType<typeof usedSources>
+
+/** Which suppliers the About sheet names follows what the snapshot says was used. */
+function marketDataSentence({ coingecko, dexscreener }: Used) {
+  if (coingecko && dexscreener) {
+    return 'Market data is provided by CoinGecko and on-chain pool data by GeckoTerminal, with gaps filled and extra pairs added from DEX Screener.'
+  }
+  if (dexscreener) return 'Market and on-chain pool data is provided by DEX Screener.'
+  return 'Market data is provided by CoinGecko and on-chain pool data by GeckoTerminal.'
+}
+
+function attributionSentence({ coingecko, dexscreener }: Used) {
+  const parts: string[] = []
+  const names: string[] = []
+  if (coingecko) {
+    parts.push(
+      'Powered by CoinGecko API. Market data provided by CoinGecko (coingecko.com/en/api). On-chain data provided by GeckoTerminal (geckoterminal.com).',
+    )
+    names.push('CoinGecko', 'GeckoTerminal')
+  }
+  if (dexscreener) {
+    parts.push('Pair and price data provided by DEX Screener (dexscreener.com).')
+    names.push('DEX Screener')
+  }
+  parts.push(`Stonklana is independent and is not affiliated with or endorsed by ${names.join(' or ')}.`)
+  return parts.join(' ')
+}
+
+function ownershipSentence({ coingecko, dexscreener }: Used) {
+  if (coingecko && dexscreener) {
+    return 'CoinGecko API and its data are the property of CoinGecko, and DEX Screener data is the property of DEX Screener. Use of this app is at your own risk, and neither has any liability for how this information is used.'
+  }
+  if (dexscreener) {
+    return 'DEX Screener data is the property of DEX Screener. Use of this app is at your own risk, and DEX Screener has no liability for how this information is used.'
+  }
+  return 'CoinGecko API and its data are the property of CoinGecko. Use of this app is at your own risk, and CoinGecko has no liability for how this information is used.'
 }
 
 const s = StyleSheet.create({

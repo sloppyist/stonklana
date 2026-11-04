@@ -1,8 +1,10 @@
 import type {
   AssetRef,
   Coverage,
+  DataSource,
   Envelope,
   MarketSession,
+  RowSource,
   StonkDetailPayload,
   StonksPayload,
   TokenizedStocksPayload,
@@ -82,6 +84,30 @@ function session(value: unknown, path: string): MarketSession {
   return value as MarketSession
 }
 
+const dataSources: readonly DataSource[] = ['coingecko', 'dexscreener']
+const rowSources: readonly RowSource[] = ['coingecko', 'dexscreener', 'mixed']
+
+/** Optional additions to the contract: absent (older proxy) is fine; present must be well-formed. */
+function optionalSources(value: unknown, path: string): { sources?: DataSource[] } {
+  if (value === undefined) return {}
+  return {
+    sources: list(value, path, (entry, p) => {
+      if (!dataSources.includes(entry as DataSource)) fail(p, `expected one of ${dataSources.join(', ')}`)
+      return entry as DataSource
+    }),
+  }
+}
+
+function optionalRowSource(e: Rec, path: string): { source?: RowSource; dexscreenerUrl?: string | null } {
+  const out: { source?: RowSource; dexscreenerUrl?: string | null } = {}
+  if (e.source !== undefined) {
+    if (!rowSources.includes(e.source as RowSource)) fail(`${path}.source`, `expected one of ${rowSources.join(', ')}`)
+    out.source = e.source as RowSource
+  }
+  if (e.dexscreenerUrl !== undefined) out.dexscreenerUrl = nullableStr(e.dexscreenerUrl, `${path}.dexscreenerUrl`)
+  return out
+}
+
 function asset(value: unknown, path: string): AssetRef {
   const o = rec(value, path)
   return {
@@ -110,6 +136,7 @@ export function parseEnvelope<T>(raw: unknown, parseData: (data: unknown, path: 
     generatedAt: iso(o.generatedAt, 'generatedAt'),
     observedFrom: nullableIso(o.observedFrom, 'observedFrom'),
     coverage: coverage(o.coverage, 'coverage'),
+    ...optionalSources(o.sources, 'sources'),
     data: parseData(o.data, 'data'),
   }
 }
@@ -167,6 +194,7 @@ export function parseStonkDetailPayload(raw: unknown, path = 'data'): StonkDetai
         holders: metric(e.holders, `${p}.holders`),
         marketCap: metric(e.marketCap, `${p}.marketCap`),
         sparkline7d: series(e.sparkline7d, `${p}.sparkline7d`),
+        ...optionalRowSource(e, p),
       }
     }),
   }
@@ -203,6 +231,7 @@ export function parseTokenizedStocksPayload(raw: unknown, path = 'data'): Tokeni
         marketCap: metric(e.marketCap, `${p}.marketCap`),
         volume24h: metric(e.volume24h, `${p}.volume24h`),
         sparkline7d: series(e.sparkline7d, `${p}.sparkline7d`),
+        ...optionalRowSource(e, p),
       }
     }),
   }

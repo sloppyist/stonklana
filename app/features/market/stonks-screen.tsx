@@ -75,7 +75,7 @@ export function StonksScreen() {
   }
 
   return (
-    <AppFrame {...pull}>
+    <AppFrame {...pull} sources={snapshot?.sources}>
       {view.phase === 'ready' && view.refreshError !== null && (
         <RefreshFailedStrip
           what="the stonks board"

@@ -10,6 +10,10 @@ export type Coverage = {
   unverifiedPairings: number
 }
 
+/** Who supplied market data. Rows say `mixed` when both did (CoinGecko/GeckoTerminal values preferred). */
+export type DataSource = 'coingecko' | 'dexscreener'
+export type RowSource = DataSource | 'mixed'
+
 export type Envelope<T> = {
   /** Opaque; changes only when content changes. */
   snapshotId: string
@@ -18,6 +22,8 @@ export type Envelope<T> = {
   /** ISO 8601 UTC — OLDEST source observation in the payload; `null` when the age is unknown. */
   observedFrom: string | null
   coverage: Coverage
+  /** Suppliers whose data is in the payload. Absent on snapshots from older proxies: treat as CoinGecko. */
+  sources?: DataSource[]
   data: T
 }
 
@@ -79,6 +85,10 @@ export type StonkDetailPayload = {
     holders: number | null
     marketCap: number | null
     sparkline7d: number[]
+    /** Who supplied this coin's figures. Absent on older snapshots. */
+    source?: RowSource
+    /** DexScreener page of the coin's main pair; present only when DexScreener supplied data. */
+    dexscreenerUrl?: string | null
   }[]
 }
 
@@ -97,6 +107,10 @@ export type TokenizedStock = {
   volume24h: number | null
   /** CoinGecko asset-wide hourly 7d series (D3). */
   sparkline7d: number[]
+  /** Who supplied this row's market figures. Absent on older snapshots. */
+  source?: RowSource
+  /** DexScreener page of the token's main pair; present only when DexScreener supplied data. */
+  dexscreenerUrl?: string | null
 }
 
 export type TokenizedStocksPayload = {

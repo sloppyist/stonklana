@@ -5,6 +5,7 @@ import { colors, mono, percent, ui, UNAVAILABLE, usd } from '@/constants/theme'
 import { useTokenizedStocks } from '@/features/snapshot/hooks'
 import type { TokenizedStock } from '@/features/snapshot/types'
 import { AppFrame } from './app-frame'
+import { DexScreenerLink } from './data-sources'
 import { AssetLogo } from './asset-logo'
 import { ExternalLink, linkTarget } from './external-link'
 import { EmptyState, ErrorState, Provenance, RefreshFailedStrip, SkeletonRows, useSnapshotView } from './snapshot-state'
@@ -67,7 +68,7 @@ export function StocksScreen() {
   }
 
   return (
-    <AppFrame {...pull}>
+    <AppFrame {...pull} sources={snapshot?.sources}>
       {view.phase === 'ready' && view.refreshError !== null && (
         <RefreshFailedStrip
           what="the tokenized stocks"
@@ -210,7 +211,14 @@ export function StocksScreen() {
               )}
             </View>
             {visible.map((token) => (
-              <TokenRow key={token.mint} token={token} compact={compact} />
+              <View key={token.mint}>
+                <TokenRow token={token} compact={compact} />
+                <DexScreenerLink
+                  url={token.dexscreenerUrl}
+                  source={token.source}
+                  name={`${token.token.name} ${token.token.symbol}`}
+                />
+              </View>
             ))}
             {loading && <SkeletonRows rowHeight={compact ? TOKEN_ROW_COMPACT : TOKEN_ROW} compact={compact} />}
             {payload && !visible.length && (

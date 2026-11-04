@@ -101,3 +101,44 @@ describe('null passthrough', () => {
     expect(snapshotEndpoints.stonkDetail.parse(source).data.priceWrapper).toBeNull()
   })
 })
+
+describe('optional DexScreener fields', () => {
+  it('parses old snapshots (no sources, no row source) unchanged and new ones with the optional fields', async () => {
+    const old = await raw('/v1/tokenized-stocks')
+    const parsed = snapshotEndpoints.tokenizedStocks.parse(old)
+    expect(parsed.sources).toBeUndefined()
+    expect(parsed.data.tokens[0]).not.toHaveProperty('source')
+
+    const next = structuredClone(old)
+    next.sources = ['coingecko', 'dexscreener']
+    next.data.tokens[0].source = 'mixed'
+    next.data.tokens[0].dexscreenerUrl = 'https://dexscreener.com/solana/abc'
+    next.data.tokens[1].source = 'dexscreener'
+    next.data.tokens[1].dexscreenerUrl = null
+    const withSources = snapshotEndpoints.tokenizedStocks.parse(next)
+    expect(withSources.sources).toEqual(['coingecko', 'dexscreener'])
+    expect(withSources.data.tokens[0]).toMatchObject({
+      source: 'mixed',
+      dexscreenerUrl: 'https://dexscreener.com/solana/abc',
+    })
+    expect(withSources.data.tokens[1].dexscreenerUrl).toBeNull()
+
+    const detail = await raw('/v1/stonks/nvidia')
+    detail.data.coins[0].source = 'dexscreener'
+    detail.data.coins[0].dexscreenerUrl = 'https://dexscreener.com/solana/def'
+    expect(snapshotEndpoints.stonkDetail.parse(detail).data.coins[0]).toMatchObject({ source: 'dexscreener' })
+  })
+
+  it('rejects malformed values for them', async () => {
+    const good = await raw('/v1/tokenized-stocks')
+    const bad = (mutate: (copy: Json) => void) => {
+      const copy = structuredClone(good)
+      mutate(copy)
+      return () => snapshotEndpoints.tokenizedStocks.parse(copy)
+    }
+    expect(bad((c) => (c.sources = ['birdeye']))).toThrow(/sources\[0\]/)
+    expect(bad((c) => (c.sources = 'dexscreener'))).toThrow(/sources/)
+    expect(bad((c) => (c.data.tokens[0].source = 'binance'))).toThrow(/tokens\[0\]\.source/)
+    expect(bad((c) => (c.data.tokens[0].dexscreenerUrl = 5))).toThrow(/dexscreenerUrl/)
+  })
+})
