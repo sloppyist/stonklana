@@ -26,11 +26,12 @@ pnpm web
 
 ## Swaps
 
-| Variable                           | Effect                                                                                                                       |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `EXPO_PUBLIC_SWAP_BASE_URL`        | Proxy origin for `/v1/swap/*`. Defaults to `EXPO_PUBLIC_SNAPSHOT_BASE_URL`. With neither, Buy buttons are hidden.            |
-| `EXPO_PUBLIC_JUP_REFERRAL_ACCOUNT` | Jupiter referral account that receives the integrator fee. **Unset: swaps work and no Stonklana fee is requested or shown.** |
-| `EXPO_PUBLIC_JUP_FEE_BPS`          | Fee in basis points, default `50` (0.5%). Clamped to 50..100 in code. Ignored without a referral account.                    |
+| Variable                           | Effect                                                                                                                                                                                                                                    |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `EXPO_PUBLIC_SWAP_BASE_URL`        | Proxy origin for `/v1/swap/*`. Defaults to `EXPO_PUBLIC_SNAPSHOT_BASE_URL`. With neither, Buy buttons are hidden.                                                                                                                         |
+| `EXPO_PUBLIC_SWAP_FEE_MODE`        | `match` (default): never worse than jup.ag, we keep the fee Jupiter would charge when our route is at least as good. `referral`: Jupiter referral fee. `none`: no Stonklana fee. Needs `SWAP_FEE_ACCOUNTS` on the proxy to earn anything. |
+| `EXPO_PUBLIC_JUP_REFERRAL_ACCOUNT` | `referral` mode only: Jupiter referral account that receives the integrator fee. Unset: no Stonklana fee is requested or shown.                                                                                                           |
+| `EXPO_PUBLIC_JUP_FEE_BPS`          | Fee in basis points, default `50` (0.5%). Clamped to 50..100 in code. Ignored outside `referral` mode.                                                                                                                                    |
 
 The Jupiter API key lives only in the proxy (`JUPITER_API_KEY`, see `proxy/README.md`). Design and owner setup steps: `docs/superpowers/specs/2026-11-04-stonklana-swaps-design.md`.
 

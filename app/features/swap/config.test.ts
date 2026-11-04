@@ -6,6 +6,7 @@ const REF = 'GsbwXfJraMomNxBcjK9jJ3YuPBQTd7pTvbwEfJvvZoP1'
 describe('resolveSwapConfig', () => {
   it('requests no fee when no referral account is set, and defaults to the snapshot proxy', () => {
     expect(resolveSwapConfig({ snapshotBaseUrl: 'http://localhost:8787/' })).toEqual({
+      feeMode: 'match',
       baseUrl: 'http://localhost:8787',
       referralAccount: null,
       feeBps: FEE_BPS_DEFAULT,
@@ -20,6 +21,12 @@ describe('resolveSwapConfig', () => {
     expect(resolveSwapConfig({ feeBps: '75' }).feeBps).toBe(75)
     expect(resolveSwapConfig({ feeBps: '255' }).feeBps).toBe(100)
     expect(resolveSwapConfig({ feeBps: 'abc' }).feeBps).toBe(50)
+  })
+  it('defaults to fee mode match and accepts match|referral|none (any case), ignoring anything else', () => {
+    expect(resolveSwapConfig({}).feeMode).toBe('match')
+    expect(resolveSwapConfig({ feeMode: ' Referral ' }).feeMode).toBe('referral')
+    expect(resolveSwapConfig({ feeMode: 'none' }).feeMode).toBe('none')
+    expect(resolveSwapConfig({ feeMode: 'free' }).feeMode).toBe('match')
   })
   it('lets EXPO_PUBLIC_SWAP_BASE_URL override the snapshot origin; neither means swaps are off', () => {
     expect(resolveSwapConfig({ swapBaseUrl: 'https://swap.example', snapshotBaseUrl: 'http://x' }).baseUrl).toBe(

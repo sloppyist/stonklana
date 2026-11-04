@@ -9,7 +9,7 @@ const BONK = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'
 const REF = 'GsbwXfJraMomNxBcjK9jJ3YuPBQTd7pTvbwEfJvvZoP1'
 const TAKER = '9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM'
 const target = { mint: BONK, symbol: 'BONK', name: 'Bonk', liquidityUsd: 2_000_000 }
-const cfg: SwapConfig = { baseUrl: 'http://proxy', referralAccount: null, feeBps: 50 }
+const cfg: SwapConfig = { baseUrl: 'http://proxy', feeMode: 'none', referralAccount: null, feeBps: 50 }
 const TIMEOUT = { timeout: 4000 }
 
 const wallet = vi.hoisted(() => ({
@@ -69,10 +69,25 @@ describe('SwapSheet without a wallet', () => {
   })
 
   it('shows the app fee in bps and in output units when a referral account is configured', async () => {
-    await open(makeApi({ feeBps: 60 }), { ...cfg, referralAccount: REF })
+    await open(makeApi({ feeBps: 60 }), { ...cfg, feeMode: 'referral', referralAccount: REF })
     await typeAmount()
     await waitFor(() => expect(screen.getByLabelText('Swap quote')).toBeTruthy(), TIMEOUT)
     expect(screen.getByText(/50 bps · 0\.50% \(≈ [\d,.]+ BONK\)/)).toBeTruthy()
+  })
+
+  it('in fee mode match shows one honest fee line from the path that priced the quote', async () => {
+    const api = makeApi()
+    api.order.mockImplementation(async () => ({
+      ...orderWith({}, null),
+      landing: 'rpc' as const,
+      route: { path: 'build' as const, reason: 'build-better', jupiterFeeBps: 10, appFeeBps: 10 },
+    }))
+    await open(api, { ...cfg, feeMode: 'match', referralAccount: REF })
+    await typeAmount()
+    await waitFor(() => expect(screen.getByLabelText('Swap quote')).toBeTruthy(), TIMEOUT)
+    expect(screen.getByText('Fee')).toBeTruthy()
+    expect(screen.getByText('0.10% (same as Jupiter; Stonklana keeps it)')).toBeTruthy()
+    expect(screen.queryByText('Stonklana fee')).toBeNull()
   })
 
   it('is honest when swaps are not configured in the build', async () => {
@@ -125,7 +140,11 @@ describe('swap flow with a connected wallet', () => {
     await waitFor(() => expect(screen.getByText('Swap confirmed')).toBeTruthy(), TIMEOUT)
     expect(api.order.mock.calls.at(-1)![0]).toMatchObject({ taker: TAKER })
     expect(w.signTransaction).toHaveBeenCalledOnce()
-    expect(api.execute).toHaveBeenCalledWith({ signedTransaction: 'AQID', requestId: expect.any(String) })
+    expect(api.execute).toHaveBeenCalledWith({
+      signedTransaction: 'AQID',
+      requestId: expect.any(String),
+      via: 'execute',
+    })
     expect(screen.getByLabelText('View transaction on Solscan')).toBeTruthy()
   })
 

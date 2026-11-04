@@ -1,3 +1,10 @@
+import {
+  assembleBuildTransaction,
+  parseBuildPlan,
+  unitLimitFromSimulation,
+  usesOnlyAllowedPrograms,
+  type BuildPlan,
+} from './build-tx'
 import { FEE_BPS_MAX, FEE_BPS_MIN, type SwapConfig } from './config'
 
 /** Jupiter Swap V2 (`/order` + `/execute`) through the Stonklana proxy, which holds the API key. */
@@ -62,6 +69,19 @@ export type Order = {
   transaction: string | null
   /** Set when Jupiter could not build the transaction. */
   errorMessage: string | null
+  /** Fee mode `match` only: which path priced this order (for display and debugging). */
+  route: RouteInfo | null
+  /** How the signed transaction is landed: Jupiter `/execute`, or our RPC (`/build` transactions). */
+  landing: 'execute' | 'rpc'
+}
+
+export type RouteInfo = {
+  path: 'order' | 'build'
+  reason: string
+  /** Jupiter's own fee for this pair, in bps, when it reported one. */
+  jupiterFeeBps: number | null
+  /** What Stonklana charges on this order, in bps (0 on the `order` path). */
+  appFeeBps: number
 }
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null)
@@ -117,10 +137,15 @@ export function parseOrder(json: unknown): Order {
       (o.errorCode !== undefined && !str(o.transaction) && o.taker
         ? `Jupiter could not build this swap (code ${String(o.errorCode)}).`
         : null),
+    route: null,
+    landing: 'execute',
   }
 }
 
-export type ExecuteResult = { ok: true; signature: string } | { ok: false; signature: string | null; message: string }
+export type ExecuteResult =
+  | { ok: true; signature: string }
+  /** `maybeLanded`: the outcome is unknown (never retry); absent/false = known not to have gone through. */
+  | { ok: false; signature: string | null; message: string; maybeLanded?: boolean }
 
 /** `/execute` answers `{status: "Success" | "Failed", signature, code, error?}`; anything else is treated as failed. */
 export function parseExecute(json: unknown): ExecuteResult {
@@ -136,7 +161,139 @@ export type SwapApi = {
   order(request: OrderRequest, signal?: AbortSignal): Promise<Order>
   /** SPL / Token-2022 mint decimals, read server-side. */
   decimals(mint: string): Promise<number>
-  execute(input: { signedTransaction: string; requestId: string }): Promise<ExecuteResult>
+  execute(input: { signedTransaction: string; requestId: string; via?: Order['landing'] }): Promise<ExecuteResult>
+}
+
+const POLL_MS = 2_000
+export const LAND_TIMEOUT_MS = 90_000
+const sleepFor = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
+type Wire = { fetch: typeof fetch; sleep: (ms: number) => Promise<void>; now: () => number }
+
+/** Query for `GET /v1/swap/route` (fee mode match): same as `/order` but never any referral params. */
+export function buildRouteQuery(request: OrderRequest): string {
+  return buildOrderQuery(request, { referralAccount: null, feeBps: FEE_BPS_MIN })
+}
+
+const percent = (bps: number) => `${(bps / 100).toFixed(2)}%`
+
+/** The fee line for fee mode match, from the path that priced the order. */
+export function matchFeeLabel(route: RouteInfo | null): string {
+  if (!route || route.jupiterFeeBps === null) return 'Jupiter’s standard fee'
+  if (route.jupiterFeeBps === 0) return 'None'
+  return route.path === 'build'
+    ? `${percent(route.appFeeBps)} (same as Jupiter; Stonklana keeps it)`
+    : `${percent(route.jupiterFeeBps)} (Jupiter’s standard fee)`
+}
+
+type RouteBody = {
+  path: 'order' | 'build'
+  reason: string
+  feeBps: number | null
+  order: Record<string, unknown>
+  build: null | {
+    feeBps: number
+    feeMint: string
+    outAmount: string
+    otherAmountThreshold: string | null
+    slippageBps: number | null
+    plan: Record<string, unknown> | null
+  }
+}
+
+const jupiterOnly = (order: Order, route: RouteInfo): Order => ({ ...order, route })
+
+/**
+ * Turns the proxy's `/route` answer into an Order. For the `build` path with a taker, the unsigned v0
+ * transaction is assembled here; if anything about it looks wrong (unexpected program, simulation
+ * fails, unreadable response) the same answer's `/order` transaction is used instead, so a bad
+ * build can never cost the user more than path A.
+ */
+export async function orderFromRoute(
+  body: RouteBody,
+  taker: string | undefined,
+  simulate: (transaction: string) => Promise<number | null>,
+): Promise<Order> {
+  const a = parseOrder(body.order)
+  const base: RouteInfo = { path: 'order', reason: body.reason, jupiterFeeBps: body.feeBps, appFeeBps: 0 }
+  if (body.path !== 'build' || !body.build) return jupiterOnly(a, base)
+  const b = body.build
+  const merged = {
+    ...body.order,
+    outAmount: b.outAmount,
+    otherAmountThreshold: b.otherAmountThreshold ?? b.outAmount,
+    slippageBps: b.slippageBps ?? body.order.slippageBps,
+    feeBps: b.feeBps,
+    feeMint: b.feeMint,
+    platformFee: { feeBps: b.feeBps, feeMint: b.feeMint },
+    router: 'metis',
+    swapType: 'aggregator',
+    routePlan: [],
+    transaction: null,
+    errorCode: undefined,
+    errorMessage: undefined,
+  } as Record<string, unknown>
+  const build: RouteInfo = { path: 'build', reason: body.reason, jupiterFeeBps: body.feeBps, appFeeBps: b.feeBps }
+  if (!taker || !b.plan) return { ...parseOrder(merged), route: build, landing: 'rpc' }
+  try {
+    const plan: BuildPlan = parseBuildPlan(b.plan)
+    if (!usesOnlyAllowedPrograms(plan)) throw new Error('unexpected program')
+    // Same figures as the quote the user is looking at, from this fresh build.
+    const priced = {
+      ...merged,
+      outAmount: (b.plan as { outAmount?: unknown }).outAmount ?? b.outAmount,
+      otherAmountThreshold:
+        (b.plan as { otherAmountThreshold?: unknown }).otherAmountThreshold ?? merged.otherAmountThreshold,
+      routePlan: (b.plan as { routePlan?: unknown }).routePlan ?? [],
+      priceImpact: undefined,
+      priceImpactPct: (b.plan as { priceImpactPct?: unknown }).priceImpactPct,
+    }
+    const first = assembleBuildTransaction(plan, taker)
+    const units = await simulate(first.transaction)
+    if (units === null) throw new Error('simulation failed')
+    const sized = assembleBuildTransaction(plan, taker, unitLimitFromSimulation(units))
+    return { ...parseOrder({ ...priced, transaction: sized.transaction }), route: build, landing: 'rpc' }
+  } catch {
+    return jupiterOnly(a, { ...base, reason: 'build-unusable' })
+  }
+}
+
+async function landViaRpc(base: string, signedTransaction: string, wire: Wire): Promise<ExecuteResult> {
+  const sendRes = await wire.fetch(`${base}/v1/swap/send`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ signedTransaction }),
+  })
+  const sent = (await readJson(sendRes)) as { signature?: unknown; error?: unknown; preflight?: unknown } | null
+  if (!sendRes.ok) {
+    // 422 + preflight = the network refused it before broadcast; 429 = the proxy refused to forward it.
+    if ((sendRes.status === 422 && sent?.preflight === true) || sendRes.status === 429 || sendRes.status === 400) {
+      return { ok: false, signature: null, message: describeStatus(sendRes, sent), maybeLanded: false }
+    }
+    throw new SwapApiError(describeStatus(sendRes, sent), sendRes.status)
+  }
+  const signature = str(sent?.signature)
+  if (!signature) throw new SwapApiError('The network did not confirm receiving the transaction.', sendRes.status)
+  const deadline = wire.now() + LAND_TIMEOUT_MS
+  while (wire.now() < deadline) {
+    await wire.sleep(POLL_MS)
+    try {
+      const res = await wire.fetch(`${base}/v1/swap/status?signature=${encodeURIComponent(signature)}`)
+      const st = (await readJson(res)) as { status?: unknown } | null
+      if (res.ok && st?.status === 'confirmed') return { ok: true, signature }
+      if (res.ok && st?.status === 'failed') {
+        return { ok: false, signature, message: 'The swap failed on-chain. Nothing was swapped.', maybeLanded: false }
+      }
+    } catch {
+      // A flaky poll is not a verdict; keep waiting until the deadline.
+    }
+  }
+  return {
+    ok: false,
+    signature,
+    message: 'Not confirmed yet. The swap may still go through; check the transaction before trying again.',
+    maybeLanded: true,
+  }
 }
 
 async function readJson(res: Response): Promise<unknown> {
@@ -155,14 +312,41 @@ const describeStatus = (res: Response, body: unknown): string => {
 }
 
 export function createSwapApi(
-  config: Pick<SwapConfig, 'baseUrl' | 'referralAccount' | 'feeBps'>,
+  config: Pick<SwapConfig, 'baseUrl' | 'feeMode' | 'referralAccount' | 'feeBps'>,
   fetchImpl: typeof fetch = fetch,
+  timing: Partial<Pick<Wire, 'sleep' | 'now'>> = {},
 ): SwapApi {
   if (!config.baseUrl) throw new Error('Swaps are not configured in this build.')
   const base = config.baseUrl
+  const wire: Wire = { fetch: fetchImpl, sleep: timing.sleep ?? sleepFor, now: timing.now ?? Date.now }
+  // Only `referral` mode may send referral params; `none` and `match` never do.
+  const orderConfig = {
+    referralAccount: config.feeMode === 'referral' ? config.referralAccount : null,
+    feeBps: config.feeBps,
+  }
+  /** Compute units used by a simulated run of the transaction, or `null` when it would fail. */
+  const simulate = async (transaction: string): Promise<number | null> => {
+    const res = await fetchImpl(`${base}/v1/swap/simulate`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ transaction }),
+    })
+    const out = (await readJson(res)) as { ok?: unknown; unitsConsumed?: unknown } | null
+    return res.ok && out?.ok === true && typeof out.unitsConsumed === 'number' ? out.unitsConsumed : null
+  }
   return {
     async order(request, signal) {
-      const res = await fetchImpl(`${base}/v1/swap/order?${buildOrderQuery(request, config)}`, { signal })
+      if (config.feeMode === 'match') {
+        const res = await fetchImpl(`${base}/v1/swap/route?${buildRouteQuery(request)}`, { signal })
+        const body = await readJson(res)
+        if (!res.ok) throw new SwapApiError(describeStatus(res, body), res.status)
+        const route = body as RouteBody | null
+        if (!route || typeof route !== 'object' || typeof route.order !== 'object' || route.order === null) {
+          throw new SwapApiError('Unreadable quote', null)
+        }
+        return orderFromRoute(route, request.taker, simulate)
+      }
+      const res = await fetchImpl(`${base}/v1/swap/order?${buildOrderQuery(request, orderConfig)}`, { signal })
       const body = await readJson(res)
       if (!res.ok) throw new SwapApiError(describeStatus(res, body), res.status)
       return parseOrder(body)
@@ -177,10 +361,11 @@ export function createSwapApi(
       return decimals
     },
     async execute(input) {
+      if (input.via === 'rpc') return landViaRpc(base, input.signedTransaction, wire)
       const res = await fetchImpl(`${base}/v1/swap/execute`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(input),
+        body: JSON.stringify({ signedTransaction: input.signedTransaction, requestId: input.requestId }),
       })
       const body = await readJson(res)
       if (!res.ok && (body === null || typeof body !== 'object' || !('status' in body))) {
@@ -194,9 +379,9 @@ export function createSwapApi(
 /** The part of the displayed fee that is Stonklana's, in output-token base units (about; see the spec). */
 export function appFeeSummary(
   order: Pick<Order, 'feeBps' | 'feeMint' | 'feeAmount' | 'outputMint' | 'outAmount'>,
-  config: Pick<SwapConfig, 'referralAccount' | 'feeBps'>,
+  config: Pick<SwapConfig, 'feeMode' | 'referralAccount' | 'feeBps'>,
 ): { applied: boolean; bps: number; amountOut: bigint | null; exact: boolean } | null {
-  if (!config.referralAccount) return null
+  if (config.feeMode !== 'referral' || !config.referralAccount) return null
   const bps = Math.round(Math.min(FEE_BPS_MAX, Math.max(FEE_BPS_MIN, config.feeBps)))
   // Jupiter drops the integrator fee (but still returns the order) when the referral token account for
   // the fee mint is missing; the total rate then falls below ours.

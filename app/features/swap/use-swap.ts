@@ -34,7 +34,7 @@ export function useSwap({
 }: {
   target: SwapTarget
   api: SwapApi
-  config: Pick<SwapConfig, 'referralAccount' | 'feeBps'>
+  config: Pick<SwapConfig, 'feeMode' | 'referralAccount' | 'feeBps'>
   wallet: Pick<UseWalletReturn, 'account' | 'signTransaction'>
 }) {
   const [side, setSide] = useState<Side>('buy')
@@ -180,14 +180,18 @@ export function useSwap({
     }
     dispatch({ type: 'signed', signature: signatureFor(signed, taker) })
     try {
-      const result = await api.execute({ signedTransaction: Base64.fromUint8Array(signed), requestId: order.requestId })
+      const result = await api.execute({
+        signedTransaction: Base64.fromUint8Array(signed),
+        requestId: order.requestId,
+        via: order.landing,
+      })
       if (result.ok) dispatch({ type: 'confirmed', signature: result.signature })
       else
         dispatch({
           type: 'failed',
           message: result.message,
           signature: result.signature ?? signatureFor(signed, taker),
-          maybeLanded: false,
+          maybeLanded: result.maybeLanded ?? false,
         })
     } catch (e) {
       // The request may have reached Jupiter: never resubmit blindly (double-spend risk).

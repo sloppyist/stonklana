@@ -6,7 +6,7 @@ import { Action, Sheet } from '@/features/market/ui'
 import { useWallet } from '@/features/wallet/use-wallet'
 import { formatUnits } from './amounts'
 import { swapConfig, type SwapConfig } from './config'
-import { createSwapApi, type SwapApi } from './jupiter'
+import { createSwapApi, matchFeeLabel, type SwapApi } from './jupiter'
 import { PAY_TOKENS, type PayToken, type SwapTarget } from './tokens'
 import { useSwap } from './use-swap'
 
@@ -138,7 +138,8 @@ function SwapBody({
             appFee={appFee}
             outSymbol={outSymbol}
             outDecimals={swap.outDecimals}
-            configured={!!config.referralAccount}
+            configured={config.feeMode === 'referral' && !!config.referralAccount}
+            matchFee={config.feeMode === 'match' ? matchFeeLabel(quote.route) : null}
           />
         </View>
       )}
@@ -240,13 +241,16 @@ function FeeRows({
   outSymbol,
   outDecimals,
   configured,
+  matchFee,
 }: {
   quote: { feeBps: number | null }
   appFee: { applied: boolean; bps: number; amountOut: bigint | null; exact: boolean } | null
   outSymbol: string
   outDecimals: number
   configured: boolean
+  matchFee: string | null
 }) {
+  if (matchFee !== null) return <Row label="Fee" value={matchFee} />
   if (!configured || !appFee) {
     return <Row label="Stonklana fee" value="None" />
   }

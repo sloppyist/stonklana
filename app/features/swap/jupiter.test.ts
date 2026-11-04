@@ -68,22 +68,31 @@ describe('parseExecute', () => {
 describe('appFeeSummary', () => {
   const order = { feeBps: 52, feeMint: USDC_MINT, feeAmount: null, outputMint: USDC_MINT, outAmount: 9_900_000n }
   it('is null when no referral account is configured', () => {
-    expect(appFeeSummary(order, { referralAccount: null, feeBps: 50 })).toBeNull()
+    expect(appFeeSummary(order, { feeMode: 'referral', referralAccount: null, feeBps: 50 })).toBeNull()
   })
   it('estimates in output units, and uses Jupiter’s exact amount when it reports one in the output mint', () => {
-    expect(appFeeSummary(order, { referralAccount: REF, feeBps: 50 })).toEqual({
+    expect(appFeeSummary(order, { feeMode: 'referral', referralAccount: REF, feeBps: 50 })).toEqual({
       applied: true,
       bps: 50,
       amountOut: 49_748n,
       exact: false,
     })
-    expect(appFeeSummary({ ...order, feeAmount: 50_000n }, { referralAccount: REF, feeBps: 50 })).toMatchObject({
+    expect(
+      appFeeSummary({ ...order, feeAmount: 50_000n }, { feeMode: 'referral', referralAccount: REF, feeBps: 50 }),
+    ).toMatchObject({
       amountOut: 50_000n,
       exact: true,
     })
   })
+  it('is null outside referral mode even if an account is set', () => {
+    for (const feeMode of ['match', 'none'] as const) {
+      expect(appFeeSummary(order, { feeMode, referralAccount: REF, feeBps: 50 })).toBeNull()
+    }
+  })
   it('says the fee was not applied when Jupiter’s total rate is below ours (missing fee token account)', () => {
-    expect(appFeeSummary({ ...order, feeBps: 10 }, { referralAccount: REF, feeBps: 50 })).toMatchObject({
+    expect(
+      appFeeSummary({ ...order, feeBps: 10 }, { feeMode: 'referral', referralAccount: REF, feeBps: 50 }),
+    ).toMatchObject({
       applied: false,
     })
   })
@@ -97,7 +106,7 @@ describe('createSwapApi', () => {
         : new Response(JSON.stringify({ status: 'Success', signature: 'abc' })),
     )
     const api = createSwapApi(
-      { baseUrl: 'http://p', referralAccount: null, feeBps: 50 },
+      { baseUrl: 'http://p', feeMode: 'none', referralAccount: null, feeBps: 50 },
       fetchImpl as unknown as typeof fetch,
     )
     expect((await api.order(req)).outAmount).toBe(9_264_942n)
@@ -106,7 +115,7 @@ describe('createSwapApi', () => {
     const init = fetchImpl.mock.calls[1]![1] as unknown as RequestInit
     expect(init.method).toBe('POST')
     const failing = createSwapApi(
-      { baseUrl: 'http://p', referralAccount: null, feeBps: 50 },
+      { baseUrl: 'http://p', feeMode: 'none', referralAccount: null, feeBps: 50 },
       (async () =>
         new Response(JSON.stringify({ error: 'too many quote requests' }), { status: 429 })) as unknown as typeof fetch,
     )
