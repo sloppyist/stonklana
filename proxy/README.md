@@ -64,8 +64,11 @@ To point the app at it: `cd app && EXPO_PUBLIC_SNAPSHOT_BASE_URL=http://localhos
 | `JUPITER_BASE_URL` | `https://api.jup.ag/swap/v2` | Swap V2 base. Must be https (or loopback for tests). |
 | `SWAP_MAX_FEE_BPS` | `100` | Largest `referralFee` (integrator fee) the proxy forwards. Jupiter's own range is 50..255. |
 | `SWAP_ORDER_PER_MINUTE` / `SWAP_EXECUTE_PER_MINUTE` | `30` / `10` | Per-client rate limits on the swap routes. `SWAP_TRUST_FORWARDED_FOR=1` keys them on `X-Forwarded-For` behind a trusted reverse proxy. |
-| `SOLANA_RPC_URL` | `https://api.mainnet-beta.solana.com` | RPC the proxy uses for `GET /v1/swap/mint` (token decimals, cached). Use a keyed endpoint in production; browsers cannot call the public one. |
+| `SOLANA_RPC_URL` | `https://api.mainnet-beta.solana.com` | RPC the proxy uses for `GET /v1/swap/mint` (token decimals, cached) and, for `/build` swaps, `POST /v1/swap/simulate`, `POST /v1/swap/send` and `GET /v1/swap/status` (landing). Use a keyed endpoint in production; browsers cannot call the public one. |
 | `SWAP_ORDER_CACHE_MS` | `4000` | Quote-only `/order` calls (no `taker`) with identical parameters share one upstream call in this window. |
+| `SWAP_FEE_ACCOUNTS` | unset | Fee mode `match`: `MINT:TOKEN_ACCOUNT,...` token accounts (owned by the fee wallet) that collect our platform fee on `GET /v1/swap/route` when `/build` is used. The account's mint must be the swap's input or output mint. Unset = `/route` always answers with Jupiter's normal `/order` (we earn nothing, the user pays what jup.ag charges). Recommended: wSOL and USDC. |
+| `SWAP_QUOTE_TAKER` | built-in throwaway address | Taker used only to price `/build` for quote-only requests; never signs. |
+| `SWAP_STATUS_PER_MINUTE` | `90` | Per-client limit on `GET /v1/swap/status` (the app polls it while a `/build` swap confirms). |
 | `UNDERLYING_FEED` | `none` | `none`: `underlyingPrice: null`, `marketSession: 'unknown'`. `yahoo`: Yahoo chart price + Pyth Hermes keyless market hours. |
 
 ### `UNDERLYING_FEED=yahoo` is for private testing only

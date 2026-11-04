@@ -1,5 +1,6 @@
 import type { IncomingMessage } from 'node:http'
 import { errorMessage, silentLogger, type Logger } from './log.ts'
+import { buildQueryFor, composeRoute, parseFeeAccounts, planBuild, type FeeAccounts } from './swap-route.ts'
 
 /**
  * Jupiter Swap V2 passthrough (`/order` + `/execute`). The Jupiter API key lives here only; the app
@@ -20,6 +21,14 @@ export type SwapConfig = {
   timeoutMs: number
   /** Solana JSON-RPC used only to read a mint's decimals (browsers cannot call the public endpoint). */
   rpcUrl: string
+  /**
+   * Fee mode "match": token accounts (by mint) that collect our platform fee on `/build` swaps. Empty =
+   * the route endpoint never quotes `/build` and always answers with Jupiter's normal `/order`.
+   */
+  feeAccounts: FeeAccounts
+  /** Quote-only `/build` needs some taker; this address is only ever used to price, never to sign. */
+  quoteTaker: string
+  statusPerMinute: number
 }
 
 const num = (env: NodeJS.ProcessEnv, key: string, fallback: number): number => {
@@ -45,6 +54,9 @@ export function loadSwapConfig(env: NodeJS.ProcessEnv = process.env): SwapConfig
     trustForwardedFor: env.SWAP_TRUST_FORWARDED_FOR === '1',
     timeoutMs: num(env, 'SWAP_TIMEOUT_MS', 10_000),
     rpcUrl: env.SOLANA_RPC_URL?.trim() || 'https://api.mainnet-beta.solana.com',
+    feeAccounts: parseFeeAccounts(env.SWAP_FEE_ACCOUNTS),
+    quoteTaker: env.SWAP_QUOTE_TAKER?.trim() || 'E1UPn58B6iK4Aw6QWiRSVboTCchRoe9xVVaSnB43xKvj',
+    statusPerMinute: num(env, 'SWAP_STATUS_PER_MINUTE', 90),
   }
 }
 
@@ -56,6 +68,8 @@ const DIGITS = /^[1-9][0-9]{0,19}$/
 /** A v0 transaction is at most 1232 bytes = 1644 base64 characters; allow headroom, not a megabyte. */
 const MAX_SIGNED_TX_CHARS = 2_048
 const MAX_BODY_BYTES = 8_192
+const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/
+const SIGNATURE = /^[1-9A-HJ-NP-Za-km-z]{64,90}$/
 
 const fail = (status: number, error: string, headers?: Record<string, string>): SwapResult => ({
   status,
@@ -121,6 +135,21 @@ export function parseExecuteBody(raw: string): { signedTransaction: string; requ
   return { signedTransaction, requestId }
 }
 
+/** Body `{ [field]: base64 transaction }` for the RPC routes (`transaction` to simulate, `signedTransaction` to send). */
+export function parseTransactionBody(raw: string, field: 'transaction' | 'signedTransaction'): string | { tx: string } {
+  let body: unknown
+  try {
+    body = JSON.parse(raw)
+  } catch {
+    return 'body must be JSON'
+  }
+  const tx = (body as Record<string, unknown> | null)?.[field]
+  if (typeof tx !== 'string' || tx.length < 8 || tx.length > MAX_SIGNED_TX_CHARS || !BASE64.test(tx)) {
+    return `${field} must be a base64 transaction`
+  }
+  return { tx }
+}
+
 /** Fixed-window counter per key; small and good enough for a single process. */
 export class RateLimiter {
   private windows = new Map<string, { start: number; count: number }>()
@@ -165,6 +194,7 @@ export function createSwapHandler(
   const now = opts.now ?? Date.now
   const orderLimit = new RateLimiter(cfg.orderPerMinute, 60_000, now)
   const executeLimit = new RateLimiter(cfg.executePerMinute, 60_000, now)
+  const statusLimit = new RateLimiter(cfg.statusPerMinute, 60_000, now)
   const cache = new Map<string, { at: number; result: SwapResult }>()
   const decimalsCache = new Map<string, number>()
 
@@ -207,6 +237,61 @@ export function createSwapHandler(
     }
   }
 
+  async function rpc(method: string, params: unknown[]): Promise<{ result?: unknown; error?: { message?: string } } | null> {
+    try {
+      const res = await doFetch(cfg.rpcUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+        signal: AbortSignal.timeout(cfg.timeoutMs),
+      })
+      return (await res.json()) as { result?: unknown; error?: { message?: string } }
+    } catch (error) {
+      log.warn('swap.rpc_failed', { method, error: errorMessage(error) })
+      return null
+    }
+  }
+
+  /** Fee mode "match": quote A (`/order`), then B (`/build` with our fee = Jupiter's fee) and pick; see swap-route.ts. */
+  async function route(url: URL): Promise<SwapResult> {
+    const query = new URLSearchParams(url.searchParams)
+    query.delete('referralAccount')
+    query.delete('referralFee')
+    const params = buildOrderParams(query, cfg)
+    if (typeof params === 'string') return fail(400, params)
+    params.sort()
+    const taker = params.get('taker')
+    const shareable = !taker && cfg.orderCacheMs > 0
+    const cacheKey = `route?${params.toString()}`
+    const hit = shareable ? cache.get(cacheKey) : undefined
+    if (hit && now() - hit.at < cfg.orderCacheMs) return hit.result
+    const a = await upstream('GET', '/order', `?${params.toString()}`)
+    if (a.status !== 200) return a
+    const order: unknown = JSON.parse(a.body)
+    const swap = { inputMint: params.get('inputMint')!, outputMint: params.get('outputMint')! }
+    const plan = Object.keys(cfg.feeAccounts).length ? planBuild(order, swap, cfg.feeAccounts, cfg.maxFeeBps) : { reason: 'no-fee-account' as const }
+    let buildBody: unknown = null
+    if ('feeBps' in plan) {
+      const b = await upstream('GET', '/build', `?${buildQueryFor(params, taker ?? cfg.quoteTaker, plan).toString()}`)
+      if (b.status === 200) buildBody = JSON.parse(b.body)
+      else log.warn('swap.build_failed', { status: b.status })
+    }
+    const body = composeRoute({
+      order,
+      buildBody,
+      plan: 'feeBps' in plan ? plan : null,
+      skip: 'reason' in plan ? plan.reason : null,
+      includePlan: taker !== null,
+    })
+    const result: SwapResult = { status: 200, body: JSON.stringify(body), headers: { 'cache-control': 'no-store' } }
+    if (shareable) {
+      if (cache.size > 500) cache.clear()
+      cache.set(cacheKey, { at: now(), result })
+    }
+    log.info('swap.route', { path: body.path, reason: body.reason, feeBps: body.feeBps })
+    return result
+  }
+
   return {
     async handle(req, path, url) {
       if (path === '/v1/swap/order') {
@@ -227,6 +312,59 @@ export function createSwapHandler(
           cache.set(search, { at: now(), result })
         }
         return result
+      }
+      if (path === '/v1/swap/route') {
+        if (req.method !== 'GET') return fail(405, 'method not allowed', { allow: 'GET, OPTIONS' })
+        const wait = orderLimit.hit(clientKey(req))
+        if (wait) return fail(429, 'too many quote requests', { 'retry-after': String(wait) })
+        return route(url)
+      }
+      if (path === '/v1/swap/simulate') {
+        if (req.method !== 'POST') return fail(405, 'method not allowed', { allow: 'POST, OPTIONS' })
+        const wait = orderLimit.hit(clientKey(req))
+        if (wait) return fail(429, 'too many requests', { 'retry-after': String(wait) })
+        const raw = await readBody(req)
+        if (raw === null) return fail(413, 'body too large')
+        const parsed = parseTransactionBody(raw, 'transaction')
+        if (typeof parsed === 'string') return fail(400, parsed)
+        const res = await rpc('simulateTransaction', [
+          parsed.tx,
+          { encoding: 'base64', sigVerify: false, replaceRecentBlockhash: true, commitment: 'processed' },
+        ])
+        const value = (res?.result as { value?: { err?: unknown; unitsConsumed?: unknown } } | undefined)?.value
+        if (!value) return fail(502, 'could not simulate')
+        const units = typeof value.unitsConsumed === 'number' ? value.unitsConsumed : null
+        return { status: 200, body: JSON.stringify({ ok: value.err === null || value.err === undefined, unitsConsumed: units }), headers: { 'cache-control': 'no-store' } }
+      }
+      if (path === '/v1/swap/send') {
+        if (req.method !== 'POST') return fail(405, 'method not allowed', { allow: 'POST, OPTIONS' })
+        const wait = executeLimit.hit(clientKey(req))
+        if (wait) return fail(429, 'too many submissions', { 'retry-after': String(wait) })
+        const raw = await readBody(req)
+        if (raw === null) return fail(413, 'body too large')
+        const parsed = parseTransactionBody(raw, 'signedTransaction')
+        if (typeof parsed === 'string') return fail(400, parsed)
+        // Preflight on: a transaction that would fail is refused before it can cost the user a fee.
+        const res = await rpc('sendTransaction', [parsed.tx, { encoding: 'base64', skipPreflight: false, preflightCommitment: 'confirmed' }])
+        if (res === null) return fail(502, 'could not reach the network')
+        if (typeof res.result === 'string' && SIGNATURE.test(res.result)) {
+          return { status: 200, body: JSON.stringify({ signature: res.result }), headers: { 'cache-control': 'no-store' } }
+        }
+        // A definite RPC refusal (nothing was broadcast); 'preflight' tells the app it is safe to say so.
+        return { status: 422, body: JSON.stringify({ error: res.error?.message ?? 'The network rejected the transaction.', preflight: true }), headers: { 'cache-control': 'no-store' } }
+      }
+      if (path === '/v1/swap/status') {
+        if (req.method !== 'GET') return fail(405, 'method not allowed', { allow: 'GET, OPTIONS' })
+        const wait = statusLimit.hit(clientKey(req))
+        if (wait) return fail(429, 'too many requests', { 'retry-after': String(wait) })
+        const signature = url.searchParams.get('signature')
+        if (!signature || !SIGNATURE.test(signature)) return fail(400, 'signature must be a base58 signature')
+        const res = await rpc('getSignatureStatuses', [[signature], { searchTransactionHistory: false }])
+        const entry = (res?.result as { value?: ({ err?: unknown; confirmationStatus?: string } | null)[] } | undefined)?.value
+        if (!entry) return fail(502, 'could not read transaction status')
+        const st = entry[0]
+        const status = !st ? 'pending' : st.err ? 'failed' : st.confirmationStatus === 'processed' ? 'pending' : 'confirmed'
+        return { status: 200, body: JSON.stringify({ status, err: st?.err ?? null }), headers: { 'cache-control': 'no-store' } }
       }
       if (path === '/v1/swap/mint') {
         if (req.method !== 'GET') return fail(405, 'method not allowed', { allow: 'GET, OPTIONS' })
