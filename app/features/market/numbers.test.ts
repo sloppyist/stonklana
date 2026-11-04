@@ -21,7 +21,8 @@ describe('formatters', () => {
     expect(usd(Number.NaN)).toBe('Unavailable')
     expect(percent(null)).toBe('—')
     expect(percent(Number.NaN)).toBe('—')
-    expect(usd(0)).toBe('$0.000000')
+    expect(usd(0)).toBe('$0.00')
+    expect(usd(0.00128)).toBe('$0.001280')
     expect(percent(0)).toBe('+0.00%')
   })
 

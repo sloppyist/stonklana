@@ -247,7 +247,7 @@ function LeaderCard({ leader, compact, showOrbit }: { leader: StockEntry; compac
           <View>
             <Text style={s.leaderName}>{stock.name}</Text>
             <Text style={s.leaderSymbol}>
-              {stock.symbol} · {leader.pairCount} paired memes
+              {stock.symbol} · {leader.pairCount} paired {leader.pairCount === 1 ? 'meme' : 'memes'}
             </Text>
           </View>
         </View>
@@ -335,7 +335,10 @@ function StockRow({
             </Text>
             <Text style={s.stockSymbol}>
               {stock.stock.symbol}
-              <Text style={{ color: colors.dim, fontFamily: undefined }}> · {stock.pairCount} memes</Text>
+              <Text style={{ color: colors.dim, fontFamily: undefined }}>
+                {' '}
+                · {stock.pairCount} {stock.pairCount === 1 ? 'meme' : 'memes'}
+              </Text>
             </Text>
           </View>
         </View>

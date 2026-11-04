@@ -34,6 +34,7 @@ export const DASH = '—'
 
 export function usd(value: number | null | undefined) {
   if (value == null || !Number.isFinite(value)) return UNAVAILABLE
+  if (value === 0) return '$0.00'
   if (value >= 1e9) return `$${(value / 1e9).toFixed(2)}B`
   if (value >= 1e6) return `$${(value / 1e6).toFixed(1)}M`
   if (value >= 1e3) return `$${(value / 1e3).toFixed(1)}K`
