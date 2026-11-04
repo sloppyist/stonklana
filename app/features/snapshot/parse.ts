@@ -195,6 +195,7 @@ export function parseStonkDetailPayload(raw: unknown, path = 'data'): StonkDetai
         marketCap: metric(e.marketCap, `${p}.marketCap`),
         sparkline7d: series(e.sparkline7d, `${p}.sparkline7d`),
         ...optionalRowSource(e, p),
+        ...(e.mint !== undefined ? { mint: str(e.mint, `${p}.mint`) } : {}),
       }
     }),
   }

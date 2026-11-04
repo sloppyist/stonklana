@@ -126,7 +126,12 @@ describe('optional DexScreener fields', () => {
     const detail = await raw('/v1/stonks/nvidia')
     detail.data.coins[0].source = 'dexscreener'
     detail.data.coins[0].dexscreenerUrl = 'https://dexscreener.com/solana/def'
-    expect(snapshotEndpoints.stonkDetail.parse(detail).data.coins[0]).toMatchObject({ source: 'dexscreener' })
+    detail.data.coins[0].mint = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'
+    expect(snapshotEndpoints.stonkDetail.parse(detail).data.coins[0]).toMatchObject({
+      source: 'dexscreener',
+      mint: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263',
+    })
+    expect(snapshotEndpoints.stonkDetail.parse(await raw('/v1/stonks/nvidia')).data.coins[0].mint).toBeUndefined()
   })
 
   it('rejects malformed values for them', async () => {
