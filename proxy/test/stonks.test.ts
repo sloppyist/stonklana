@@ -137,6 +137,7 @@ describe('the Stonks list and detail snapshots', () => {
     expect(detail.totalPaired).toBe(2)
     const c1 = detail.coins.find((c) => c.coin.slug === m1)!
     const c2 = detail.coins.find((c) => c.coin.slug === m2)!
+    expect(c1.mint).toBe(m1)
     expect(c1).toMatchObject({ price: 0.5, change24h: 12.5, volume24h: 9_000, liquidity: 30_000, marketCap: 2_000_000, holders: null })
     // Null handling: unknown market cap stays null (never FDV), a quote-side coin has no 24h change, holders are null.
     expect(c2).toMatchObject({ marketCap: null, change24h: null, holders: null })

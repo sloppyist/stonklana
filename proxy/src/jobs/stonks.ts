@@ -213,6 +213,7 @@ export async function buildStonks(deps: StonksDeps): Promise<BuiltStonks | null>
         holders: null,
         marketCap,
         sparkline7d: closes && closes.length >= 2 ? (price !== null ? [...closes, price] : closes) : [],
+        mint: p.entry.mint,
         ...(source ? { source } : {}),
         ...(dexscreenerUrl ? { dexscreenerUrl } : {}),
       }

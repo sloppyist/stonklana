@@ -83,6 +83,8 @@ export type StonkDetailPayload = {
     source?: RowSource
     /** Optional: DexScreener page of the coin's main pair. */
     dexscreenerUrl?: string | null
+    /** Optional (added with swaps): the coin's SPL mint, so the app can offer Buy. */
+    mint?: string
   }[]
 }
 
