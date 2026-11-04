@@ -1,11 +1,6 @@
 import type { SolanaClusterId } from '@wallet-ui/core'
 import { createWalletUiConfig, useConnect, useWalletUi, WalletUi } from '@wallet-ui/react'
-import {
-  useSignIn,
-  useSignMessage,
-  useSignTransaction,
-  useWalletAccountTransactionSendingSigner,
-} from '@solana/react'
+import { useSignIn, useSignMessage, useSignTransaction, useWalletAccountTransactionSendingSigner } from '@solana/react'
 import {
   appendTransactionMessageInstructions,
   createTransactionMessage,
@@ -606,8 +601,7 @@ function ConnectedBridgeCore({
   signIn,
   signMessages,
   signTransaction,
-}: ConnectedBridgeProps &
-  Pick<UseWalletReturn, 'sendTransactions' | 'signIn' | 'signMessages' | 'signTransaction'>) {
+}: ConnectedBridgeProps & Pick<UseWalletReturn, 'sendTransactions' | 'signIn' | 'signMessages' | 'signTransaction'>) {
   // Fulfill a sign-in that was requested while the disconnected contract
   // was being vended. Runs on EVERY commit, not just mount: the context
   // still serves the disconnected signIn for the commit between "account

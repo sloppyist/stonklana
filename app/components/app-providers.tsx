@@ -4,6 +4,9 @@ import { AppState, Platform } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { installNativeQueryLifecycle } from '@/features/snapshot/polling'
 import { snapshotRetry } from '@/features/snapshot/transport'
+import { SwapHost } from '@/features/swap/swap-host'
+import { WalletProvider } from '@/features/wallet/wallet-provider'
+import { AppConfig } from '@/constants/app-config'
 
 /** Spec §5.3: 60s staleTime, one retry. Polling is configured per screen (features/snapshot/polling.ts). */
 function createQueryClient() {
@@ -19,7 +22,12 @@ export function AppProviders({ children }: PropsWithChildren) {
   }, [])
   return (
     <QueryClientProvider client={queryClient}>
-      <SafeAreaProvider>{children}</SafeAreaProvider>
+      <SafeAreaProvider>
+        {/* Mounting the provider connects nothing and signs nothing: wallet UI opens only from a user press. */}
+        <WalletProvider cluster={AppConfig.networks[0]} identity={AppConfig.identity}>
+          <SwapHost>{children}</SwapHost>
+        </WalletProvider>
+      </SafeAreaProvider>
     </QueryClientProvider>
   )
 }

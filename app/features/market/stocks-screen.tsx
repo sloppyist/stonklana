@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { isGain, matchesQuery, sortNullsLast } from '@/features/market/numbers'
 import { colors, mono, percent, ui, UNAVAILABLE, usd } from '@/constants/theme'
 import { useTokenizedStocks } from '@/features/snapshot/hooks'
+import { BUY_ROW_HEIGHT, BuyButton } from '@/features/swap/swap-host'
 import type { TokenizedStock } from '@/features/snapshot/types'
 import { AppFrame } from './app-frame'
 import { AssetLogo } from './asset-logo'
@@ -13,8 +14,9 @@ import { Change, Chips, EmptyResults, Icon, Metric, SearchField, Sheet, SolanaMa
 import { useViewportWidth } from './use-viewport-width'
 
 /** Real rendered row heights (incl. the 1px top border), so skeletons do not reflow into data. */
-const TOKEN_ROW = 79
-const TOKEN_ROW_COMPACT = 103
+// Every wrapper row carries a Buy row when swaps are configured (BUY_ROW_HEIGHT is 0 otherwise).
+const TOKEN_ROW = 79 + BUY_ROW_HEIGHT
+const TOKEN_ROW_COMPACT = 103 + BUY_ROW_HEIGHT
 
 /** Solana-scoped total; states how many wrappers contributed when the volume source is incomplete. */
 function volumeNote(coverage: { tokensWithData: number; tokensTotal: number } | undefined, partial: boolean) {
@@ -305,46 +307,49 @@ function Spotlight({
 function TokenRow({ token, compact }: { token: TokenizedStock; compact: boolean }) {
   const [hovered, setHovered] = useState(false)
   return (
-    <ExternalLink
-      url={token.token.coingeckoUrl}
-      label={`View ${token.token.name} ${token.token.symbol} on CoinGecko`}
-      onHoverIn={() => setHovered(true)}
-      onHoverOut={() => setHovered(false)}
-      style={({ pressed }) => [s.tokenRow, (hovered || pressed) && { backgroundColor: '#20271C' }]}
-    >
-      <View style={[ui.row, { flex: 1, gap: compact ? 10 : 14, minWidth: 0 }]}>
-        <AssetLogo asset={token.token} size={compact ? 36 : 42} />
-        <View style={{ gap: 5, flexShrink: 1 }}>
-          <Text numberOfLines={1} style={s.tokenName}>
-            {token.token.name}
-          </Text>
-          <View style={[ui.row, { gap: 7, flexWrap: 'wrap' }]}>
-            <Text style={s.symbol}>{token.token.symbol}</Text>
-            <Text style={s.issuer}>{token.issuer}</Text>
+    <View style={s.tokenWrap}>
+      <ExternalLink
+        url={token.token.coingeckoUrl}
+        label={`View ${token.token.name} ${token.token.symbol} on CoinGecko`}
+        onHoverIn={() => setHovered(true)}
+        onHoverOut={() => setHovered(false)}
+        style={({ pressed }) => [s.tokenRow, (hovered || pressed) && { backgroundColor: '#20271C' }]}
+      >
+        <View style={[ui.row, { flex: 1, gap: compact ? 10 : 14, minWidth: 0 }]}>
+          <AssetLogo asset={token.token} size={compact ? 36 : 42} />
+          <View style={{ gap: 5, flexShrink: 1 }}>
+            <Text numberOfLines={1} style={s.tokenName}>
+              {token.token.name}
+            </Text>
+            <View style={[ui.row, { gap: 7, flexWrap: 'wrap' }]}>
+              <Text style={s.symbol}>{token.token.symbol}</Text>
+              <Text style={s.issuer}>{token.issuer}</Text>
+            </View>
           </View>
         </View>
-      </View>
-      <View style={[s.priceColumn, { alignItems: 'flex-end', gap: 6 }]}>
-        <Text style={s.number}>{usd(token.price)}</Text>
-        <Change value={token.change24h} small />
-        {compact && <Deviation token={token} align="flex-end" />}
-      </View>
-      {!compact && (
-        <>
-          <Text style={[s.number, s.column]}>{usd(token.volume24h)}</Text>
-          <Text style={[s.number, s.column]}>{usd(token.marketCap)}</Text>
-          <View style={s.deviationColumn}>
-            <Deviation token={token} align="flex-end" />
-          </View>
-          <View style={{ width: 100, marginLeft: 20 }}>
-            <Sparkline data={token.sparkline7d} positive={isGain(token.change24h)} height={33} />
-          </View>
-          <View style={{ width: 34, alignItems: 'flex-end' }}>
-            {linkTarget(token.token.coingeckoUrl) && <Icon name="external" size={13} />}
-          </View>
-        </>
-      )}
-    </ExternalLink>
+        <View style={[s.priceColumn, { alignItems: 'flex-end', gap: 6 }]}>
+          <Text style={s.number}>{usd(token.price)}</Text>
+          <Change value={token.change24h} small />
+          {compact && <Deviation token={token} align="flex-end" />}
+        </View>
+        {!compact && (
+          <>
+            <Text style={[s.number, s.column]}>{usd(token.volume24h)}</Text>
+            <Text style={[s.number, s.column]}>{usd(token.marketCap)}</Text>
+            <View style={s.deviationColumn}>
+              <Deviation token={token} align="flex-end" />
+            </View>
+            <View style={{ width: 100, marginLeft: 20 }}>
+              <Sparkline data={token.sparkline7d} positive={isGain(token.change24h)} height={33} />
+            </View>
+            <View style={{ width: 34, alignItems: 'flex-end' }}>
+              {linkTarget(token.token.coingeckoUrl) && <Icon name="external" size={13} />}
+            </View>
+          </>
+        )}
+      </ExternalLink>
+      <BuyButton row label="Buy" target={{ mint: token.mint, symbol: token.token.symbol, name: token.token.name }} />
+    </View>
   )
 }
 
@@ -432,13 +437,12 @@ const s = StyleSheet.create({
     paddingVertical: 16,
     backgroundColor: '#151914',
   },
+  tokenWrap: { borderTopWidth: 1, borderTopColor: colors.border },
   tokenRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 18,
     paddingVertical: 18,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
   },
   tokenName: { color: colors.text, fontSize: 14, fontWeight: '600' },
   symbol: { color: colors.muted, fontSize: 10, fontFamily: mono },

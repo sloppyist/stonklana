@@ -1,0 +1,185 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import metis from './fixtures/order-sol-bonk-metis.json'
+import { parseOrder, type ExecuteResult, type Order, type SwapApi } from './jupiter'
+import { SwapSheet } from './swap-sheet'
+import type { SwapConfig } from './config'
+
+const BONK = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'
+const REF = 'GsbwXfJraMomNxBcjK9jJ3YuPBQTd7pTvbwEfJvvZoP1'
+const TAKER = '9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM'
+const target = { mint: BONK, symbol: 'BONK', name: 'Bonk', liquidityUsd: 2_000_000 }
+const cfg: SwapConfig = { baseUrl: 'http://proxy', referralAccount: null, feeBps: 50 }
+const TIMEOUT = { timeout: 4000 }
+
+const wallet = vi.hoisted(() => ({
+  current: undefined as unknown,
+}))
+vi.mock('@/features/wallet/use-wallet', () => ({ useWallet: () => wallet.current }))
+vi.mock('expo-web-browser', () => ({ openBrowserAsync: vi.fn() }))
+
+function makeWallet(connected: boolean) {
+  const w = {
+    account: connected ? { address: TAKER } : undefined,
+    connect: vi.fn(async () => ({ address: TAKER })),
+    signTransaction: vi.fn(async () => new Uint8Array([1, 2, 3])),
+  }
+  wallet.current = w
+  return w
+}
+
+function orderWith(patch: Record<string, unknown>, transaction: string | null = null): Order {
+  return parseOrder({ ...metis, ...patch, transaction })
+}
+
+function makeApi(opts: { impact?: number; feeBps?: number; execute?: () => Promise<ExecuteResult> } = {}) {
+  const impact = opts.impact ?? 0.01
+  const api = {
+    order: vi.fn(async (req: { taker?: string }) =>
+      orderWith({ priceImpact: impact, ...(opts.feeBps ? { feeBps: opts.feeBps } : {}) }, req.taker ? 'AQID' : null),
+    ),
+    decimals: vi.fn(async () => 5),
+    execute: vi.fn(opts.execute ?? (async () => ({ ok: true, signature: 'SigConfirmed1' }) as ExecuteResult)),
+  }
+  return api satisfies SwapApi
+}
+
+async function open(api: SwapApi, config: SwapConfig = cfg) {
+  await render(<SwapSheet target={target} onClose={() => {}} config={config} api={api} />)
+}
+const typeAmount = (v = '0.1') => fireEvent.changeText(screen.getByLabelText('Amount'), v)
+
+beforeEach(() => makeWallet(false))
+
+describe('SwapSheet without a wallet', () => {
+  it('shows a live quote with route, impact and no app fee, and never asks the wallet to do anything', async () => {
+    const w = makeWallet(false)
+    const api = makeApi()
+    await open(api)
+    await typeAmount()
+    await waitFor(() => expect(screen.getByLabelText('Swap quote')).toBeTruthy(), TIMEOUT)
+    expect(screen.getAllByText('3,069,427.5 BONK').length).toBeGreaterThan(0)
+    expect(screen.getByText('Stonklana fee')).toBeTruthy()
+    expect(screen.getByText('None')).toBeTruthy()
+    expect(screen.getByText('Connect wallet')).toBeTruthy()
+    expect(screen.queryByText('Buy BONK', { exact: true, hidden: false })).toBeTruthy() // title only
+    expect(api.order.mock.calls[0]![0]).not.toHaveProperty('taker')
+    expect(w.connect).not.toHaveBeenCalled()
+    expect(w.signTransaction).not.toHaveBeenCalled()
+  })
+
+  it('shows the app fee in bps and in output units when a referral account is configured', async () => {
+    await open(makeApi({ feeBps: 60 }), { ...cfg, referralAccount: REF })
+    await typeAmount()
+    await waitFor(() => expect(screen.getByLabelText('Swap quote')).toBeTruthy(), TIMEOUT)
+    expect(screen.getByText(/50 bps · 0\.50% \(≈ [\d,.]+ BONK\)/)).toBeTruthy()
+  })
+
+  it('is honest when swaps are not configured in the build', async () => {
+    await open(makeApi(), { ...cfg, baseUrl: null })
+    expect(screen.getByText('Swaps are not available in this build.')).toBeTruthy()
+  })
+
+  it('shows the proxy’s reason when the quote fails', async () => {
+    const api = makeApi()
+    api.order.mockRejectedValueOnce(new Error('Failed to get quotes'))
+    await open(api)
+    await typeAmount()
+    await waitFor(() => expect(screen.getByText('Failed to get quotes')).toBeTruthy(), TIMEOUT)
+  })
+})
+
+describe('honesty gate in the sheet', () => {
+  it('requires an explicit acknowledgement above the warn threshold before Buy enables', async () => {
+    makeWallet(true)
+    await open(makeApi({ impact: -5 }))
+    await typeAmount()
+    await waitFor(() => expect(screen.getByText('Check this before you swap')).toBeTruthy(), TIMEOUT)
+    const buy = screen.getByRole('button', { name: 'Buy BONK' })
+    expect(buy.props.accessibilityState?.disabled ?? buy.props['aria-disabled']).toBeTruthy()
+    await fireEvent.press(screen.getByRole('checkbox'))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Buy BONK' }).props.accessibilityState?.disabled).toBeFalsy(),
+    )
+  })
+
+  it('hard-blocks a very lossy swap with no way to confirm', async () => {
+    makeWallet(true)
+    await open(makeApi({ impact: -12 }))
+    await typeAmount()
+    await waitFor(() => expect(screen.getByText('Swap blocked')).toBeTruthy(), TIMEOUT)
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Buy BONK' }).props.accessibilityState?.disabled).toBe(true)
+  })
+})
+
+describe('swap flow with a connected wallet', () => {
+  it('builds with the taker only on press, signs, submits, and shows confirmed with a Solscan link', async () => {
+    const w = makeWallet(true)
+    const api = makeApi()
+    await open(api)
+    await typeAmount()
+    await waitFor(() => expect(screen.getByLabelText('Swap quote')).toBeTruthy(), TIMEOUT)
+    expect(w.signTransaction).not.toHaveBeenCalled() // nothing signs on mount or on quote
+    await fireEvent.press(screen.getByRole('button', { name: 'Buy BONK' }))
+    await waitFor(() => expect(screen.getByText('Swap confirmed')).toBeTruthy(), TIMEOUT)
+    expect(api.order.mock.calls.at(-1)![0]).toMatchObject({ taker: TAKER })
+    expect(w.signTransaction).toHaveBeenCalledOnce()
+    expect(api.execute).toHaveBeenCalledWith({ signedTransaction: 'AQID', requestId: expect.any(String) })
+    expect(screen.getByLabelText('View transaction on Solscan')).toBeTruthy()
+  })
+
+  it('reports a failed execute with its reason and the Solscan link', async () => {
+    makeWallet(true)
+    const api = makeApi({
+      execute: async () => ({ ok: false, signature: 'SigFail1', message: 'Slippage tolerance exceeded' }),
+    })
+    await open(api)
+    await typeAmount()
+    await waitFor(() => expect(screen.getByLabelText('Swap quote')).toBeTruthy(), TIMEOUT)
+    await fireEvent.press(screen.getByRole('button', { name: 'Buy BONK' }))
+    await waitFor(() => expect(screen.getByText('Swap failed')).toBeTruthy(), TIMEOUT)
+    expect(screen.getByText('Slippage tolerance exceeded')).toBeTruthy()
+    expect(screen.getByLabelText('View transaction on Solscan')).toBeTruthy()
+  })
+
+  it('warns the swap may have landed (and does not retry) when submit loses the connection', async () => {
+    makeWallet(true)
+    const api = makeApi({ execute: async () => Promise.reject(new Error('Network request failed')) })
+    await open(api)
+    await typeAmount()
+    await waitFor(() => expect(screen.getByLabelText('Swap quote')).toBeTruthy(), TIMEOUT)
+    await fireEvent.press(screen.getByRole('button', { name: 'Buy BONK' }))
+    await waitFor(() => expect(screen.getByText(/may still have gone through/)).toBeTruthy(), TIMEOUT)
+    expect(api.execute).toHaveBeenCalledOnce()
+  })
+
+  it('returns to the quote with nothing sent when the wallet declines', async () => {
+    const w = makeWallet(true)
+    w.signTransaction.mockRejectedValueOnce(new Error('User rejected'))
+    const api = makeApi()
+    await open(api)
+    await typeAmount()
+    await waitFor(() => expect(screen.getByLabelText('Swap quote')).toBeTruthy(), TIMEOUT)
+    await fireEvent.press(screen.getByRole('button', { name: 'Buy BONK' }))
+    await waitFor(() => expect(screen.getByText(/Nothing was sent/)).toBeTruthy(), TIMEOUT)
+    expect(api.execute).not.toHaveBeenCalled()
+  })
+
+  it('asks for a fresh confirm when the price moved against the user while preparing', async () => {
+    makeWallet(true)
+    const api = makeApi()
+    api.order.mockImplementation(async (req: { taker?: string }) =>
+      orderWith(
+        req.taker ? { outAmount: '300000000000', otherAmountThreshold: '300000000000' } : {},
+        req.taker ? 'AQID' : null,
+      ),
+    )
+    await open(api)
+    await typeAmount()
+    await waitFor(() => expect(screen.getByLabelText('Swap quote')).toBeTruthy(), TIMEOUT)
+    await fireEvent.press(screen.getByRole('button', { name: 'Buy BONK' }))
+    await waitFor(() => expect(screen.getByText(/price moved/i)).toBeTruthy(), TIMEOUT)
+    expect(api.execute).not.toHaveBeenCalled()
+  })
+})

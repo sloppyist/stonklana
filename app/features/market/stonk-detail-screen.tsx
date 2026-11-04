@@ -4,6 +4,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { isGain, matchesQuery, sortNullsLast } from '@/features/market/numbers'
 import { colors, mono, ui, UNAVAILABLE, usd } from '@/constants/theme'
 import { useStonkDetail } from '@/features/snapshot/hooks'
+import { BuyButton } from '@/features/swap/swap-host'
+import { mintOf } from '@/features/swap/tokens'
 import { SnapshotNotFoundError } from '@/features/snapshot/transport'
 import type { AssetRef, StonkDetailPayload } from '@/features/snapshot/types'
 import { AppFrame } from './app-frame'
@@ -175,12 +177,26 @@ function StonkDetail({
             </Text>
           </View>
         </View>
-        {linkTarget(stock.coingeckoUrl) && (
-          <ExternalLink url={stock.coingeckoUrl} label={`View ${stock.name} stock on CoinGecko`} style={s.stockLink}>
-            <Text style={{ color: colors.text, fontSize: 12 }}>View stock on CoinGecko</Text>
-            <Icon name="external" size={15} color={colors.lime} />
-          </ExternalLink>
-        )}
+        <View style={[ui.row, { gap: 10, flexWrap: 'wrap' }]}>
+          <BuyButton
+            label={`Buy ${detail.priceWrapper?.token.symbol ?? ''}`.trim()}
+            target={
+              detail.priceWrapper
+                ? {
+                    mint: detail.priceWrapper.mint,
+                    symbol: detail.priceWrapper.token.symbol,
+                    name: detail.priceWrapper.token.name,
+                  }
+                : null
+            }
+          />
+          {linkTarget(stock.coingeckoUrl) && (
+            <ExternalLink url={stock.coingeckoUrl} label={`View ${stock.name} stock on CoinGecko`} style={s.stockLink}>
+              <Text style={{ color: colors.text, fontSize: 12 }}>View stock on CoinGecko</Text>
+              <Icon name="external" size={15} color={colors.lime} />
+            </ExternalLink>
+          )}
+        </View>
       </View>
       <View style={[s.overview, compact && { flexDirection: 'column' }]}>
         <View style={[s.chartCard, compact && { padding: 18 }]}>
@@ -317,58 +333,68 @@ function StonkDetail({
 
 function MemeRow({ coin, stock, compact }: { coin: Coin; stock: AssetRef; compact: boolean }) {
   const [hovered, setHovered] = useState(false)
+  const mint = mintOf(coin, coin.coin)
   return (
-    <ExternalLink
-      url={coin.coin.coingeckoUrl}
-      label={`View ${coin.coin.name} on CoinGecko`}
-      onHoverIn={() => setHovered(true)}
-      onHoverOut={() => setHovered(false)}
-      style={({ pressed }) => [s.memeRow, (hovered || pressed) && { backgroundColor: '#20271C' }]}
-    >
-      <View style={ui.row}>
-        <View style={[ui.row, { flex: 1, gap: compact ? 9 : 13, minWidth: 0 }]}>
-          <AssetLogo asset={coin.coin} size={compact ? 35 : 41} round />
-          <View style={{ flexShrink: 1, gap: 6 }}>
-            <Text numberOfLines={1} style={s.coinName}>
-              {coin.coin.name}
-            </Text>
-            <Text numberOfLines={1} style={s.pairLabel}>
-              {coin.coin.symbol}
-              <Text style={{ color: colors.lime }}> / {stock.symbol}</Text>
-            </Text>
+    <View style={s.memeWrap}>
+      <ExternalLink
+        url={coin.coin.coingeckoUrl}
+        label={`View ${coin.coin.name} on CoinGecko`}
+        onHoverIn={() => setHovered(true)}
+        onHoverOut={() => setHovered(false)}
+        style={({ pressed }) => [s.memeRow, (hovered || pressed) && { backgroundColor: '#20271C' }]}
+      >
+        <View style={ui.row}>
+          <View style={[ui.row, { flex: 1, gap: compact ? 9 : 13, minWidth: 0 }]}>
+            <AssetLogo asset={coin.coin} size={compact ? 35 : 41} round />
+            <View style={{ flexShrink: 1, gap: 6 }}>
+              <Text numberOfLines={1} style={s.coinName}>
+                {coin.coin.name}
+              </Text>
+              <Text numberOfLines={1} style={s.pairLabel}>
+                {coin.coin.symbol}
+                <Text style={{ color: colors.lime }}> / {stock.symbol}</Text>
+              </Text>
+            </View>
           </View>
+          <View style={[s.priceColumn, { alignItems: 'flex-end', gap: 6 }]}>
+            <Text style={s.number}>{usd(coin.price)}</Text>
+            <Change value={coin.change24h} small />
+          </View>
+          {!compact && (
+            <>
+              <Text style={[s.number, s.column]}>{usd(coin.volume24h)}</Text>
+              <Text style={[s.number, s.column]}>{usd(coin.liquidity)}</Text>
+              <View style={[s.column, { alignItems: 'flex-end', gap: 6 }]}>
+                <Text style={s.number}>{usd(coin.marketCap)}</Text>
+                <Text style={{ color: colors.dim, fontSize: 9 }}>{holdersLabel(coin.holders)}</Text>
+              </View>
+              <View style={{ width: 32, alignItems: 'flex-end' }}>
+                {linkTarget(coin.coin.coingeckoUrl) && <Icon name="external" size={13} />}
+              </View>
+            </>
+          )}
         </View>
-        <View style={[s.priceColumn, { alignItems: 'flex-end', gap: 6 }]}>
-          <Text style={s.number}>{usd(coin.price)}</Text>
-          <Change value={coin.change24h} small />
-        </View>
-        {!compact && (
-          <>
-            <Text style={[s.number, s.column]}>{usd(coin.volume24h)}</Text>
-            <Text style={[s.number, s.column]}>{usd(coin.liquidity)}</Text>
-            <View style={[s.column, { alignItems: 'flex-end', gap: 6 }]}>
-              <Text style={s.number}>{usd(coin.marketCap)}</Text>
-              <Text style={{ color: colors.dim, fontSize: 9 }}>{holdersLabel(coin.holders)}</Text>
-            </View>
-            <View style={{ width: 32, alignItems: 'flex-end' }}>
-              {linkTarget(coin.coin.coingeckoUrl) && <Icon name="external" size={13} />}
-            </View>
-          </>
+        {compact && (
+          <View style={s.mobileMetrics}>
+            <Text style={s.mobileMetricLabel}>
+              MCAP <Text style={s.mobileMetricValue}>{usd(coin.marketCap)}</Text>
+            </Text>
+            <Text style={s.mobileMetricLabel}>
+              LIQ <Text style={s.mobileMetricValue}>{usd(coin.liquidity)}</Text>
+            </Text>
+            <Text style={s.mobileMetricLabel}>{holdersLabel(coin.holders, true)}</Text>
+            {linkTarget(coin.coin.coingeckoUrl) && <Icon name="external" size={12} />}
+          </View>
         )}
-      </View>
-      {compact && (
-        <View style={s.mobileMetrics}>
-          <Text style={s.mobileMetricLabel}>
-            MCAP <Text style={s.mobileMetricValue}>{usd(coin.marketCap)}</Text>
-          </Text>
-          <Text style={s.mobileMetricLabel}>
-            LIQ <Text style={s.mobileMetricValue}>{usd(coin.liquidity)}</Text>
-          </Text>
-          <Text style={s.mobileMetricLabel}>{holdersLabel(coin.holders, true)}</Text>
-          {linkTarget(coin.coin.coingeckoUrl) && <Icon name="external" size={12} />}
-        </View>
+      </ExternalLink>
+      {mint && (
+        <BuyButton
+          row
+          label="Buy"
+          target={{ mint, symbol: coin.coin.symbol, name: coin.coin.name, liquidityUsd: coin.liquidity }}
+        />
       )}
-    </ExternalLink>
+    </View>
   )
 }
 
@@ -426,7 +452,8 @@ const s = StyleSheet.create({
   },
   column: { width: 123, textAlign: 'right' },
   priceColumn: { width: 112, textAlign: 'right' },
-  memeRow: { paddingVertical: 20, paddingHorizontal: 18, borderTopWidth: 1, borderTopColor: colors.border },
+  memeWrap: { borderTopWidth: 1, borderTopColor: colors.border },
+  memeRow: { paddingVertical: 20, paddingHorizontal: 18 },
   coinName: { color: colors.text, fontSize: 14, fontWeight: '600' },
   pairLabel: { color: colors.muted, fontSize: 9, fontFamily: mono },
   number: { color: colors.text, fontSize: 12, fontFamily: mono },
