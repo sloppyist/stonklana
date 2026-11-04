@@ -82,5 +82,6 @@ export function createMobileWalletMock({
     sendTransactions: vi.fn((_instructions: Instruction[]) => Promise.resolve('SignatureFromMockedWallet')),
     signIn: vi.fn(),
     signMessages: vi.fn((_message: Uint8Array) => Promise.resolve([])),
+    signTransaction: vi.fn((transaction: Uint8Array) => Promise.resolve(transaction)),
   }
 }

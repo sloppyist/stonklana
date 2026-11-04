@@ -1,3 +1,4 @@
+import { getTransactionDecoder, getTransactionEncoder } from '@solana/kit'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import type { SolanaClusterId } from '@wallet-ui/core'
 import type { UseWalletReturn } from './wallet-types'
@@ -18,5 +19,9 @@ export function useWallet(): UseWalletReturn {
     sendTransactions: wallet.sendTransactions,
     signIn: wallet.signIn,
     signMessages: wallet.signMessages,
+    signTransaction: async (transaction) => {
+      const signed = await wallet.signTransaction(getTransactionDecoder().decode(transaction))
+      return new Uint8Array(getTransactionEncoder().encode(signed))
+    },
   }
 }
