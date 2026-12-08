@@ -77,10 +77,17 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: proxy/pnpm-lock.yaml
+          cache-dependency-path: |
+            proxy/pnpm-lock.yaml
+            app/pnpm-lock.yaml
 
-      # The proxy tests import the app's snapshot parser (app/features/snapshot/parse.ts),
-      # which has no dependencies, so the app's node_modules are not needed.
+      # The proxy tests import the app's snapshot parser (app/features/snapshot/parse.ts). The parser
+      # has no dependencies, but the test transform reads app/tsconfig.json, which extends
+      # expo/tsconfig.base, so the app's node_modules must be installed too.
+      - name: Install app dependencies
+        working-directory: app
+        run: pnpm install --frozen-lockfile
+
       - name: Install proxy dependencies
         working-directory: proxy
         run: pnpm install --frozen-lockfile
