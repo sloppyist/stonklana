@@ -115,3 +115,18 @@ describe('View on DexScreener', () => {
     expect(screen.queryByLabelText(`View ${payload.coins[1].coin.name} on DexScreener`)).toBeNull() // unsafe URL treated as absent
   })
 })
+
+describe('social links', () => {
+  it('links Stonklana on X and Reddit from the footer and the About sheet', async () => {
+    renderWithProviders(
+      <SnapshotTransportProvider transport={transportFor(() => tokenizedStocksPayload(at))}>
+        <StocksScreen />
+      </SnapshotTransportProvider>,
+    )
+    await openAbout()
+    for (const label of ['Stonklana on X', 'Stonklana on Reddit'])
+      expect(screen.getAllByLabelText(label)).toHaveLength(2) // footer and sheet
+    expect(screen.getByText('@stonklana on X')).toBeTruthy()
+    expect(screen.getByText('r/stonklana')).toBeTruthy()
+  })
+})

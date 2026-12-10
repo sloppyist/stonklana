@@ -13,6 +13,16 @@ const COINGECKO_API_URL = 'https://www.coingecko.com/en/api?utm_source=stonklana
 const COINGECKO_URL = 'https://www.coingecko.com/en/api'
 const GECKOTERMINAL_URL = 'https://www.geckoterminal.com'
 const DEXSCREENER_ATTRIBUTION_URL = `${DEXSCREENER_URL}/?utm_source=stonklana&utm_medium=referral`
+export const SOCIAL_LINKS = [
+  { id: 'x', name: 'X', handle: '@stonklana on X', label: 'Stonklana on X', url: 'https://x.com/stonklana' },
+  {
+    id: 'reddit',
+    name: 'Reddit',
+    handle: 'r/stonklana',
+    label: 'Stonklana on Reddit',
+    url: 'https://www.reddit.com/r/stonklana',
+  },
+] as const
 
 type AppFrameProps = PropsWithChildren<{
   /** Pull-to-refresh handler supplied by the screen; the frame owns the scroll container. */
@@ -104,6 +114,15 @@ export function AppFrame({ children, onRefresh, refreshing = false, sources }: A
           <View style={[ui.row, { gap: 7 }]}>
             <SolanaMark />
             <Text style={s.footerText}>On Solana. In your orbit.</Text>
+            <Text style={s.footerText}> · Follow </Text>
+            {SOCIAL_LINKS.map((link, i) => (
+              <View key={link.id} style={ui.row}>
+                {i > 0 && <Text style={s.footerText}> · </Text>}
+                <ExternalLink url={link.url} label={link.label} style={s.footerLink}>
+                  <Text style={[s.footerText, s.footerLinkText]}>{link.name}</Text>
+                </ExternalLink>
+              </View>
+            ))}
           </View>
           <View style={[ui.row, { gap: 4 }]}>
             <Text style={s.footerText}>Data provided by </Text>
@@ -167,6 +186,14 @@ export function AppFrame({ children, onRefresh, refreshing = false, sources }: A
           </View>
           <Text style={ui.body}>A liquidity pairing does not imply equity ownership or company endorsement.</Text>
           <Text style={ui.body}>{ownershipSentence(used)}</Text>
+          <Text style={ui.body}>Follow Stonklana for updates and to tell us what to build next.</Text>
+          <View style={[ui.row, { gap: 10, flexWrap: 'wrap' }]}>
+            {SOCIAL_LINKS.map((link) => (
+              <ExternalLink key={link.id} url={link.url} label={link.label} style={s.aboutLink}>
+                <Text style={s.aboutLinkText}>{link.handle}</Text>
+              </ExternalLink>
+            ))}
+          </View>
           <Action onPress={() => setShowInfo(false)}>Got it</Action>
         </Sheet>
       )}
