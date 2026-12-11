@@ -1,0 +1,315 @@
+import { readFile, writeFile } from 'node:fs/promises'
+import type { AddressInfo } from 'node:net'
+import { describe, expect, it, vi } from 'vitest'
+import type { StonksPayload } from '../src/contract.ts'
+import { createExpoPushClient, type ExpoPushClient, type ExpoPushMessage, type ExpoPushTicket } from '../src/expo-push.ts'
+import { buildStonkRecap, PUSH_RECEIPT_DELAY_MS, runPushRecap } from '../src/jobs/push-recap.ts'
+import { loadConfig } from '../src/config.ts'
+import { memoryLogger } from '../src/log.ts'
+import { Publisher } from '../src/publish.ts'
+import { createPushHandler, isExpoPushToken } from '../src/push.ts'
+import { PushTokenStore } from '../src/push-tokens.ts'
+import { createApp } from '../src/server.ts'
+import { buildDeps, NOW, tempDir } from './helpers.ts'
+
+const TOKEN_A = 'ExponentPushToken[aaaaaaaaaaaaaaaaaaaaaa]'
+const TOKEN_B = 'ExpoPushToken[bbbbbbbbbbbbbbbbbbbbbb]'
+const TOKEN_C = '11111111-2222-3333-4444-555555555555'
+const DAY = 24 * 60 * 60_000
+
+const coverage = { complete: true, notes: [], unverifiedPairings: 0 }
+const asset = { slug: 'nvidia', name: 'NVIDIA', symbol: 'NVDA', logoUrl: null, coingeckoUrl: null }
+
+function stock(overrides: Partial<StonksPayload['stocks'][number]> = {}): StonksPayload['stocks'][number] {
+  return {
+    stock: asset,
+    change24h: null,
+    memeMarketCap: null,
+    volume24h: 152_000,
+    volumeGrowth24h: null,
+    liquidity: null,
+    pairCount: 6,
+    topMemes: [],
+    activity7d: null,
+    ...overrides,
+  }
+}
+
+function board(stocks: StonksPayload['stocks']): StonksPayload {
+  return { stocks }
+}
+
+function publishedBoard(publisher: Publisher, stocks: StonksPayload['stocks'], observedFrom = NOW.toISOString(), refreshIntervalMs = 600_000) {
+  return publisher.publish('stonks', { observedFrom, coverage, refreshIntervalMs, data: board(stocks) })
+}
+
+describe('Expo push token validation and config', () => {
+  it('accepts current, legacy and UUID Expo push tokens and rejects anything else', () => {
+    for (const token of [TOKEN_A, TOKEN_B, TOKEN_C]) expect(isExpoPushToken(token)).toBe(true)
+    for (const token of ['', 'native-fcm-token', 'ExponentPushToken[]', 'ExponentPushToken[abc', null, 42, TOKEN_A + 'x'.repeat(300)]) {
+      expect(isExpoPushToken(token)).toBe(false)
+    }
+  })
+
+  it('is off by default and refuses an enabled cadence faster than daily', () => {
+    const off = loadConfig({}, '/w')
+    expect(off.push.recapEnabled).toBe(false)
+    expect(off.push.recapIntervalMs).toBe(DAY)
+    expect(off.push.tokensPath).toBe('/w/data/push-tokens.json')
+    const on = loadConfig({ PUSH_RECAPS_ENABLED: '1', PUSH_RECAP_INTERVAL_MS: String(2 * DAY) }, '/w')
+    expect(on.push.recapEnabled).toBe(true)
+    expect(on.push.recapIntervalMs).toBe(2 * DAY)
+    expect(() => loadConfig({ PUSH_RECAPS_ENABLED: '1', PUSH_RECAP_INTERVAL_MS: '3600000' }, '/w')).toThrow(/at least 86400000/)
+  })
+})
+
+describe('push token store', () => {
+  it('persists only the token and its timestamps, preserves createdAt and deletes records', async () => {
+    const dir = await tempDir()
+    let t = Date.parse('2026-10-22T06:00:00.000Z')
+    const store = new PushTokenStore(`${dir}/push-tokens.json`, () => new Date(t))
+    await store.upsert(TOKEN_A)
+    t += 5_000
+    await store.upsert(TOKEN_A)
+    const record = store.get(TOKEN_A)!
+    expect(record.createdAt).toBe('2026-10-22T06:00:00.000Z')
+    expect(record.updatedAt).toBe('2026-10-22T06:00:05.000Z')
+    t += 5_000
+    await store.markSent([TOKEN_A], new Date(t))
+    const raw = JSON.parse(await readFile(store.path, 'utf8')) as { tokens: Record<string, unknown>[] }
+    expect(raw.tokens).toHaveLength(1)
+    expect(Object.keys(raw.tokens[0]!).sort()).toEqual(['createdAt', 'lastSentAt', 'token', 'updatedAt'])
+    expect(raw.tokens[0]).not.toHaveProperty('ip')
+
+    const reloaded = new PushTokenStore(store.path)
+    await reloaded.load()
+    expect(reloaded.get(TOKEN_A)?.lastSentAt).toBe(new Date(t).toISOString())
+    expect(await reloaded.remove(TOKEN_A)).toBe(true)
+    expect(reloaded.get(TOKEN_A)).toBeNull()
+  })
+})
+
+describe('push subscribe and unsubscribe HTTP endpoints', () => {
+  async function start(subscribePerMinute = 20) {
+    const { deps, publisher, dir } = await buildDeps()
+    const store = new PushTokenStore(`${dir}/push-tokens.json`, () => NOW)
+    await store.load()
+    const server = createApp({
+      publisher,
+      map: deps.map,
+      push: createPushHandler({ store, config: { subscribePerMinute, trustForwardedFor: false } }),
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    return { base: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, store, close: () => new Promise((r) => server.close(r)) }
+  }
+
+  const post = (base: string, path: string, body: unknown) =>
+    fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+
+  it('stores a valid token on subscribe and deletes it on unsubscribe', async () => {
+    const s = await start()
+    try {
+      expect((await post(s.base, '/v1/push/subscribe', { token: TOKEN_A })).status).toBe(200)
+      expect(s.store.get(TOKEN_A)).toMatchObject({ token: TOKEN_A })
+      expect((await post(s.base, '/v1/push/unsubscribe', { token: TOKEN_A })).status).toBe(200)
+      expect(s.store.get(TOKEN_A)).toBeNull()
+      expect((await post(s.base, '/v1/push/unsubscribe', { token: TOKEN_A })).status).toBe(200)
+    } finally {
+      await s.close()
+    }
+  })
+
+  it('rejects malformed bodies and non-Expo tokens without storing anything', async () => {
+    const s = await start()
+    try {
+      for (const body of [{ token: 'native-fcm-token' }, { pushToken: TOKEN_A }, [], 'x']) {
+        const res = await post(s.base, '/v1/push/subscribe', body)
+        expect(res.status).toBe(400)
+      }
+      const notJson = await fetch(`${s.base}/v1/push/subscribe`, { method: 'POST', body: 'not json' })
+      expect(notJson.status).toBe(400)
+      expect((await fetch(`${s.base}/v1/push/subscribe`, { method: 'GET' })).status).toBe(405)
+      expect(s.store.list()).toEqual([])
+    } finally {
+      await s.close()
+    }
+  })
+
+  it('rate-limits registration writes per client', async () => {
+    const s = await start(1)
+    try {
+      expect((await post(s.base, '/v1/push/subscribe', { token: TOKEN_A })).status).toBe(200)
+      const limited = await post(s.base, '/v1/push/subscribe', { token: TOKEN_B })
+      expect(limited.status).toBe(429)
+      expect(limited.headers.get('retry-after')).not.toBeNull()
+      expect(s.store.get(TOKEN_B)).toBeNull()
+    } finally {
+      await s.close()
+    }
+  })
+})
+
+describe('stonk recap building', () => {
+  const envelope = (stocks: StonksPayload['stocks'], overrides: Record<string, unknown> = {}) =>
+    ({
+      snapshotId: 'x',
+      generatedAt: NOW.toISOString(),
+      observedFrom: NOW.toISOString(),
+      refreshIntervalMs: 600_000,
+      coverage,
+      data: board(stocks),
+      ...overrides,
+    }) as Parameters<typeof buildStonkRecap>[0]
+
+  it('builds informational copy for the volume leader, with the deep link to that stock', () => {
+    const plan = buildStonkRecap(envelope([stock()]), new Date(NOW.getTime() + 60_000))
+    expect(plan).toMatchObject({ status: 'ready' })
+    if (plan.status !== 'ready') throw new Error('unreachable')
+    expect(plan.recap).toEqual({
+      slug: 'nvidia',
+      title: 'Stonk recap',
+      body: 'NVDA led paired-meme volume today: $152K across 6 pairs',
+      url: 'stonklana://stonks/nvidia',
+    })
+    expect(plan.recap.body.toLowerCase()).not.toMatch(/buy|target|recommend/)
+  })
+
+  it('skips stale, empty, missing and unknown-age snapshots', async () => {
+    const fresh = envelope([stock()])
+    expect(buildStonkRecap(fresh, new Date(NOW.getTime() + 1_200_000))).toMatchObject({ status: 'ready' })
+    expect(buildStonkRecap(fresh, new Date(NOW.getTime() + 1_200_001))).toMatchObject({ status: 'skip', reason: 'stale' })
+    expect(buildStonkRecap(envelope([]), NOW)).toMatchObject({ status: 'skip', reason: 'empty' })
+    expect(buildStonkRecap(null, NOW)).toMatchObject({ status: 'skip', reason: 'missing' })
+    expect(buildStonkRecap(envelope([stock()], { observedFrom: null }), NOW)).toMatchObject({ status: 'skip', reason: 'age-unknown' })
+
+    const dir = await tempDir()
+    const publisher = new Publisher(dir, undefined, () => NOW)
+    await publishedBoard(publisher, [])
+    const store = new PushTokenStore(`${dir}/tokens.json`, () => NOW)
+    await store.upsert(TOKEN_A)
+    const client = { send: vi.fn(async () => []), getReceipts: vi.fn(async () => ({})) } satisfies ExpoPushClient
+    const result = await runPushRecap({ publisher, store, client, intervalMs: DAY, now: () => NOW })
+    expect(result.status).toBe('skipped')
+    expect(client.send).not.toHaveBeenCalled()
+  })
+})
+
+describe('push recap sending', () => {
+  async function env(tokens: string[] = [TOKEN_A, TOKEN_B]) {
+    const dir = await tempDir()
+    const publisher = new Publisher(dir, undefined, () => NOW)
+    await publishedBoard(publisher, [stock()])
+    const store = new PushTokenStore(`${dir}/tokens.json`, () => NOW)
+    for (const token of tokens) await store.upsert(token)
+    const log = memoryLogger()
+    return { dir, publisher, store, log }
+  }
+
+  it('sends batches through Expo, marks accepted tokens, and prunes direct DeviceNotRegistered reports', async () => {
+    const e = await env()
+    let receiptTask: (() => Promise<void>) | null = null
+    const client: ExpoPushClient = {
+      send: vi.fn(async (messages: readonly ExpoPushMessage[]): Promise<ExpoPushTicket[]> =>
+        messages.map((message, index) =>
+          index === 1
+            ? { status: 'error' as const, message: 'not registered', details: { error: 'DeviceNotRegistered' } }
+            : { status: 'ok' as const, id: `receipt-${index}` },
+        ),
+      ),
+      getReceipts: vi.fn(async () => ({})),
+    }
+    const result = await runPushRecap({
+      publisher: e.publisher,
+      store: e.store,
+      client,
+      intervalMs: DAY,
+      now: () => NOW,
+      log: e.log,
+      receiptDelayMs: PUSH_RECEIPT_DELAY_MS,
+      scheduleReceiptCheck: (task, delay) => {
+        expect(delay).toBe(PUSH_RECEIPT_DELAY_MS)
+        receiptTask = task
+      },
+    })
+    expect(result).toMatchObject({ status: 'sent', recipients: 2, accepted: 1, unregistered: 1 })
+    expect(client.send).toHaveBeenCalledTimes(1)
+    const messages = vi.mocked(client.send).mock.calls[0]![0]
+    expect(messages[0]).toMatchObject({
+      to: TOKEN_A,
+      channelId: 'stonk-recaps',
+      data: { url: 'stonklana://stonks/nvidia', slug: 'nvidia' },
+    })
+    expect(e.store.get(TOKEN_A)?.lastSentAt).toBe(NOW.toISOString())
+    expect(e.store.get(TOKEN_B)).toBeNull()
+    expect(receiptTask).not.toBeNull()
+  })
+
+  it('prunes tokens Expo reports as unregistered in push receipts', async () => {
+    const e = await env([TOKEN_A])
+    let receiptTask: (() => Promise<void>) | null = null
+    const client: ExpoPushClient = {
+      send: vi.fn(async (): Promise<ExpoPushTicket[]> => [{ status: 'ok', id: 'receipt-a' }]),
+      getReceipts: vi.fn(async () => ({ 'receipt-a': { status: 'error' as const, details: { error: 'DeviceNotRegistered' } } })),
+    }
+    await runPushRecap({
+      publisher: e.publisher,
+      store: e.store,
+      client,
+      intervalMs: DAY,
+      now: () => NOW,
+      scheduleReceiptCheck: (task) => {
+        receiptTask = task
+      },
+    })
+    expect(e.store.get(TOKEN_A)).not.toBeNull()
+    await receiptTask!()
+    expect(client.getReceipts).toHaveBeenCalledWith(['receipt-a'])
+    expect(e.store.get(TOKEN_A)).toBeNull()
+  })
+
+  it('does not send to a token already sent inside the daily interval', async () => {
+    const e = await env([TOKEN_A])
+    await e.store.markSent([TOKEN_A], new Date(NOW.getTime() - 60_000))
+    const client: ExpoPushClient = { send: vi.fn(async () => []), getReceipts: vi.fn(async () => ({})) }
+    const result = await runPushRecap({ publisher: e.publisher, store: e.store, client, intervalMs: DAY, now: () => NOW })
+    expect(result).toMatchObject({ status: 'skipped', reason: 'no-due-tokens' })
+    expect(client.send).not.toHaveBeenCalled()
+  })
+
+  it('chunks more than 100 recipients into multiple Expo send batches', async () => {
+    const dir = await tempDir()
+    const publisher = new Publisher(dir, undefined, () => NOW)
+    await publishedBoard(publisher, [stock()])
+    const path = `${dir}/tokens.json`
+    const records = Array.from({ length: 101 }, (_, i) => ({
+      token: `ExponentPushToken[token${String(i).padStart(3, '0')}${'x'.repeat(20)}]`,
+      createdAt: NOW.toISOString(),
+      updatedAt: NOW.toISOString(),
+    }))
+    await writeFile(path, JSON.stringify({ tokens: records }))
+    const store = new PushTokenStore(path, () => NOW)
+    await store.load()
+    const client: ExpoPushClient = {
+      send: vi.fn(async (messages: readonly ExpoPushMessage[]): Promise<ExpoPushTicket[]> => messages.map(() => ({ status: 'ok' as const, id: 'r' }))),
+      getReceipts: vi.fn(async () => ({})),
+    }
+    const result = await runPushRecap({ publisher, store, client, intervalMs: DAY, now: () => NOW })
+    expect(result.recipients).toBe(101)
+    expect(vi.mocked(client.send).mock.calls.map((call) => call[0].length)).toEqual([100, 1])
+  })
+})
+
+describe('Expo push API client', () => {
+  it('posts send and receipt requests to the Expo push API with an optional access token', async () => {
+    const seen: { url: string; body: unknown; authorization: string | null }[] = []
+    const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
+      seen.push({ url: String(url), body: JSON.parse(String(init?.body)), authorization: new Headers(init?.headers).get('authorization') })
+      return new Response(JSON.stringify(String(url).endsWith('/send') ? { data: [{ status: 'ok', id: 'r' }] } : { data: { r: { status: 'ok' } } }), { status: 200 })
+    }) as typeof fetch
+    const client = createExpoPushClient({ fetchImpl, accessToken: 'expo-access-token' })
+    expect(await client.send([{ to: TOKEN_A, title: 't', body: 'b' }])).toEqual([{ status: 'ok', id: 'r' }])
+    expect(await client.getReceipts(['r'])).toEqual({ r: { status: 'ok' } })
+    expect(seen[0]).toMatchObject({ url: 'https://exp.host/--/api/v2/push/send', authorization: 'Bearer expo-access-token' })
+    expect(seen[1]).toMatchObject({ url: 'https://exp.host/--/api/v2/push/getReceipts', body: { ids: ['r'] } })
+  })
+})

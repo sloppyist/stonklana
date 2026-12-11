@@ -4,6 +4,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'r
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { colors, ui } from '@/constants/theme'
 import type { DataSource } from '@/features/snapshot/types'
+import { PushRecapToggle } from '@/features/push/push-recap-toggle'
 import { DEXSCREENER_URL, usedSources } from './data-sources'
 import { ExternalLink } from './external-link'
 import { Action, BrandMark, Icon, Sheet, SolanaMark } from './ui'
@@ -159,6 +160,7 @@ export function AppFrame({ children, onRefresh, refreshing = false, sources }: A
             Stonklana connects three views: stocks ranked by paired-memecoin activity, their main-liquidity pairs, and
             tokenized stocks on Solana.
           </Text>
+          <PushRecapToggle />
           <Text style={ui.body}>
             {marketDataSentence(used)} Prices and volumes refresh about every minute; which memecoins pair to which
             stock is re-checked about every half hour.

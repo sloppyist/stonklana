@@ -36,6 +36,14 @@ export type Config = {
   underlyingFeed: 'none' | 'yahoo'
   maxQuoteAgeMs: number
   priceDivergenceMax: number
+  push: {
+    tokensPath: string
+    subscribePerMinute: number
+    trustForwardedFor: boolean
+    recapEnabled: boolean
+    recapIntervalMs: number
+    expoAccessToken: string | null
+  }
 }
 
 function int(env: NodeJS.ProcessEnv, key: string, fallback: number): number {
@@ -58,6 +66,14 @@ export function parseDataSources(raw: string | undefined): DataSource[] {
   return SOURCES.filter((s) => parts.includes(s))
 }
 
+function bool(env: NodeJS.ProcessEnv, key: string, fallback: boolean): boolean {
+  const raw = env[key]?.trim().toLowerCase()
+  if (raw === undefined || raw === '') return fallback
+  if (['1', 'true', 'yes', 'on'].includes(raw)) return true
+  if (['0', 'false', 'no', 'off'].includes(raw)) return false
+  throw new Error(`${key} must be true or false, got ${env[key]}`)
+}
+
 /**
  * Environment -> config. Keyless defaults are deliberately slow (spike D3: CoinGecko ~5 calls/min
  * per IP, GeckoTerminal worse). With COINGECKO_API_KEY the gaps shrink to the plan's rate.
@@ -70,6 +86,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, cwd = process.c
   const tier = env.COINGECKO_KEY_TIER?.trim() || 'pro'
   if (tier !== 'pro' && tier !== 'demo') throw new Error(`COINGECKO_KEY_TIER must be "pro" or "demo", got ${tier}`)
   const dataSources = parseDataSources(env.DATA_SOURCES)
+  const pushRecapEnabled = bool(env, 'PUSH_RECAPS_ENABLED', false)
+  const pushRecapIntervalMs = int(env, 'PUSH_RECAP_INTERVAL_MS', 24 * 60 * 60_000)
+  if (pushRecapEnabled && pushRecapIntervalMs < 24 * 60 * 60_000) {
+    throw new Error('PUSH_RECAP_INTERVAL_MS must be at least 86400000 when PUSH_RECAPS_ENABLED is on')
+  }
   // Faster cadences when the CoinGecko free-tier limits do not bind (a key, or CoinGecko not in use).
   const roomy = key !== null || !dataSources.includes('coingecko')
   return {
@@ -106,5 +127,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, cwd = process.c
     underlyingFeed: feed,
     maxQuoteAgeMs: int(env, 'MAX_QUOTE_AGE_MS', 60 * 60_000),
     priceDivergenceMax: int(env, 'PRICE_DIVERGENCE_MAX', 0.05),
+    push: {
+      tokensPath: resolve(cwd, env.PUSH_TOKENS_PATH?.trim() || 'data/push-tokens.json'),
+      subscribePerMinute: int(env, 'PUSH_SUBSCRIBE_PER_MINUTE', 20),
+      trustForwardedFor: bool(env, 'PUSH_TRUST_FORWARDED_FOR', false),
+      recapEnabled: pushRecapEnabled,
+      recapIntervalMs: pushRecapIntervalMs,
+      expoAccessToken: env.EXPO_PUSH_ACCESS_TOKEN?.trim() || null,
+    },
   }
 }

@@ -3,6 +3,7 @@ import type { Logger } from './log.ts'
 import { silentLogger } from './log.ts'
 import type { MintMap } from './mint-map.ts'
 import type { Publisher } from './publish.ts'
+import type { PushHandler } from './push.ts'
 import type { Scheduler } from './scheduler.ts'
 import type { SwapHandler } from './swap.ts'
 
@@ -13,6 +14,8 @@ export type ServerDeps = {
   scheduler?: Scheduler
   /** Jupiter swap passthrough (`/v1/swap/*`); absent = those routes are 404. */
   swap?: SwapHandler
+  /** Push token registration (`/v1/push/*`); absent = those routes are 404. */
+  push?: PushHandler
   log?: Logger
 }
 
@@ -68,6 +71,10 @@ export function createApp(deps: ServerDeps): Server {
     const path = url.pathname.replace(/\/+$/, '') || '/'
     if (deps.swap && path.startsWith('/v1/swap/')) {
       const result = await deps.swap.handle(req, path, url)
+      return send(res, result.status, result.body, result.headers)
+    }
+    if (deps.push && path.startsWith('/v1/push/')) {
+      const result = await deps.push.handle(req, path)
       return send(res, result.status, result.body, result.headers)
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return sendError(res, 405, 'method not allowed', { allow: 'GET, OPTIONS' })

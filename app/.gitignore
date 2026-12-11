@@ -45,3 +45,8 @@ app-example
 # generated native folders
 /ios
 /android
+
+# Firebase / push credentials live outside git
+google-services.json
+firebase-service-account*.json
+*firebase-adminsdk*.json

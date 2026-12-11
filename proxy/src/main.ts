@@ -1,12 +1,16 @@
 import { loadConfig } from './config.ts'
 import { MembershipStore, runMembership } from './jobs/pairing.ts'
 import { defaultHistoryOptions, HistoryStore } from './jobs/pairing-history.ts'
+import { runPushRecap } from './jobs/push-recap.ts'
 import { refreshStonks } from './jobs/stonks.ts'
 import { discoverSharedPools, SharedPoolStore } from './jobs/shared-pools.ts'
 import { refreshTokenizedStocks } from './jobs/tokenized-stocks.ts'
 import { consoleLogger, errorMessage } from './log.ts'
 import { loadMintMap, wrapperRows } from './mint-map.ts'
+import { createExpoPushClient } from './expo-push.ts'
 import { Publisher } from './publish.ts'
+import { createPushHandler } from './push.ts'
+import { PushTokenStore } from './push-tokens.ts'
 import { Scheduler } from './scheduler.ts'
 import { createApp } from './server.ts'
 import { createSwapHandler, loadSwapConfig } from './swap.ts'
@@ -60,6 +64,8 @@ if (config.underlyingFeed === 'yahoo') {
 }
 
 const publisher = new Publisher(config.snapshotDir, log)
+const pushTokens = new PushTokenStore(config.push.tokensPath)
+await pushTokens.load()
 const sharedPools = new SharedPoolStore(`${config.cacheDir}/shared-pools.json`)
 await sharedPools.load()
 
@@ -122,6 +128,21 @@ scheduler.add({
     await runMembership({ map, gt: geckoTerminal, coingecko, store: membership, config: pairingConfig, log })
   },
 })
+if (config.push.recapEnabled) {
+  scheduler.add({
+    name: 'push-recap',
+    intervalMs: config.push.recapIntervalMs,
+    run: async () => {
+      await runPushRecap({
+        publisher,
+        store: pushTokens,
+        client: createExpoPushClient({ accessToken: config.push.expoAccessToken }),
+        intervalMs: config.push.recapIntervalMs,
+        log,
+      })
+    },
+  })
+}
 scheduler.add({
   name: 'stonks',
   intervalMs: config.pairing.stonksIntervalMs,
@@ -142,7 +163,14 @@ scheduler.add({
 })
 
 const swapConfig = loadSwapConfig()
-const server = createApp({ publisher, map, scheduler, swap: createSwapHandler(swapConfig, { log }), log })
+const server = createApp({
+  publisher,
+  map,
+  scheduler,
+  swap: createSwapHandler(swapConfig, { log }),
+  push: createPushHandler({ store: pushTokens, config: config.push, now: Date.now }),
+  log,
+})
 server.listen(config.port, config.host, () => {
   log.info('server.listening', {
     host: config.host,
@@ -164,6 +192,7 @@ void (async () => {
     await scheduler.runNow('tokenized-stocks')
     // Serve a list from any membership persisted by an earlier run right away; then recompute it.
     await scheduler.runNow('stonks')
+    if (config.push.recapEnabled) await scheduler.runNow('push-recap')
   } catch (error) {
     log.error('startup.failed', { error: errorMessage(error) })
   }
@@ -172,7 +201,10 @@ void (async () => {
   // so the timers (and the fast loop over any persisted membership) are already live.
   // A membership persisted by an earlier run that is still within one interval is reused as is.
   const age = Date.now() - Date.parse(membership.get().computedAt ?? '')
-  if (!(age < config.pairing.membershipIntervalMs) && (await scheduler.runNow('pairing-membership'))) await scheduler.runNow('stonks')
+  if (!(age < config.pairing.membershipIntervalMs) && (await scheduler.runNow('pairing-membership'))) {
+    await scheduler.runNow('stonks')
+    if (config.push.recapEnabled) await scheduler.runNow('push-recap')
+  }
 })()
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
