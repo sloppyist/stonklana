@@ -20,6 +20,6 @@ rsync -az -e "${SSH[*]}" --rsync-path="sudo rsync" app/constants/mint-map.json "
 
 "${SSH[@]}" "$TARGET" 'set -e
   sudo chown -R stonklana:stonklana /opt/stonklana
-  cd /opt/stonklana/proxy && sudo -u stonklana env HOME=/opt/stonklana COREPACK_ENABLE_DOWNLOAD_PROMPT=0 pnpm install --frozen-lockfile --silent
+  cd /opt/stonklana/proxy && sudo -u stonklana env HOME=/opt/stonklana CI=true COREPACK_ENABLE_DOWNLOAD_PROMPT=0 pnpm install --frozen-lockfile --silent
   sudo systemctl restart stonklana-proxy
   sleep 3; systemctl is-active stonklana-proxy; curl -fsS localhost:8787/healthz; echo'
