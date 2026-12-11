@@ -1,6 +1,7 @@
 import type { IncomingMessage } from 'node:http'
 import { errorMessage, silentLogger, type Logger } from './log.ts'
 import { buildQueryFor, composeRoute, parseFeeAccounts, planBuild, type FeeAccounts } from './swap-route.ts'
+import { isJupiterSwapTransaction } from './tx-check.ts'
 
 /**
  * Jupiter Swap V2 passthrough (`/order` + `/execute`). The Jupiter API key lives here only; the app
@@ -13,10 +14,19 @@ export type SwapConfig = {
   apiKey: string | null
   /** Highest integrator fee the proxy forwards (Jupiter allows 50..255; the app caps lower). */
   maxFeeBps: number
+  /**
+   * Fee mode "referral": the only Jupiter referral account `/v1/swap/order` forwards. `null` = any
+   * `referralAccount`/`referralFee` is refused, so nobody can earn their own fees through our key.
+   */
+  referralAccount: string | null
   orderPerMinute: number
   executePerMinute: number
   /** Identical order requests inside this window share one upstream call. */
   orderCacheMs: number
+  /**
+   * Key rate limits on the LAST `X-Forwarded-For` entry: the address our own reverse proxy saw. Earlier
+   * entries are whatever the client sent and could be forged to dodge the limits.
+   */
   trustForwardedFor: boolean
   timeoutMs: number
   /** Solana JSON-RPC used only to read a mint's decimals (browsers cannot call the public endpoint). */
@@ -40,6 +50,10 @@ const num = (env: NodeJS.ProcessEnv, key: string, fallback: number): number => {
 }
 
 export function loadSwapConfig(env: NodeJS.ProcessEnv = process.env): SwapConfig {
+  const referralAccount = env.SWAP_REFERRAL_ACCOUNT?.trim() || null
+  if (referralAccount !== null && !BASE58.test(referralAccount)) {
+    throw new Error('SWAP_REFERRAL_ACCOUNT must be a base58 address')
+  }
   const baseUrl = (env.JUPITER_BASE_URL?.trim() || 'https://api.jup.ag/swap/v2').replace(/\/+$/, '')
   if (!/^https:\/\//.test(baseUrl) && !/^http:\/\/(localhost|127\.0\.0\.1)/.test(baseUrl)) {
     throw new Error('JUPITER_BASE_URL must be https')
@@ -48,6 +62,7 @@ export function loadSwapConfig(env: NodeJS.ProcessEnv = process.env): SwapConfig
     baseUrl,
     apiKey: env.JUPITER_API_KEY?.trim() || null,
     maxFeeBps: Math.min(255, num(env, 'SWAP_MAX_FEE_BPS', 100)),
+    referralAccount,
     orderPerMinute: num(env, 'SWAP_ORDER_PER_MINUTE', 30),
     executePerMinute: num(env, 'SWAP_EXECUTE_PER_MINUTE', 10),
     orderCacheMs: num(env, 'SWAP_ORDER_CACHE_MS', 4_000),
@@ -70,6 +85,8 @@ const MAX_SIGNED_TX_CHARS = 2_048
 const MAX_BODY_BYTES = 8_192
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/
 const SIGNATURE = /^[1-9A-HJ-NP-Za-km-z]{64,90}$/
+/** The RPC routes relay Jupiter swaps only (tx-check.ts), never arbitrary transactions. */
+const NOT_A_SWAP = 'only Jupiter swap transactions are relayed'
 
 const fail = (status: number, error: string, headers?: Record<string, string>): SwapResult => ({
   status,
@@ -78,7 +95,10 @@ const fail = (status: number, error: string, headers?: Record<string, string>): 
 })
 
 /** Validate the query and return the exact upstream search params, or an error message. */
-export function buildOrderParams(query: URLSearchParams, cfg: Pick<SwapConfig, 'maxFeeBps'>): URLSearchParams | string {
+export function buildOrderParams(
+  query: URLSearchParams,
+  cfg: Pick<SwapConfig, 'maxFeeBps' | 'referralAccount'>,
+): URLSearchParams | string {
   const out = new URLSearchParams()
   const inputMint = query.get('inputMint')
   const outputMint = query.get('outputMint')
@@ -100,6 +120,8 @@ export function buildOrderParams(query: URLSearchParams, cfg: Pick<SwapConfig, '
   if ((referralAccount === null) !== (referralFee === null)) return 'referralAccount and referralFee go together'
   if (referralAccount !== null && referralFee !== null) {
     if (!BASE58.test(referralAccount)) return 'referralAccount must be a base58 address'
+    if (cfg.referralAccount === null) return 'referral fees are not enabled on this proxy'
+    if (referralAccount !== cfg.referralAccount) return 'referralAccount is not this proxy’s referral account'
     if (!/^[0-9]{2,3}$/.test(referralFee)) return 'referralFee must be an integer in bps'
     const bps = Number(referralFee)
     if (bps < 50 || bps > cfg.maxFeeBps) return `referralFee must be between 50 and ${cfg.maxFeeBps} bps`
@@ -201,8 +223,9 @@ export function createSwapHandler(
   const clientKey = (req: IncomingMessage): string => {
     if (cfg.trustForwardedFor) {
       const xff = req.headers['x-forwarded-for']
-      const first = (Array.isArray(xff) ? xff[0] : xff)?.split(',')[0]?.trim()
-      if (first) return first
+      // Node joins repeated headers with ', '; our proxy appends the peer it saw, so the last entry is it.
+      const last = (Array.isArray(xff) ? xff.join(',') : xff)?.split(',').at(-1)?.trim()
+      if (last) return last
     }
     return req.socket.remoteAddress ?? 'unknown'
   }
@@ -327,6 +350,7 @@ export function createSwapHandler(
         if (raw === null) return fail(413, 'body too large')
         const parsed = parseTransactionBody(raw, 'transaction')
         if (typeof parsed === 'string') return fail(400, parsed)
+        if (!isJupiterSwapTransaction(parsed.tx)) return fail(400, NOT_A_SWAP)
         const res = await rpc('simulateTransaction', [
           parsed.tx,
           { encoding: 'base64', sigVerify: false, replaceRecentBlockhash: true, commitment: 'processed' },
@@ -344,6 +368,7 @@ export function createSwapHandler(
         if (raw === null) return fail(413, 'body too large')
         const parsed = parseTransactionBody(raw, 'signedTransaction')
         if (typeof parsed === 'string') return fail(400, parsed)
+        if (!isJupiterSwapTransaction(parsed.tx)) return fail(400, NOT_A_SWAP)
         // Preflight on: a transaction that would fail is refused before it can cost the user a fee.
         const res = await rpc('sendTransaction', [parsed.tx, { encoding: 'base64', skipPreflight: false, preflightCommitment: 'confirmed' }])
         if (res === null) return fail(502, 'could not reach the network')

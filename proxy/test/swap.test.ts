@@ -8,7 +8,12 @@ const SOL = 'So11111111111111111111111111111111111111112'
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
 const REF = 'GsbwXfJraMomNxBcjK9jJ3YuPBQTd7pTvbwEfJvvZoP1'
 const REQ_ID = '01a1a6b1-c99b-758a-8917-fba917839baa'
-const cfg = loadSwapConfig({ JUPITER_API_KEY: 'secret-key', SWAP_ORDER_PER_MINUTE: '3', SWAP_EXECUTE_PER_MINUTE: '2' })
+const cfg = loadSwapConfig({
+  JUPITER_API_KEY: 'secret-key',
+  SWAP_ORDER_PER_MINUTE: '3',
+  SWAP_EXECUTE_PER_MINUTE: '2',
+  SWAP_REFERRAL_ACCOUNT: REF,
+})
 const q = (s: string) => new URLSearchParams(s)
 
 describe('swap order params', () => {
@@ -27,6 +32,14 @@ describe('swap order params', () => {
       expect(buildOrderParams(q(`inputMint=${SOL}&outputMint=${USDC}&amount=1&referralAccount=${REF}&referralFee=${fee}`), cfg)).toMatch(/between 50 and 100/)
     }
   })
+  it('forwards only this proxy’s own referral account, and none when it has no account', () => {
+    const OTHER = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
+    const withRef = (acct: string) => q(`inputMint=${SOL}&outputMint=${USDC}&amount=1&referralAccount=${acct}&referralFee=50`)
+    expect(buildOrderParams(withRef(OTHER), cfg)).toMatch(/not this proxy’s referral account/)
+    expect(buildOrderParams(withRef(REF), { ...cfg, referralAccount: null })).toMatch(/not enabled/)
+    expect(String(buildOrderParams(q(`inputMint=${SOL}&outputMint=${USDC}&amount=1`), { ...cfg, referralAccount: null }))).not.toContain('referral')
+    expect(() => loadSwapConfig({ SWAP_REFERRAL_ACCOUNT: 'not-an-address' })).toThrow(/SWAP_REFERRAL_ACCOUNT/)
+  })
   it('validates the execute body', () => {
     expect(parseExecuteBody(JSON.stringify({ signedTransaction: 'AQAB', requestId: REQ_ID }))).toMatch(/base64/)
     expect(parseExecuteBody(JSON.stringify({ signedTransaction: 'A'.repeat(100), requestId: 'x' }))).toMatch(/UUID/)
@@ -44,9 +57,9 @@ describe('swap order params', () => {
 })
 
 describe('swap passthrough over HTTP', () => {
-  async function start(upstream: typeof fetch) {
+  async function start(upstream: typeof fetch, config = cfg) {
     const { publisher, deps } = await buildDeps()
-    const server = createApp({ publisher, map: deps.map, swap: createSwapHandler(cfg, { fetch: upstream }) })
+    const server = createApp({ publisher, map: deps.map, swap: createSwapHandler(config, { fetch: upstream }) })
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
     return { base: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, close: () => new Promise((r) => server.close(r)) }
   }
@@ -78,6 +91,23 @@ describe('swap passthrough over HTTP', () => {
       expect((await fetch(s.base + '/v1/swap/execute')).status).toBe(405)
       const pre = await fetch(s.base + '/v1/swap/execute', { method: 'OPTIONS' })
       expect(pre.headers.get('access-control-allow-methods')).toContain('POST')
+    } finally {
+      await s.close()
+    }
+  })
+
+  it('keys rate limits on the X-Forwarded-For entry our proxy added, not the client-supplied ones', async () => {
+    const upstream = (async () => new Response(JSON.stringify({ requestId: REQ_ID, outAmount: '1' }))) as unknown as typeof fetch
+    const s = await start(upstream, { ...cfg, trustForwardedFor: true, orderCacheMs: 0 })
+    const path = `/v1/swap/order?inputMint=${SOL}&outputMint=${USDC}&amount=100`
+    const from = (xff: string) => fetch(s.base + path, { headers: { 'x-forwarded-for': xff } })
+    try {
+      // A forged leading entry per request, same real client (the last entry): the 4th is limited.
+      const statuses = []
+      for (const fake of ['1.1.1.1', '2.2.2.2', '3.3.3.3', '4.4.4.4']) statuses.push((await from(`${fake}, 203.0.113.7`)).status)
+      expect(statuses).toEqual([200, 200, 200, 429])
+      // A different real client has its own window.
+      expect((await from('1.1.1.1, 198.51.100.9')).status).toBe(200)
     } finally {
       await s.close()
     }

@@ -5,6 +5,7 @@ import { createSwapHandler, loadSwapConfig, parseTransactionBody } from '../src/
 import { buildQueryFor, composeRoute, compareOutputs, jupiterFeeBps, parseFeeAccounts, pickFeeAccount, planBuild } from '../src/swap-route.ts'
 import orderFee10 from './fixtures/order-sol-bonk-fee10.json'
 import { buildDeps } from './helpers.ts'
+import { wireTx } from './tx-fixtures.ts'
 
 const SOL = 'So11111111111111111111111111111111111111112'
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
@@ -180,6 +181,37 @@ describe('route + RPC endpoints over HTTP', () => {
     expect(parseTransactionBody(JSON.stringify({ signedTransaction: 'A'.repeat(100) }), 'signedTransaction')).toEqual({ tx: 'A'.repeat(100) })
   })
 
+  const SWAP_TX = wireTx([
+    'ComputeBudget111111111111111111111111111111',
+    'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL',
+    'JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4',
+    'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',
+  ])
+
+  it('relays only Jupiter swap transactions to the RPC', async () => {
+    const calls: string[] = []
+    const s = await start((async (_u: string, init: RequestInit) => {
+      calls.push((JSON.parse(String(init.body)) as { method: string }).method)
+      return json({ result: { value: { err: null, unitsConsumed: 1 } } })
+    }) as unknown as typeof fetch)
+    const post = (path: string, b: unknown) => fetch(s.base + path, { method: 'POST', body: JSON.stringify(b) })
+    const transfer = wireTx(['11111111111111111111111111111111'])
+    try {
+      for (const [path, body] of [
+        ['/v1/swap/simulate', { transaction: transfer }],
+        ['/v1/swap/send', { signedTransaction: transfer }],
+        ['/v1/swap/simulate', { transaction: 'A'.repeat(100) }],
+        ['/v1/swap/send', { signedTransaction: 'A'.repeat(100) }],
+      ] as const) {
+        const r = await post(path, body)
+        expect([r.status, await r.json()]).toEqual([400, { error: 'only Jupiter swap transactions are relayed' }])
+      }
+      expect(calls).toEqual([]) // nothing reached the RPC
+    } finally {
+      await s.close()
+    }
+  })
+
   it('simulates, sends with preflight on, and reports status through the server-side RPC', async () => {
     const rpc: { method: string; params: unknown[] }[] = []
     const SIG = '5'.repeat(88)
@@ -193,9 +225,9 @@ describe('route + RPC endpoints over HTTP', () => {
     }) as unknown as typeof fetch)
     const post = (path: string, b: unknown) => fetch(s.base + path, { method: 'POST', body: JSON.stringify(b) })
     try {
-      expect(await (await post('/v1/swap/simulate', { transaction: 'A'.repeat(100) })).json()).toEqual({ ok: true, unitsConsumed: 123456 })
+      expect(await (await post('/v1/swap/simulate', { transaction: SWAP_TX })).json()).toEqual({ ok: true, unitsConsumed: 123456 })
       expect(rpc[0]?.params[1]).toMatchObject({ sigVerify: false, replaceRecentBlockhash: true })
-      expect(await (await post('/v1/swap/send', { signedTransaction: 'A'.repeat(100) })).json()).toEqual({ signature: SIG })
+      expect(await (await post('/v1/swap/send', { signedTransaction: SWAP_TX })).json()).toEqual({ signature: SIG })
       expect(rpc[1]?.params[1]).toMatchObject({ skipPreflight: false })
       expect((await post('/v1/swap/send', { signedTransaction: 'nope' })).status).toBe(400)
       const st = async () => (await (await fetch(`${s.base}/v1/swap/status?signature=${SIG}`)).json()) as { status: string }
@@ -213,7 +245,7 @@ describe('route + RPC endpoints over HTTP', () => {
   it('refuses a send the network rejects, as a definite non-broadcast', async () => {
     const s = await start((async () => json({ error: { message: 'Transaction simulation failed: custom program error: 0x1771' } })) as unknown as typeof fetch)
     try {
-      const r = await fetch(s.base + '/v1/swap/send', { method: 'POST', body: JSON.stringify({ signedTransaction: 'A'.repeat(100) }) })
+      const r = await fetch(s.base + '/v1/swap/send', { method: 'POST', body: JSON.stringify({ signedTransaction: SWAP_TX }) })
       expect([r.status, await r.json()]).toEqual([422, { error: 'Transaction simulation failed: custom program error: 0x1771', preflight: true }])
     } finally {
       await s.close()
