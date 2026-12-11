@@ -1,0 +1,28 @@
+[Unit]
+Description=Stonklana snapshot + swap proxy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=stonklana
+Group=stonklana
+WorkingDirectory=/opt/stonklana/proxy
+EnvironmentFile=/etc/stonklana/proxy.env
+ExecStart=/opt/stonklana/proxy/node_modules/.bin/tsx src/main.ts
+Restart=always
+RestartSec=5
+# Hardening: the service only writes its snapshot/cache folder.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ReadWritePaths=/opt/stonklana/proxy/data
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

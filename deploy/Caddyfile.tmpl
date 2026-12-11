@@ -1,0 +1,15 @@
+{
+	servers {
+		# Only Cloudflare may tell us who the client is.
+		trusted_proxies static __CF_RANGES__
+		client_ip_headers CF-Connecting-IP
+	}
+}
+
+api.stonklana.com {
+	encode gzip
+	reverse_proxy 127.0.0.1:8787 {
+		# One entry: the real client as Cloudflare saw it. The proxy keys rate limits on the last entry.
+		header_up X-Forwarded-For {client_ip}
+	}
+}
