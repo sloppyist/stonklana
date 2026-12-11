@@ -4,7 +4,7 @@
 # Secrets come from proxy/.env and are streamed over SSH; they are never written to the repo or printed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-TARGET=${1:-${STONKLANA_SSH:-admin@stonklana-prod}}
+TARGET=${1:-${STONKLANA_SSH:-ubuntu@stonklana-prod}}
 BUDGET=${BUDGET:-analyst}
 test -f "deploy/budget-$BUDGET.env" || { echo "no deploy/budget-$BUDGET.env"; exit 1; }
 SSH=(ssh -i ~/.ssh/stonklana_deploy -o IdentitiesOnly=yes)
