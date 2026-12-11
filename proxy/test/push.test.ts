@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net'
 import { describe, expect, it, vi } from 'vitest'
 import type { StonksPayload } from '../src/contract.ts'
 import { createExpoPushClient, type ExpoPushClient, type ExpoPushMessage, type ExpoPushTicket } from '../src/expo-push.ts'
-import { buildStonkRecap, PUSH_RECEIPT_DELAY_MS, runPushRecap, sendApprovedRecaps } from '../src/jobs/push-recap.ts'
+import { buildStonkRecap, DUE_SLACK_MS, PUSH_RECEIPT_DELAY_MS, runPushRecap, sendApprovedRecaps } from '../src/jobs/push-recap.ts'
 import { loadConfig } from '../src/config.ts'
 import { memoryLogger } from '../src/log.ts'
 import { Publisher } from '../src/publish.ts'
@@ -446,6 +446,21 @@ describe('push recap sending', () => {
     const result = await runPushRecap({ publisher: e.publisher, store: e.store, client, intervalMs: DAY, now: () => NOW })
     expect(result).toMatchObject({ status: 'skipped', reason: 'no-due-tokens' })
     expect(client.send).not.toHaveBeenCalled()
+  })
+
+  it('still sends when the next run starts a little under one interval after the last send', async () => {
+    const e = await env([TOKEN_A])
+    await e.store.markSent([TOKEN_A], new Date(NOW.getTime() - DAY + DUE_SLACK_MS / 2))
+    const client: ExpoPushClient = {
+      send: vi.fn(async (messages: readonly ExpoPushMessage[]): Promise<ExpoPushTicket[]> =>
+        messages.map(() => ({ status: 'ok' as const, id: 'receipt-a' })),
+      ),
+      getReceipts: vi.fn(async () => ({})),
+    }
+    const result = await runPushRecap({
+      publisher: e.publisher, store: e.store, client, intervalMs: DAY, now: () => NOW, scheduleReceiptCheck: () => {},
+    })
+    expect(result).toMatchObject({ status: 'sent', recipients: 1 })
   })
 
   it('chunks more than 100 recipients into multiple Expo send batches', async () => {
