@@ -32,6 +32,11 @@ export type StonksDeps = {
   ohlcvRefreshMs?: number
   /** Upper bound on OHLCV calls in one run, so the fast loop stays fast. */
   ohlcvMaxPerRun?: number
+  /**
+   * Published as each snapshot's `refreshIntervalMs`: the longest cadence among the jobs whose data
+   * the snapshots carry (this loop, and the Tokenized Stocks prices folded into `observedFrom`).
+   */
+  refreshIntervalMs?: number
 }
 
 type PairedPool = {
@@ -430,11 +435,12 @@ export async function refreshStonks(deps: StonksDeps): Promise<void> {
     log.info('refresh.waiting', { snapshot: STONKS_SNAPSHOT, reason: 'pairing membership not computed yet' })
     return
   }
+  const cadence = deps.refreshIntervalMs ? { refreshIntervalMs: deps.refreshIntervalMs } : {}
   let published = 0
   for (const [slug, snapshot] of built.details) {
-    if ((await deps.publisher.publish(stonkSnapshotName(slug), snapshot)).status === 'published') published += 1
+    if ((await deps.publisher.publish(stonkSnapshotName(slug), { ...snapshot, ...cadence })).status === 'published') published += 1
   }
-  const result = await deps.publisher.publish(STONKS_SNAPSHOT, built.list)
+  const result = await deps.publisher.publish(STONKS_SNAPSHOT, { ...built.list, ...cadence })
   const fields = {
     snapshot: STONKS_SNAPSHOT,
     status: result.status,

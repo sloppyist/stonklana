@@ -5,7 +5,7 @@ import { SnapshotTransportProvider } from '@/features/snapshot/hooks'
 import { envelope, stonkDetailPayload, stonksPayload, tokenizedStocksPayload } from '@/features/snapshot/fixtures'
 import type { Coverage } from '@/features/snapshot/types'
 import { renderWithProviders } from '@/test/test-utils'
-import { CoverageNotes, formatClock, freshness, ProvenanceLine, STALE_AFTER_MS } from './snapshot-state'
+import { CoverageNotes, formatClock, freshness, ProvenanceLine, STALE_AFTER_MS, staleAfterMs } from './snapshot-state'
 import { StocksScreen } from './stocks-screen'
 import { StonkDetailScreen } from './stonk-detail-screen'
 import { StonksScreen } from './stonks-screen'
@@ -30,6 +30,14 @@ describe('freshness', () => {
     expect(freshness(iso(observed), observed + STALE_AFTER_MS + 1).kind).toBe('stale')
     expect(freshness(null, observed).kind).toBe('unknown')
     expect(freshness('not a date', observed).kind).toBe('unknown')
+  })
+
+  it('allows one missed refresh: stale past twice the published interval, the fixed age when none is published', () => {
+    const tenMinutes = 600_000
+    expect(staleAfterMs(tenMinutes)).toBe(2 * tenMinutes)
+    expect(staleAfterMs(undefined)).toBe(STALE_AFTER_MS)
+    expect(freshness(iso(observed), observed + 2 * tenMinutes, staleAfterMs(tenMinutes)).kind).toBe('fresh')
+    expect(freshness(iso(observed), observed + 2 * tenMinutes + 1, staleAfterMs(tenMinutes)).kind).toBe('stale')
   })
 })
 
@@ -60,6 +68,17 @@ describe('ProvenanceLine on a fake clock', () => {
 
     await view.rerender(<ProvenanceLine observedFrom={iso(Date.now() - 1_000)} />)
     expect(screen.queryByLabelText(/^STALE/)).toBeNull()
+  })
+
+  it('honours a longer stale threshold', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    vi.setSystemTime(observed + 15 * 60_000)
+    await render(<ProvenanceLine observedFrom={iso(observed)} staleAfter={20 * 60_000} />)
+    expect(screen.queryByLabelText(/^STALE/)).toBeNull()
+    await act(async () => {
+      vi.advanceTimersByTime(5 * 60_000 + 1_000)
+    })
+    expect(screen.getByLabelText('STALE · 20M OLD')).toBeTruthy()
   })
 
   it('labels an unknown source age as unknown, never as fresh', async () => {

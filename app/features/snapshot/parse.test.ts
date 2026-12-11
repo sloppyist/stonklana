@@ -147,3 +147,17 @@ describe('optional DexScreener fields', () => {
     expect(bad((c) => (c.data.tokens[0].dexscreenerUrl = 5))).toThrow(/dexscreenerUrl/)
   })
 })
+
+describe('optional refresh interval', () => {
+  it('is absent on older snapshots, kept when present, and must be a positive number', async () => {
+    const old = await raw('/v1/tokenized-stocks')
+    expect(snapshotEndpoints.tokenizedStocks.parse(old).refreshIntervalMs).toBeUndefined()
+    expect(snapshotEndpoints.tokenizedStocks.parse({ ...old, refreshIntervalMs: 600_000 }).refreshIntervalMs).toBe(
+      600_000,
+    )
+    expect(() => snapshotEndpoints.tokenizedStocks.parse({ ...old, refreshIntervalMs: 0 })).toThrow(/refreshIntervalMs/)
+    expect(() => snapshotEndpoints.tokenizedStocks.parse({ ...old, refreshIntervalMs: '600000' })).toThrow(
+      /refreshIntervalMs/,
+    )
+  })
+})

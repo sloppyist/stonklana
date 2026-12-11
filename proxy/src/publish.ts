@@ -15,6 +15,11 @@ export type BuiltSnapshot<T> = {
   data: T
   /** Suppliers whose data is in the payload; omitted by older builds (readers assume coingecko). */
   sources?: DataSource[]
+  /**
+   * How often the job behind this snapshot refreshes it, in ms. Clients flag the data stale only
+   * once it is older than twice this; omitted by older builds (clients fall back to a fixed age).
+   */
+  refreshIntervalMs?: number
 }
 
 export type Envelope<T> = BuiltSnapshot<T> & { snapshotId: string; generatedAt: string }
@@ -25,7 +30,7 @@ const NAME = /^[a-z0-9][a-z0-9-]*(\/[a-z0-9][a-z0-9-]*)*$/
 
 /** Content hash of everything except `generatedAt`: the id changes only when the content does. */
 export function snapshotIdOf<T>(built: BuiltSnapshot<T>): string {
-  const canonical = JSON.stringify({ observedFrom: built.observedFrom, coverage: built.coverage, data: built.data, sources: built.sources })
+  const canonical = JSON.stringify({ observedFrom: built.observedFrom, coverage: built.coverage, data: built.data, sources: built.sources, refreshIntervalMs: built.refreshIntervalMs })
   return createHash('sha256').update(canonical).digest('hex').slice(0, 16)
 }
 
@@ -75,6 +80,7 @@ export class Publisher {
       observedFrom: built.observedFrom,
       coverage: built.coverage,
       ...(built.sources ? { sources: built.sources } : {}),
+      ...(built.refreshIntervalMs ? { refreshIntervalMs: built.refreshIntervalMs } : {}),
       data: built.data,
     }
     const body = `${JSON.stringify(envelope)}\n`

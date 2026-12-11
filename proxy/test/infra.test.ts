@@ -137,6 +137,15 @@ describe('publisher', () => {
     expect(await readdir(dir)).toEqual(['x.json'])
   })
 
+  it('publishes the refresh interval only when given, and a new interval is new content', async () => {
+    const publisher = new Publisher(await tempDir())
+    await publisher.publish('x', built(1))
+    expect(await publisher.readEnvelope('x')).not.toHaveProperty('refreshIntervalMs')
+    const slower = await publisher.publish('x', { ...built(1), refreshIntervalMs: 600_000 })
+    expect(slower.status).toBe('published')
+    expect((await publisher.readEnvelope('x'))?.refreshIntervalMs).toBe(600_000)
+  })
+
   it('a failed write leaves the previous file untouched and cleans up', async () => {
     const dir = await tempDir()
     const publisher = new Publisher(dir)
@@ -236,13 +245,15 @@ describe('HTTP server', () => {
     const s = await start()
     try {
       expect((await fetch(`${s.base}/v1/tokenized-stocks`)).status).toBe(503) // nothing published yet
-      await refreshTokenizedStocks(s.deps)
+      await refreshTokenizedStocks({ ...s.deps, refreshIntervalMs: 600_000 })
       const res = await fetch(`${s.base}/v1/tokenized-stocks`)
       expect(res.status).toBe(200)
       expect(res.headers.get('access-control-allow-origin')).toBe('*')
       const body = Buffer.from(await res.arrayBuffer())
       expect(body.equals((await s.publisher.readRaw('tokenized-stocks'))!)).toBe(true)
-      expect(parseEnvelope(JSON.parse(body.toString()), parseTokenizedStocksPayload).data.tokens.length).toBeGreaterThan(0)
+      const parsed = parseEnvelope(JSON.parse(body.toString()), parseTokenizedStocksPayload)
+      expect(parsed.data.tokens.length).toBeGreaterThan(0)
+      expect(parsed.refreshIntervalMs).toBe(600_000)
       const preflight = await fetch(`${s.base}/v1/tokenized-stocks`, { method: 'OPTIONS' })
       expect(preflight.status).toBe(204)
       expect((await fetch(`${s.base}/v1/tokenized-stocks`, { method: 'POST' })).status).toBe(405)

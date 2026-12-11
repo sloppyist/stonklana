@@ -6,7 +6,7 @@ import type { Order } from './jupiter'
  */
 export type SwapState =
   | { phase: 'idle' }
-  | { phase: 'quoting'; previous: Order | null }
+  | { phase: 'quoting'; previous: Order | null; notice: string | null }
   | { phase: 'quoted'; quote: Order; notice: string | null }
   | { phase: 'quote-failed'; message: string }
   | { phase: 'building'; quote: Order }
@@ -16,7 +16,8 @@ export type SwapState =
   | { phase: 'failed'; message: string; signature: string | null; maybeLanded: boolean }
 
 export type SwapEvent =
-  | { type: 'quote-start' }
+  /** `refresh`: the timer re-quoting unchanged input, which keeps the current notice; new input clears it. */
+  | { type: 'quote-start'; refresh?: boolean }
   | { type: 'quote-ok'; quote: Order }
   | { type: 'quote-fail'; message: string }
   | { type: 'confirm' }
@@ -48,12 +49,14 @@ export function swapReducer(state: SwapState, event: SwapEvent): SwapState {
       return initialSwapState
     case 'quote-start':
       // Quotes may only be refreshed while nothing is in flight toward the wallet.
-      if (state.phase === 'idle' || state.phase === 'quote-failed') return { phase: 'quoting', previous: null }
-      if (state.phase === 'quoted') return { phase: 'quoting', previous: state.quote }
+      if (state.phase === 'idle' || state.phase === 'quote-failed')
+        return { phase: 'quoting', previous: null, notice: null }
+      if (state.phase === 'quoted')
+        return { phase: 'quoting', previous: state.quote, notice: event.refresh ? state.notice : null }
       if (state.phase === 'quoting') return state
       return state
     case 'quote-ok':
-      return state.phase === 'quoting' ? { phase: 'quoted', quote: event.quote, notice: null } : state
+      return state.phase === 'quoting' ? { phase: 'quoted', quote: event.quote, notice: state.notice } : state
     case 'quote-fail':
       return state.phase === 'quoting' ? { phase: 'quote-failed', message: event.message } : state
     case 'confirm':

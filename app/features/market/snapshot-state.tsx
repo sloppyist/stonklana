@@ -5,8 +5,17 @@ import { colors, ui } from '@/constants/theme'
 import type { Coverage, Envelope } from '@/features/snapshot/types'
 import { Action, Icon } from './ui'
 
-/** Spec §5.3 / §8.1: the "as of" line turns stale once the oldest source observation is this old. */
+/**
+ * Spec §5.3 / §8.1: the "as of" line turns stale once the oldest source observation is older than
+ * twice the proxy's published refresh interval (one missed refresh), or this fixed age when the
+ * snapshot does not say how often it refreshes.
+ */
 export const STALE_AFTER_MS = 120_000
+
+/** The age past which a snapshot refreshed every `refreshIntervalMs` counts as stale. */
+export function staleAfterMs(refreshIntervalMs: number | undefined): number {
+  return refreshIntervalMs !== undefined && refreshIntervalMs > 0 ? 2 * refreshIntervalMs : STALE_AFTER_MS
+}
 
 /** How often the provenance line re-evaluates age. Staleness is driven by this clock, never by fetches. */
 const TICK_MS = 1_000
@@ -31,11 +40,11 @@ export type Freshness =
   | { kind: 'unknown' }
 
 /** Age of a snapshot against `now`. A `null` or unparseable `observedFrom` is unknown, never fresh. */
-export function freshness(observedFrom: string | null, now: number): Freshness {
+export function freshness(observedFrom: string | null, now: number, staleAfter = STALE_AFTER_MS): Freshness {
   const observedAt = observedFrom === null ? Number.NaN : Date.parse(observedFrom)
   if (Number.isNaN(observedAt)) return { kind: 'unknown' }
   const ageMs = Math.max(now - observedAt, 0)
-  return { kind: ageMs > STALE_AFTER_MS ? 'stale' : 'fresh', observedAt, ageMs }
+  return { kind: ageMs > staleAfter ? 'stale' : 'fresh', observedAt, ageMs }
 }
 
 export function formatClock(timestamp: number): string {
@@ -125,13 +134,22 @@ export function useSnapshotView<T>(query: UseQueryResult<Envelope<T>>): {
 }
 
 /**
- * "As of HH:MM" from the oldest source observation, with a stale badge past 120s and an explicit
- * unknown-age label. Owns its own ticking clock so only this line re-renders each second.
+ * "As of HH:MM" from the oldest source observation, with a stale badge past `staleAfter` (see
+ * `staleAfterMs`) and an explicit unknown-age label. Owns its own ticking clock so only this line
+ * re-renders each second.
  */
-export function ProvenanceLine({ observedFrom, now: injected }: { observedFrom: string | null; now?: number }) {
+export function ProvenanceLine({
+  observedFrom,
+  staleAfter = STALE_AFTER_MS,
+  now: injected,
+}: {
+  observedFrom: string | null
+  staleAfter?: number
+  now?: number
+}) {
   const ticking = useNow()
   const now = injected ?? ticking
-  const state = now === null ? null : freshness(observedFrom, now)
+  const state = now === null ? null : freshness(observedFrom, now, staleAfter)
   return (
     <View style={[ui.row, s.provenance]} accessibilityLiveRegion="polite" testID="provenance">
       {state === null ? (
@@ -207,7 +225,7 @@ export function CoverageNotes({ coverage }: { coverage: Coverage }) {
 export function Provenance({ snapshot }: { snapshot: Envelope<unknown> }) {
   return (
     <View style={{ gap: 10 }}>
-      <ProvenanceLine observedFrom={snapshot.observedFrom} />
+      <ProvenanceLine observedFrom={snapshot.observedFrom} staleAfter={staleAfterMs(snapshot.refreshIntervalMs)} />
       <CoverageNotes coverage={snapshot.coverage} />
     </View>
   )

@@ -8,6 +8,8 @@ import {
   appendTransactionMessageInstruction,
   compileTransaction,
   createTransactionMessage,
+  getAddressEncoder,
+  getBase64Decoder,
   getTransactionEncoder,
   pipe,
   setTransactionMessageFeePayer,
@@ -25,12 +27,14 @@ import type { UseWalletReturn } from '@/features/wallet/wallet-types'
 
 const kit = vi.hoisted(() => ({
   mobileWallet: undefined as unknown,
+  session: undefined as unknown,
   providerProps: undefined as { children?: ReactNode; cluster?: unknown; identity?: unknown } | undefined,
 }))
 
 // The kit is the layer underneath the seam: the test doubles live here so the
 // assertions can prove the seam passes the kit's values through unchanged.
 vi.mock('@wallet-ui/react-native-kit', () => ({
+  transact: (callback: (wallet: unknown) => Promise<unknown>) => callback(kit.session),
   useMobileWallet: () => kit.mobileWallet,
   MobileWalletProvider: (props: { children?: ReactNode; cluster?: unknown; identity?: unknown }) => {
     kit.providerProps = props
@@ -107,6 +111,72 @@ describe('wallet seam (native pass-through)', () => {
     expect(signTransaction).toHaveBeenCalledOnce()
     expect(signTransaction.mock.calls[0]![0].messageBytes).toEqual(tx.messageBytes)
     expect(out).toEqual(wire)
+  })
+
+  describe('when the wallet refuses to reauthorize the stored token (code -1)', () => {
+    const payer = address('GsbwXfJraMomNxBcjK9jJ3YuPBQTd7pTvbwEfJvvZoP1')
+    const other = address('So11111111111111111111111111111111111111112')
+    const wireOf = () =>
+      new Uint8Array(
+        getTransactionEncoder().encode(
+          compileTransaction(
+            pipe(
+              createTransactionMessage({ version: 0 }),
+              (m) => setTransactionMessageFeePayer(payer, m),
+              (m) =>
+                setTransactionMessageLifetimeUsingBlockhash(
+                  { blockhash: '4NCYB3kRT8sCNodPNuCZo8VUh4xqpBQxsxed2wd9xaD4' as never, lastValidBlockHeight: 1n },
+                  m,
+                ),
+              (m) =>
+                appendTransactionMessageInstruction({ programAddress: address('11111111111111111111111111111111') }, m),
+            ),
+          ),
+        ),
+      )
+    const base64Address = (a: string) => getBase64Decoder().decode(getAddressEncoder().encode(address(a)))
+    const authFailed = Object.assign(new Error('authorization request failed'), { code: -1 })
+
+    async function readWallet() {
+      let seen: UseWalletReturn | undefined
+      function Reader() {
+        seen = useWallet()
+        return null
+      }
+      await render(<Reader />)
+      return seen!
+    }
+
+    it('authorizes afresh, without the token, and signs in that session', async () => {
+      const authorize = vi.fn(async (_params: object) => ({ accounts: [{ address: base64Address(payer) }] }))
+      const signTransactions = vi.fn(async ({ transactions }: { transactions: Transaction[] }) => transactions)
+      kit.session = { authorize, signTransactions }
+      kit.mobileWallet = { ...buildMobileWallet(), signTransaction: vi.fn().mockRejectedValue(authFailed) }
+      const wire = wireOf()
+      const out = await (await readWallet()).signTransaction(wire)
+      expect(authorize).toHaveBeenCalledOnce()
+      expect(authorize.mock.calls[0]![0]).not.toHaveProperty('auth_token')
+      expect(authorize.mock.calls[0]![0]).toMatchObject({ chain: 'solana:devnet', identity: { name: 'stub-app' } })
+      expect(signTransactions).toHaveBeenCalledOnce()
+      expect(out).toEqual(wire)
+    })
+
+    it('refuses to sign when the wallet authorizes a different account', async () => {
+      const signTransactions = vi.fn()
+      kit.session = { authorize: async () => ({ accounts: [{ address: base64Address(other) }] }), signTransactions }
+      kit.mobileWallet = { ...buildMobileWallet(), signTransaction: vi.fn().mockRejectedValue(authFailed) }
+      await expect((await readWallet()).signTransaction(wireOf())).rejects.toThrow(/different account/)
+      expect(signTransactions).not.toHaveBeenCalled()
+    })
+
+    it('rethrows any other wallet error without retrying', async () => {
+      const authorize = vi.fn()
+      kit.session = { authorize, signTransactions: vi.fn() }
+      const declined = Object.assign(new Error('declined'), { code: -3 })
+      kit.mobileWallet = { ...buildMobileWallet(), signTransaction: vi.fn().mockRejectedValue(declined) }
+      await expect((await readWallet()).signTransaction(wireOf())).rejects.toBe(declined)
+      expect(authorize).not.toHaveBeenCalled()
+    })
   })
 
   it('useWallet reflects a disconnected wallet as an undefined account', async () => {

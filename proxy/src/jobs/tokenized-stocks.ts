@@ -26,6 +26,8 @@ export type TokenizedStocksDeps = {
   maxQuoteAgeMs?: number
   /** Wrapper price is withheld when GeckoTerminal's differs from CoinGecko's by more than this fraction. */
   priceDivergenceMax?: number
+  /** This job's cadence, published as the snapshot's `refreshIntervalMs`. */
+  refreshIntervalMs?: number
 }
 
 const DEFAULT_MAX_QUOTE_AGE_MS = 60 * 60_000
@@ -280,7 +282,10 @@ export async function refreshTokenizedStocks(deps: TokenizedStocksDeps & { publi
     log.error('refresh.failed', { snapshot: TOKENIZED_STOCKS_SNAPSHOT, error: errorMessage(error), durationMs: Date.now() - started })
     throw error
   }
-  const result = await deps.publisher.publish(TOKENIZED_STOCKS_SNAPSHOT, built)
+  const result = await deps.publisher.publish(
+    TOKENIZED_STOCKS_SNAPSHOT,
+    deps.refreshIntervalMs ? { ...built, refreshIntervalMs: deps.refreshIntervalMs } : built,
+  )
   const fields = {
     snapshot: TOKENIZED_STOCKS_SNAPSHOT,
     status: result.status,

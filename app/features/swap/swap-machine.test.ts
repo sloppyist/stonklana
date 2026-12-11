@@ -37,6 +37,25 @@ describe('swap state machine', () => {
     ])
     expect(s).toMatchObject({ phase: 'quoted', notice: expect.stringContaining('Nothing was sent') })
   })
+  it('a declined notice survives the automatic quote refresh, and a new input clears it', () => {
+    const declined = run([
+      { type: 'quote-start' },
+      { type: 'quote-ok', quote },
+      { type: 'confirm' },
+      { type: 'built', order: quote },
+      { type: 'declined', quote },
+    ])
+    const refreshed = run(
+      [
+        { type: 'quote-start', refresh: true },
+        { type: 'quote-ok', quote },
+      ],
+      declined,
+    )
+    expect(refreshed).toMatchObject({ phase: 'quoted', notice: expect.stringContaining('Nothing was sent') })
+    const edited = run([{ type: 'quote-start' }, { type: 'quote-ok', quote }], declined)
+    expect(edited).toMatchObject({ phase: 'quoted', notice: null })
+  })
   it('a moved price returns to the quote and requires a new confirm', () => {
     const s = run([
       { type: 'quote-start' },

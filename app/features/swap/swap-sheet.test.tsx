@@ -52,6 +52,22 @@ const typeAmount = (v = '0.1') => fireEvent.changeText(screen.getByLabelText('Am
 beforeEach(() => makeWallet(false))
 
 describe('SwapSheet without a wallet', () => {
+  it('shows plain copy, never the raw library exception, when connecting fails', async () => {
+    const w = makeWallet(false)
+    w.connect.mockRejectedValueOnce(
+      new Error(
+        'com.solana.mobilewalletadapter.clientlib.scenario.LocalAssociationScenario$ConnectionFailedException: Unable to connect to websocket server',
+      ),
+    )
+    await open(makeApi())
+    fireEvent.press(screen.getByText('Connect wallet'))
+    await waitFor(
+      () =>
+        expect(screen.getByText("Couldn't connect to your wallet. Open your wallet app and try again.")).toBeTruthy(),
+      TIMEOUT,
+    )
+    expect(screen.queryByText(/ConnectionFailedException/)).toBeNull()
+  })
   it('shows a live quote with route, impact and no app fee, and never asks the wallet to do anything', async () => {
     const w = makeWallet(false)
     const api = makeApi()
@@ -88,6 +104,10 @@ describe('SwapSheet without a wallet', () => {
     expect(screen.getByText('Fee')).toBeTruthy()
     expect(screen.getByText('0.10% (same as Jupiter; Stonklana keeps it)')).toBeTruthy()
     expect(screen.queryByText('Stonklana fee')).toBeNull()
+    // The wallet's total can exceed "You pay": say why before the user meets the difference there.
+    expect(screen.getByTestId('network-costs')).toHaveTextContent(
+      /network fee.*one-time\s+deposit to open its token account/,
+    )
   })
 
   it('is honest when swaps are not configured in the build', async () => {

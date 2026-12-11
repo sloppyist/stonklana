@@ -141,6 +141,10 @@ function SwapBody({
             configured={config.feeMode === 'referral' && !!config.referralAccount}
             matchFee={config.feeMode === 'match' ? matchFeeLabel(quote.route) : null}
           />
+          <Text style={s.small} testID="network-costs">
+            Your wallet also charges a small Solana network fee and, if you don’t hold {outSymbol} yet, a one-time
+            deposit to open its token account. It shows the exact total before you sign.
+          </Text>
         </View>
       )}
 
@@ -201,9 +205,11 @@ function SwapBody({
           <Action
             onPress={() => {
               setConnectError(null)
-              wallet
-                .connect()
-                .catch((e: unknown) => setConnectError(e instanceof Error ? e.message : 'Could not connect.'))
+              wallet.connect().catch((e: unknown) => {
+                // Wallet-library errors are Java/JS exception text; the user gets plain copy, the log gets the cause.
+                console.warn('[swap] wallet connect failed', e)
+                setConnectError("Couldn't connect to your wallet. Open your wallet app and try again.")
+              })
             }}
           >
             Connect wallet

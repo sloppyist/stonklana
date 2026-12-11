@@ -98,6 +98,13 @@ function optionalSources(value: unknown, path: string): { sources?: DataSource[]
   }
 }
 
+function optionalInterval(value: unknown, path: string): { refreshIntervalMs?: number } {
+  if (value === undefined) return {}
+  const ms = num(value, path)
+  if (!(ms > 0)) fail(path, 'expected a positive number of milliseconds')
+  return { refreshIntervalMs: ms }
+}
+
 function optionalRowSource(e: Rec, path: string): { source?: RowSource; dexscreenerUrl?: string | null } {
   const out: { source?: RowSource; dexscreenerUrl?: string | null } = {}
   if (e.source !== undefined) {
@@ -137,6 +144,7 @@ export function parseEnvelope<T>(raw: unknown, parseData: (data: unknown, path: 
     observedFrom: nullableIso(o.observedFrom, 'observedFrom'),
     coverage: coverage(o.coverage, 'coverage'),
     ...optionalSources(o.sources, 'sources'),
+    ...optionalInterval(o.refreshIntervalMs, 'refreshIntervalMs'),
     data: parseData(o.data, 'data'),
   }
 }

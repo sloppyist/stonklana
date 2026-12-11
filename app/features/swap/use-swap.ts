@@ -70,6 +70,8 @@ export function useSwap({
   const inputMint = side === 'buy' ? payToken.mint : target.mint
   const outputMint = side === 'buy' ? target.mint : payToken.mint
 
+  // The inputs of the last quote request: a timer refresh of the same inputs keeps the sheet's notice.
+  const quotedInputs = useRef<string | null>(null)
   // Quote-only (no taker) while typing; the transaction is requested once, on the user's confirm press.
   useEffect(() => {
     const p = phase.current
@@ -78,9 +80,12 @@ export function useSwap({
       dispatch({ type: 'reset' })
       return
     }
+    const inputs = `${amount}|${inputMint}|${outputMint}`
+    const refresh = quotedInputs.current === inputs
+    quotedInputs.current = inputs
     const controller = new AbortController()
     const timer = setTimeout(() => {
-      dispatch({ type: 'quote-start' })
+      dispatch({ type: 'quote-start', refresh })
       api.order({ inputMint, outputMint, amount }, controller.signal).then(
         (quote) => !controller.signal.aborted && dispatch({ type: 'quote-ok', quote }),
         (e) =>
@@ -174,8 +179,8 @@ export function useSwap({
     try {
       signed = await wallet.signTransaction(Base64.toUint8Array(order.transaction))
     } catch (e) {
+      console.warn('[swap] signing did not complete', e)
       dispatch({ type: 'declined', quote: { ...order, transaction: null } })
-      void e
       return
     }
     dispatch({ type: 'signed', signature: signatureFor(signed, taker) })

@@ -123,10 +123,12 @@ describe('the Stonks list and detail snapshots', () => {
     e.gt.tokens.set(m1, token(m1, { marketCapUsd: 2_000_000, priceUsd: 0.5 }))
     await publishTokenized(e.publisher)
 
-    await refreshStonks(e.deps())
+    await refreshStonks({ ...e.deps(), refreshIntervalMs: 600_000 })
 
     const list = parseList(await read(e.dir, 'stonks'))
     expect(list.data.stocks.map((s) => s.stock.slug)).toEqual(['spacex', 'nvidia']) // by paired volume, desc
+    expect(list.refreshIntervalMs).toBe(600_000)
+    expect(parseDetail(await read(e.dir, 'stonks/spacex')).refreshIntervalMs).toBe(600_000)
     const spacex = list.data.stocks[0]!
     expect(spacex).toMatchObject({ pairCount: 2, volume24h: 10_000, liquidity: 40_000, memeMarketCap: 2_000_000, volumeGrowth24h: null, activity7d: null })
     expect(spacex.topMemes.map((c) => c.slug)).toEqual([m1, m2]) // known market cap first

@@ -109,6 +109,7 @@ scheduler.add({
       log,
       maxQuoteAgeMs: config.maxQuoteAgeMs,
       priceDivergenceMax: config.priceDivergenceMax,
+      refreshIntervalMs: config.tokenizedIntervalMs,
     }),
 })
 
@@ -136,6 +137,7 @@ scheduler.add({
       membershipIntervalMs: config.pairing.membershipIntervalMs,
       ohlcvRefreshMs: config.pairing.ohlcvRefreshMs,
       ohlcvMaxPerRun: config.pairing.ohlcvMaxPerRun,
+      refreshIntervalMs: Math.max(config.pairing.stonksIntervalMs, config.tokenizedIntervalMs),
     }),
 })
 

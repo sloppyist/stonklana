@@ -24,6 +24,11 @@ export type Envelope<T> = {
   coverage: Coverage
   /** Suppliers whose data is in the payload. Absent on snapshots from older proxies: treat as CoinGecko. */
   sources?: DataSource[]
+  /**
+   * How often the proxy refreshes this snapshot, in ms. The data is stale once older than twice
+   * this. Absent on snapshots from older proxies: the app falls back to a fixed age.
+   */
+  refreshIntervalMs?: number
   data: T
 }
 
