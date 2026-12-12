@@ -6,6 +6,15 @@ import { ExternalLink, openExternal } from '@/features/market/external-link'
 type Props = { capture: () => Promise<string>; caption: string }
 type Action = 'save' | 'reddit' | 'x'
 
+async function removeCapture(uri: string) {
+  try {
+    const { File } = await import('expo-file-system')
+    new File(uri).delete()
+  } catch {
+    // Best effort. The capture is in the app cache, distinct from the gallery copy.
+  }
+}
+
 async function savePng(uri: string) {
   if (Platform.OS === 'web') {
     const link = document.createElement('a')
@@ -16,16 +25,11 @@ async function savePng(uri: string) {
   }
 
   // Use the app-owned MediaStore write path. Gallery behavior still needs a physical Seeker test.
-  const { File } = await import('expo-file-system')
   try {
     const { Asset } = await import('expo-media-library')
     await Asset.create(uri)
   } finally {
-    try {
-      new File(uri).delete()
-    } catch {
-      // Best effort. The capture is in the app cache, distinct from the gallery copy.
-    }
+    await removeCapture(uri)
   }
 }
 
@@ -35,7 +39,20 @@ async function copyCaption(text: string) {
   Clipboard.setString(text)
 }
 
-// Until the Seeker receiving apps have been tested, use the manual attachment flow.
+async function shareNative(action: 'reddit' | 'x', uri: string, text: string) {
+  const { default: Share, Social } = await import('react-native-share')
+  const options = { url: uri, type: 'image/png', message: text, failOnCancel: false }
+  if (action === 'x') {
+    // shareSingle otherwise opens a web draft with a local file URI when X is absent.
+    if (Platform.OS === 'android' && !(await Share.isPackageInstalled('com.twitter.android')).isInstalled)
+      return 'unavailable'
+    const result = await Share.shareSingle({ ...options, social: Social.Twitter })
+    return result.success ? 'opened' : 'cancelled'
+  }
+  const result = await Share.open({ ...options, title: 'Share to r/stonklana' })
+  return result.dismissedAction || !result.success ? 'cancelled' : 'opened'
+}
+
 export function ShareActions({ capture, caption }: Props) {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
@@ -47,13 +64,37 @@ export function ShareActions({ capture, caption }: Props) {
     setRetry(null)
     setNotice('Preparing image…')
     try {
-      await savePng(await capture())
+      const png = await capture()
+      const text = action === 'x' ? [caption.trim(), 'via @stonklana'].filter(Boolean).join(' ') : caption.trim()
+      if (action !== 'save' && !web) {
+        const outcome = await shareNative(action, png, text).catch(() => 'unavailable')
+        if (outcome === 'cancelled') {
+          await removeCapture(png)
+          setNotice('Sharing cancelled.')
+          return
+        }
+        if (outcome === 'opened') {
+          // Android reports a handoff before the recipient necessarily reads the file.
+          setTimeout(() => void removeCapture(png), 60 * 60 * 1000)
+          const opened = action === 'x' ? 'Opened X.' : 'Opened the share sheet.'
+          if (!text) setNotice(opened)
+          else {
+            try {
+              await copyCaption(text)
+              setNotice(opened + ' Caption copied.')
+            } catch {
+              setNotice(opened + ' Couldn’t copy the caption.')
+            }
+          }
+          return
+        }
+      }
+      await savePng(png)
       if (action === 'save') {
         setNotice(web ? 'Download started.' : 'Image saved to your gallery.')
         return
       }
 
-      const text = action === 'x' ? [caption.trim(), 'via @stonklana'].filter(Boolean).join(' ') : caption.trim()
       const prefix =
         action === 'x' ? 'https://x.com/intent/tweet?text=' : 'https://www.reddit.com/r/stonklana/submit?title='
       const url = prefix + encodeURIComponent(text)
@@ -112,11 +153,14 @@ export function ShareActions({ capture, caption }: Props) {
     <View style={styles.actions}>
       {button('save', 'Save image')}
       <View style={styles.row}>
-        {button('reddit', 'Post to r/stonklana')}
-        {button('x', 'Post on X')}
+        {button('reddit', web ? 'Post to r/stonklana' : 'Share to Reddit')}
+        {button('x', web ? 'Post on X' : 'Share on X')}
       </View>
       <Text style={ui.body} accessibilityLiveRegion="polite">
-        {notice || 'Post buttons save the image, copy your caption and open a draft. Attach the saved image there.'}
+        {notice ||
+          (web
+            ? 'Post buttons save the image, copy your caption and open a draft. Attach the saved image there.'
+            : 'Open X or choose Reddit in the share sheet. Review the image and caption before posting.')}
       </Text>
       {retry?.caption === caption && (
         <ExternalLink label="Open composer" url={retry.url} style={styles.button}>
