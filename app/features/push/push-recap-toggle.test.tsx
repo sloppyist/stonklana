@@ -90,6 +90,24 @@ describe('PushRecapToggle', () => {
     })
   })
 
+  it('keeps the board and About switches in sync', async () => {
+    vi.mocked(notifications.getPermissionsAsync).mockResolvedValue(granted as never)
+    vi.mocked(notifications.getExpoPushTokenAsync).mockResolvedValue({ type: 'expo', data: TOKEN } as never)
+    const requests = mockFetch()
+    await render(
+      <>
+        <PushRecapToggle baseUrl={BASE_URL} notifications={notifications} />
+        <PushRecapToggle baseUrl={BASE_URL} notifications={notifications} />
+      </>,
+    )
+    const switches = () => screen.getAllByLabelText('Get stonk recaps')
+    await fireEvent(switches()[0], 'onValueChange', true)
+    await waitFor(() => expect(screen.getByText(/Recaps are on/)).toBeTruthy())
+    await fireEvent(switches()[1], 'onValueChange', false)
+    await waitFor(() => expect(requests.mock.calls[1]?.[0]).toBe(BASE_URL + '/v1/push/unsubscribe'))
+    expect(screen.queryByText(/Recaps are on/)).toBeNull()
+  })
+
   it('keeps the opt-in on when unregistering fails, so the user can retry', async () => {
     await AsyncStorage.setItem('stonklana.push-recaps.v1', JSON.stringify({ enabled: true, token: TOKEN }))
     mockFetch(() => new Response('{"error":"down"}', { status: 503 }))

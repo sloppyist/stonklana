@@ -21,7 +21,9 @@ export type PoolSeries = {
   /** Start (unix s) of the first hourly bucket in `volumes`/`closes`. */
   startTs: number
   /** Contiguous hourly buckets, oldest first. */
-  volumes: number[]
+  /** Earlier caches filled missing hours with zero and must be refreshed. */
+  sparse: true
+  volumes: (number | null)[]
   closes: (number | null)[]
 }
 
@@ -58,14 +60,15 @@ export function toSeries(candles: readonly Candle[], fetchedAt: string): PoolSer
   const startTs = Math.floor((sorted[0] as Candle).ts / HOUR_S) * HOUR_S
   const endTs = Math.floor((sorted[sorted.length - 1] as Candle).ts / HOUR_S) * HOUR_S
   const n = Math.round((endTs - startTs) / HOUR_S) + 1
-  const volumes = new Array<number>(n).fill(0)
+  const volumes = new Array<number | null>(n).fill(null)
   const closes = new Array<number | null>(n).fill(null)
   for (const c of sorted) {
     const i = Math.round((Math.floor(c.ts / HOUR_S) * HOUR_S - startTs) / HOUR_S)
-    volumes[i] = (volumes[i] ?? 0) + c.volumeUsd
+    if (volumes[i] !== null || c.ts % HOUR_S !== 0 || c.volumeUsd < 0) return null
+    volumes[i] = c.volumeUsd
     if (c.close !== null) closes[i] = c.close
   }
-  return { fetchedAt, startTs, volumes, closes }
+  return { fetchedAt, startTs, sparse: true, volumes, closes }
 }
 
 export class HistoryStore {
@@ -83,7 +86,8 @@ export class HistoryStore {
     if (!this.file) return
     try {
       const raw = JSON.parse(await readFile(this.file, 'utf8')) as Partial<HistoryState>
-      this.state = { snapshots: raw.snapshots ?? [], series: raw.series ?? {} }
+      const series = Object.fromEntries(Object.entries(raw.series ?? {}).filter(([, row]) => row.sparse === true))
+      this.state = { snapshots: raw.snapshots ?? [], series }
     } catch {
       /* no history yet */
     }
@@ -185,9 +189,11 @@ export class HistoryStore {
       for (const address of pools) {
         const series = this.state.series[address]
         if (!series || now.getTime() - Date.parse(series.fetchedAt) > DAY_S * 1000) return null
-        for (let i = 0; i < series.volumes.length; i += 1) {
-          const ts = series.startTs + i * HOUR_S
-          if (ts >= windowEnd - DAY_S && ts < windowEnd) sum += series.volumes[i] as number
+        const endIndex = (windowEnd - series.startTs) / HOUR_S
+        for (let i = endIndex - 24; i < endIndex; i += 1) {
+          const volume = series.volumes[i]
+          if (volume == null) return null
+          sum += volume
         }
       }
       points.push(sum)
@@ -200,6 +206,18 @@ export class HistoryStore {
     }
     points.push(latest)
     return points
+  }
+
+  /** Exactly 168 hours between completed hourly closes. Never use a carried chart price. */
+  weekMove(address: string, now: Date): number | null {
+    const series = this.state.series[address]
+    if (!series) return null
+    const end = Math.floor(now.getTime() / 1000 / HOUR_S) - series.startTs / HOUR_S
+    if (end < 169 || end > series.closes.length) return null
+    const prices = series.closes.slice(end - 169, end)
+    if (prices.some((p) => p === null || p <= 0)) return null
+    const change = (prices[168]! / prices[0]! - 1) * 100
+    return Number.isFinite(change) ? change : null
   }
 
   /** Hourly closes (last `max`), oldest first, for one pool: null if unknown. */

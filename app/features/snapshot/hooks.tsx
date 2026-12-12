@@ -16,7 +16,7 @@ export function SnapshotTransportProvider({
   return <TransportContext.Provider value={transport}>{children}</TransportContext.Provider>
 }
 
-function useTransport(): SnapshotTransport {
+export function useTransport(): SnapshotTransport {
   return useContext(TransportContext) ?? getDefaultTransport()
 }
 

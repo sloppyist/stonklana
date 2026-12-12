@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { screen, waitFor } from '@testing-library/react-native'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native'
 import { describe, expect, it, vi } from 'vitest'
 import { SnapshotTransportProvider } from '@/features/snapshot/hooks'
 import { envelope, stonkDetailPayload } from '@/features/snapshot/fixtures'
@@ -35,6 +35,48 @@ function detail(): StonkDetailPayload {
 }
 
 describe('StonkDetailScreen over the snapshot contract', () => {
+  it('gates the stock and every coin with the same cached flag and fails closed on refetch', async () => {
+    const payload = detail()
+    const current = new Date().toISOString()
+    let enabled: unknown = 'true'
+    const transport: SnapshotTransport = {
+      async fetchSnapshot(path) {
+        if (path === '/v1/flags') {
+          if (enabled === null) throw new Error('Offline')
+          return { imageGenerator: enabled }
+        }
+        return envelope(path, payload, { generatedAt: current, observedFrom: current })
+      },
+    }
+    const { queryClient } = await renderWithProviders(
+      <SnapshotTransportProvider transport={transport}>
+        <StonkDetailScreen slug="spacex" />
+      </SnapshotTransportProvider>,
+    )
+    await screen.findAllByText(payload.stock.name)
+    const controls = () => screen.queryAllByLabelText(/^Generate an image for /)
+    expect(controls()).toHaveLength(0)
+    async function refetch(value: unknown) {
+      enabled = value
+      await act(async () => {
+        await queryClient.refetchQueries({ queryKey: ['flags'] })
+      })
+    }
+    await refetch(false)
+    expect(controls()).toHaveLength(0)
+    await refetch(true)
+    await waitFor(() => expect(controls()).toHaveLength(payload.coins.length + 1))
+    const coin = payload.coins[0]
+    await fireEvent.press(screen.getByRole('button', { name: `Generate an image for ${coin.coin.name}` }))
+    expect(screen.getByRole('button', { name: 'Stonklana', selected: true })).toBeTruthy()
+    expect(screen.queryByLabelText('Save image')).toBeNull()
+    await fireEvent.press(await screen.findByRole('button', { name: 'Market cap' }))
+    expect(screen.getByLabelText('Save image')).toBeTruthy()
+    await refetch(null)
+    await waitFor(() => expect(screen.queryByLabelText('Save image')).toBeNull())
+    expect(controls()).toHaveLength(0)
+  })
+
   it('renders the stock, its wrapper price and its coins from the envelope', async () => {
     const payload = detail()
     payload.stock = { ...payload.stock, name: 'Acme Corp', symbol: 'ACME' }

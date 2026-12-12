@@ -164,6 +164,7 @@ scheduler.add({
 
 const swapConfig = loadSwapConfig()
 const server = createApp({
+  flags: config.flags,
   publisher,
   map,
   scheduler,

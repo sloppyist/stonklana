@@ -414,6 +414,21 @@ describe('history: 7d activity and sparklines from upstream OHLCV', () => {
     expect(points[6]).toBe(333)
   })
 
+  it('rejects gaps, short series and stale endpoints instead of inventing zero volume or carrying prices', () => {
+    const h = new HistoryStore(null)
+    const end = Math.floor(T0.getTime() / HOUR) * 3600
+    const candles = hourly(end, 200, () => 0)
+    h.setSeries('p', toSeries(candles, T0.toISOString())!)
+    expect(h.weekMove('p', T0)).toBeCloseTo((1.198 / 1.030 - 1) * 100)
+    expect(h.weekMove('p', new Date(T0.getTime() + 2 * HOUR))).toBeNull()
+    expect(h.activity7d(['p'], new Map([['p', 0]]), T0)).toEqual(Array(7).fill(0))
+    for (const sparse of [candles.filter((_, i) => i !== 100), candles.slice(-96)]) {
+      h.setSeries('p', toSeries(sparse, T0.toISOString())!)
+      expect(h.weekMove('p', T0)).toBeNull()
+      expect(h.activity7d(['p'], new Map([['p', 1]]), T0)).toBeNull()
+    }
+  })
+
   it('is null unless EVERY pool has a recent series, so it never covers fewer pools than the totals', () => {
     const h = new HistoryStore(null)
     const endTs = Math.floor(T0.getTime() / 1000 / 3600) * 3600

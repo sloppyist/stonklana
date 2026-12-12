@@ -3,6 +3,8 @@ import { useMemo, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { isGain, matchesQuery, sortNullsLast } from '@/features/market/numbers'
 import { colors, mono, ui, UNAVAILABLE, usd } from '@/constants/theme'
+import { Generator } from '@/features/generator/generator'
+import { useFlags } from '@/features/snapshot/flags'
 import { useStonkDetail } from '@/features/snapshot/hooks'
 import { BuyButton } from '@/features/swap/swap-host'
 import { mintOf } from '@/features/swap/tokens'
@@ -130,6 +132,9 @@ function StonkDetail({
   pull: PullProps
 }) {
   const { stock } = detail
+  const { imageGenerator } = useFlags()
+  const [target, setTarget] = useState<{ coinSlug?: string } | null>(null)
+  if (!imageGenerator && target) setTarget(null)
   const compact = useViewportWidth() < 900
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('Market cap')
@@ -179,6 +184,16 @@ function StonkDetail({
           </View>
         </View>
         <View style={[ui.row, { gap: 10, flexWrap: 'wrap' }]}>
+          {imageGenerator && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Generate an image for ${stock.name}`}
+              style={s.generate}
+              onPress={() => setTarget({})}
+            >
+              <Text style={s.generateLabel}>✦ Generate an image</Text>
+            </Pressable>
+          )}
           <BuyButton
             label={`Buy ${detail.priceWrapper?.token.symbol ?? ''}`.trim()}
             target={
@@ -303,7 +318,12 @@ function StonkDetail({
         </View>
         {visible.map((coin) => (
           <View key={coin.coin.slug}>
-            <MemeRow coin={coin} stock={stock} compact={compact} />
+            <MemeRow
+              coin={coin}
+              stock={stock}
+              compact={compact}
+              onGenerate={imageGenerator ? () => setTarget({ coinSlug: coin.coin.slug }) : undefined}
+            />
             <DexScreenerLink url={coin.dexscreenerUrl} source={coin.source} name={coin.coin.name} />
           </View>
         ))}
@@ -331,11 +351,24 @@ function StonkDetail({
           page.
         </Text>
       </View>
+      {imageGenerator && target && (
+        <Generator detail={view.snapshot} coinSlug={target.coinSlug} onClose={() => setTarget(null)} />
+      )}
     </AppFrame>
   )
 }
 
-function MemeRow({ coin, stock, compact }: { coin: Coin; stock: AssetRef; compact: boolean }) {
+function MemeRow({
+  coin,
+  stock,
+  compact,
+  onGenerate,
+}: {
+  coin: Coin
+  stock: AssetRef
+  compact: boolean
+  onGenerate?: () => void
+}) {
   const [hovered, setHovered] = useState(false)
   const mint = mintOf(coin, coin.coin)
   return (
@@ -391,13 +424,25 @@ function MemeRow({ coin, stock, compact }: { coin: Coin; stock: AssetRef; compac
           </View>
         )}
       </ExternalLink>
-      {mint && (
-        <BuyButton
-          row
-          label="Buy"
-          target={{ mint, symbol: coin.coin.symbol, name: coin.coin.name, liquidityUsd: coin.liquidity }}
-        />
-      )}
+      <View style={[ui.row, { justifyContent: 'flex-end', flexWrap: 'wrap' }]}>
+        {onGenerate && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Generate an image for ${coin.coin.name}`}
+            onPress={onGenerate}
+            style={[s.generate, { marginBottom: 14, marginHorizontal: 18 }]}
+          >
+            <Text style={s.generateLabel}>✦ Image</Text>
+          </Pressable>
+        )}
+        {mint && (
+          <BuyButton
+            row
+            label="Buy"
+            target={{ mint, symbol: coin.coin.symbol, name: coin.coin.name, liquidityUsd: coin.liquidity }}
+          />
+        )}
+      </View>
     </View>
   )
 }
@@ -408,6 +453,16 @@ function holdersLabel(holders: number | null, short = false) {
 }
 
 const s = StyleSheet.create({
+  generate: {
+    minHeight: 44,
+    minWidth: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    backgroundColor: colors.limeDark,
+    borderRadius: 8,
+  },
+  generateLabel: { color: colors.lime, fontSize: 13, fontWeight: '600' },
   capNote: { padding: 14, borderTopWidth: 1, borderTopColor: colors.border },
   title: { color: colors.text, fontSize: 43, fontWeight: '700', letterSpacing: -1.5 },
   stockLink: {

@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import { defaultFlags } from './config.ts'
 import type { Logger } from './log.ts'
 import { silentLogger } from './log.ts'
 import type { MintMap } from './mint-map.ts'
@@ -16,6 +17,7 @@ export type ServerDeps = {
   swap?: SwapHandler
   /** Push token registration (`/v1/push/*`); absent = those routes are 404. */
   push?: PushHandler
+  flags?: typeof defaultFlags
   log?: Logger
 }
 
@@ -79,6 +81,9 @@ export function createApp(deps: ServerDeps): Server {
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return sendError(res, 405, 'method not allowed', { allow: 'GET, OPTIONS' })
 
+    if (path === '/v1/flags') {
+      return send(res, 200, JSON.stringify(deps.flags ?? defaultFlags), { 'cache-control': 'no-store' })
+    }
     if (path === '/healthz') {
       return send(res, 200, JSON.stringify({ ok: true, jobs: deps.scheduler?.statuses() ?? [] }), { 'cache-control': 'no-store' })
     }

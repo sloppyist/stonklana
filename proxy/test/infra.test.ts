@@ -233,13 +233,23 @@ describe('shared-pool discovery', () => {
 })
 
 describe('HTTP server', () => {
-  async function start() {
+  async function start(flags?: ReturnType<typeof loadConfig>['flags']) {
     const { deps, publisher } = await buildDeps()
-    const server = createApp({ publisher, map: deps.map })
+    const server = createApp({ publisher, map: deps.map, flags })
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
     return { deps, publisher, base, close: () => new Promise((r) => server.close(r)) }
   }
+
+  it.each([false, true])('serves independent, default-off public flags (generator %s)', async (enabled) => {
+    const config = loadConfig(enabled ? { IMAGE_GENERATOR_ENABLED: 'true' } : {})
+    const s = await start(config.flags)
+    try {
+      expect(await (await fetch(`${s.base}/v1/flags`)).json()).toEqual({ imageGenerator: enabled, community: false, latestWeek: null })
+    } finally {
+      await s.close()
+    }
+  })
 
   it('serves the published bytes with CORS, and the app parser accepts them', async () => {
     const s = await start()

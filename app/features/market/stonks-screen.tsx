@@ -7,6 +7,7 @@ import { useStonks } from '@/features/snapshot/hooks'
 import type { StonksPayload } from '@/features/snapshot/types'
 import { AppFrame } from './app-frame'
 import { AssetLogo } from './asset-logo'
+import { CommunityCard } from './community-card'
 import { ExternalLink, linkTarget } from './external-link'
 import {
   EmptyState,
@@ -220,6 +221,7 @@ export function StonksScreen() {
           company endorsement. All figures are drawn from the current snapshot.
         </Text>
       </View>
+      <CommunityCard />
     </AppFrame>
   )
 }

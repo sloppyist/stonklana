@@ -160,3 +160,56 @@ Extrapolation to the full universe (about 31 liquid xStocks plus PreStocks; spik
 
 `refresh.ok` (published or unchanged), `refresh.empty` (a valid empty result, published), `refresh.failed`
 (nothing published, last snapshot still served), `run.skipped_overlap`, `run.failed`, `upstream.retry`.
+
+## Community features and local weekly recaps
+
+`GET /v1/flags` serves independent `imageGenerator` and `community` switches. Set
+`IMAGE_GENERATOR_ENABLED=true` or `COMMUNITY_ENABLED=true` in the proxy environment and restart
+to enable one. Both default off. The app polls while focused and fails closed on errors.
+Keep `LATEST_PUBLISHED_WEEK` unset until a reviewed page is actually live. Set it to its ID
+after deployment to show the archive and latest recap links on the board. The app also checks
+the UTC window. The board shares the existing occasional push opt-in. Nothing schedules or sends
+a new weekly notification.
+
+Run in `proxy/` with Node 24, dependencies installed and DejaVu Sans available for preview rendering.
+The CLI reads the local .env if present. It uses the current pairing job's Solana membership cache
+beside SNAPSHOT_DIR, plus the configured CoinGecko or keyless GeckoTerminal client. Let the existing
+proxy refresh membership first. Membership older than two configured discovery cycles
+(PAIRING_MEMBERSHIP_INTERVAL_MS) is stale. A missing, future, stale or empty list blocks publication.
+
+```sh
+pnpm recap build 2026-q4-w10 --dry-run
+pnpm recap build 2026-q4-w10 --clean
+pnpm recap archive
+```
+
+Dry runs live only under `data/recaps/dry-run/<id>/`. Clean up each experiment with the same
+week ID. The archive command prepares a local pending page even before the first review.
+Weeks begin Monday UTC. Week 1 begins on the quarter's first Monday, leaving earlier days
+in the previous quarter. January 4–10, 2027 is the first eligible week. On or after January 11 UTC:
+
+```sh
+pnpm recap build 2027-q1-w1
+# Stop here. A person reads payload.json, page.txt, reddit.md and x.txt in data/recaps/review/2027-q1-w1/.
+# Only after approval, record the review and render locally.
+pnpm recap review 2027-q1-w1
+pnpm recap publish 2027-q1-w1
+```
+
+One hourly OHLCV request per tracked main pool covers the requested week. The job requires 168
+unique aligned buckets, calculates volume in USD, and compares the paired coin's Monday opening
+price with its Sunday close. Explicit zero-volume candles count. Missing buckets, unavailable
+endpoints or missing boundary prices leave gaps and block publication. Inspect `issues` for details.
+Rankings cover current members only. Check names, figures, tone, links, credits and disclosures by
+hand. If changes are needed, fix the generator or inputs and rebuild. Approval covers the exact
+payload and generated files. A rebuild invalidates it. There is no social API call or scheduler.
+
+**Deployment blocked on owner.** Keep `data/recaps/` private. Before public use confirm the week
+convention, paid plan, written permission for derived data, archives and social images, attribution
+(including standalone PNGs, which cannot hold live hyperlinks), licensed underlying feed, and
+[release checks](../docs/legal/community-release.md). The SVG preview and HTML have live links.
+After clearance the site operator can overlay only the `week/` and `weeks/` trees from
+`data/recaps/publish/` on the static site root, retaining earlier weeks on each deployment.
+The host's directory indexes serve /week/<id> and /weeks without a site build. Keep those trees
+in subsequent landing-page deployments too. Never upload review or dry-run files. Verify both
+routes and X and Reddit link previews on the approved host before enabling links or posting.

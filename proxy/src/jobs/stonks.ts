@@ -217,6 +217,7 @@ export async function buildStonks(deps: StonksDeps): Promise<BuiltStonks | null>
         liquidity: ok ? (p.pool?.reserveUsd ?? null) : null,
         holders: null,
         marketCap,
+        weekMove: ok ? deps.history.weekMove(p.entry.poolAddress, now) : null,
         sparkline7d: closes && closes.length >= 2 ? (price !== null ? [...closes, price] : closes) : [],
         mint: p.entry.mint,
         ...(source ? { source } : {}),
@@ -240,7 +241,7 @@ export async function buildStonks(deps: StonksDeps): Promise<BuiltStonks | null>
     growthCompared += growth.compared
     growthJoined += growth.joined
     if (mine.length > 0 && growth.percent === null) growthAnyNull = true
-    const activity7d = mine.length > 0 ? deps.history.activity7d(poolList, liveVolumes, now) : null
+    const activity7d = mine.length > 0 && okPools.length === mine.length ? deps.history.activity7d(poolList, liveVolumes, now) : null
     if (mine.length > 0 && activity7d === null) activityMissing += 1
 
     return {

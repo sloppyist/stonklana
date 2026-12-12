@@ -89,6 +89,8 @@ export type StonkDetailPayload = {
     liquidity: number | null
     holders: number | null
     marketCap: number | null
+    /** 7d price change in percent from 169 uninterrupted completed hourly closes. */
+    weekMove?: number | null
     sparkline7d: number[]
     /** Who supplied this coin's figures. Absent on older snapshots. */
     source?: RowSource

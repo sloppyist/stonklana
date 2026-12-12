@@ -9,6 +9,9 @@ const STORAGE_KEY = 'stonklana.push-recaps.v1'
 const CHANNEL_ID = 'stonk-recaps'
 
 type SavedRegistration = { enabled: boolean; token: string | null }
+// The board card and the About sheet can be mounted at the same time.
+const subscribers = new Set<(saved: SavedRegistration) => void>()
+
 type Notice = { kind: 'error' | 'denied' | 'info'; text: string } | null
 
 const DENIED_TEXT =
@@ -68,6 +71,12 @@ export function PushRecapToggle({
 
   useEffect(() => {
     let mounted = true
+    function sync(saved: SavedRegistration) {
+      setEnabled(saved.enabled)
+      setToken(saved.token)
+      setNotice(null)
+    }
+    subscribers.add(sync)
     void (async () => {
       const saved = parseSaved(await AsyncStorage.getItem(STORAGE_KEY))
       if (!mounted) return
@@ -76,6 +85,7 @@ export function PushRecapToggle({
       setLoaded(true)
     })()
     return () => {
+      subscribers.delete(sync)
       mounted = false
     }
   }, [])
@@ -84,6 +94,7 @@ export function PushRecapToggle({
 
   async function saveRegistration(next: SavedRegistration) {
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+    subscribers.forEach((sync) => sync(next))
   }
 
   async function enableRecaps() {
@@ -108,8 +119,6 @@ export function PushRecapToggle({
       const pushToken = (await Notifications.getExpoPushTokenAsync({ projectId: id })).data
       await subscribePushToken(baseUrl, pushToken)
       await saveRegistration({ enabled: true, token: pushToken })
-      setToken(pushToken)
-      setEnabled(true)
       setNotice({ kind: 'info', text: 'Recaps are on. They are occasional and informational, never advice.' })
     } catch (error) {
       setNotice({ kind: 'error', text: errorText(error) })
@@ -125,8 +134,6 @@ export function PushRecapToggle({
       const baseUrl = configuredBaseUrl
       if (token && baseUrl) await unsubscribePushToken(baseUrl, token)
       await saveRegistration({ enabled: false, token: null })
-      setToken(null)
-      setEnabled(false)
       setNotice({ kind: 'info', text: 'Recaps are off. This device token has been unregistered.' })
     } catch (error) {
       setNotice({ kind: 'error', text: `Could not unregister this device yet. ${errorText(error)}` })

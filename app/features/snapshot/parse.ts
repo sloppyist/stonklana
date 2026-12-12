@@ -200,6 +200,7 @@ export function parseStonkDetailPayload(raw: unknown, path = 'data'): StonkDetai
         volume24h: metric(e.volume24h, `${p}.volume24h`),
         liquidity: metric(e.liquidity, `${p}.liquidity`),
         holders: metric(e.holders, `${p}.holders`),
+        ...(e.weekMove !== undefined ? { weekMove: metric(e.weekMove, `${p}.weekMove`) } : {}),
         marketCap: metric(e.marketCap, `${p}.marketCap`),
         sparkline7d: series(e.sparkline7d, `${p}.sparkline7d`),
         ...optionalRowSource(e, p),

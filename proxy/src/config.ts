@@ -1,7 +1,10 @@
 import { resolve } from 'node:path'
 import type { DataSource } from './contract.ts'
 
+export const defaultFlags = { imageGenerator: false, community: false, latestWeek: null as string | null }
+
 export type Config = {
+  flags: typeof defaultFlags
   host: string
   port: number
   snapshotDir: string
@@ -94,6 +97,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, cwd = process.c
   // Faster cadences when the CoinGecko free-tier limits do not bind (a key, or CoinGecko not in use).
   const roomy = key !== null || !dataSources.includes('coingecko')
   return {
+    flags: {
+      imageGenerator: bool(env, 'IMAGE_GENERATOR_ENABLED', defaultFlags.imageGenerator),
+      community: bool(env, 'COMMUNITY_ENABLED', defaultFlags.community),
+      latestWeek: env.LATEST_PUBLISHED_WEEK?.trim() || null,
+    },
     // Loopback by default: nothing is publicly exposed until D4 clears it and someone sets HOST.
     host: env.HOST?.trim() || '127.0.0.1',
     port: int(env, 'PORT', 8787),
