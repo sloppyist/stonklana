@@ -1,3 +1,5 @@
+import { stockKey, pairKey } from '../../../proxy/shared/watchlist'
+import { WatchStar } from './watchlist'
 import { Link } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
@@ -176,6 +178,7 @@ function StonkDetail({
                 {stock.name}
               </Text>
               <Pill accent>{stock.symbol}</Pill>
+              <WatchStar id={stockKey(stock.slug)} label={stock.symbol} />
             </View>
             <Text style={ui.body}>
               Tokenized price {usd(detail.price)}
@@ -373,57 +376,66 @@ function MemeRow({
   const mint = mintOf(coin, coin.coin)
   return (
     <View style={s.memeWrap}>
-      <ExternalLink
-        url={coin.coin.coingeckoUrl}
-        label={`View ${coin.coin.name} on CoinGecko`}
-        onHoverIn={() => setHovered(true)}
-        onHoverOut={() => setHovered(false)}
-        style={({ pressed }) => [s.memeRow, (hovered || pressed) && { backgroundColor: '#20271C' }]}
-      >
-        <View style={ui.row}>
-          <View style={[ui.row, { flex: 1, gap: compact ? 9 : 13, minWidth: 0 }]}>
-            <AssetLogo asset={coin.coin} size={compact ? 35 : 41} round />
-            <View style={{ flexShrink: 1, gap: 6 }}>
-              <Text numberOfLines={1} style={s.coinName}>
-                {coin.coin.name}
-              </Text>
-              <Text numberOfLines={1} style={s.pairLabel}>
-                {coin.coin.symbol}
-                <Text style={{ color: colors.lime }}> / {stock.symbol}</Text>
-              </Text>
+      <View style={ui.row}>
+        <WatchStar id={pairKey(stock.slug, coin)} label={`${coin.coin.symbol} / ${stock.symbol}`} />
+        <View style={{ flex: 1 }}>
+          <ExternalLink
+            url={coin.coin.coingeckoUrl}
+            label={`View ${coin.coin.name} on CoinGecko`}
+            onHoverIn={() => setHovered(true)}
+            onHoverOut={() => setHovered(false)}
+            style={({ pressed }) => [
+              s.memeRow,
+              { paddingLeft: 0 },
+              (hovered || pressed) && { backgroundColor: '#20271C' },
+            ]}
+          >
+            <View style={ui.row}>
+              <View style={[ui.row, { flex: 1, gap: compact ? 9 : 13, minWidth: 0 }]}>
+                <AssetLogo asset={coin.coin} size={compact ? 35 : 41} round />
+                <View style={{ flexShrink: 1, gap: 6 }}>
+                  <Text numberOfLines={1} style={s.coinName}>
+                    {coin.coin.name}
+                  </Text>
+                  <Text numberOfLines={1} style={s.pairLabel}>
+                    {coin.coin.symbol}
+                    <Text style={{ color: colors.lime }}> / {stock.symbol}</Text>
+                  </Text>
+                </View>
+              </View>
+              <View style={[s.priceColumn, { alignItems: 'flex-end', gap: 6 }]}>
+                <Text style={s.number}>{usd(coin.price)}</Text>
+                <Change value={coin.change24h} small />
+              </View>
+              {!compact && (
+                <>
+                  <Text style={[s.number, s.column]}>{usd(coin.volume24h)}</Text>
+                  <Text style={[s.number, s.column]}>{usd(coin.liquidity)}</Text>
+                  <View style={[s.column, { alignItems: 'flex-end', gap: 6 }]}>
+                    <Text style={s.number}>{usd(coin.marketCap)}</Text>
+                    <Text style={{ color: colors.dim, fontSize: 9 }}>{holdersLabel(coin.holders)}</Text>
+                  </View>
+                  <View style={{ width: 32, alignItems: 'flex-end' }}>
+                    {linkTarget(coin.coin.coingeckoUrl) && <Icon name="external" size={13} />}
+                  </View>
+                </>
+              )}
             </View>
-          </View>
-          <View style={[s.priceColumn, { alignItems: 'flex-end', gap: 6 }]}>
-            <Text style={s.number}>{usd(coin.price)}</Text>
-            <Change value={coin.change24h} small />
-          </View>
-          {!compact && (
-            <>
-              <Text style={[s.number, s.column]}>{usd(coin.volume24h)}</Text>
-              <Text style={[s.number, s.column]}>{usd(coin.liquidity)}</Text>
-              <View style={[s.column, { alignItems: 'flex-end', gap: 6 }]}>
-                <Text style={s.number}>{usd(coin.marketCap)}</Text>
-                <Text style={{ color: colors.dim, fontSize: 9 }}>{holdersLabel(coin.holders)}</Text>
+            {compact && (
+              <View style={s.mobileMetrics}>
+                <Text style={s.mobileMetricLabel}>
+                  MCAP <Text style={s.mobileMetricValue}>{usd(coin.marketCap)}</Text>
+                </Text>
+                <Text style={s.mobileMetricLabel}>
+                  LIQ <Text style={s.mobileMetricValue}>{usd(coin.liquidity)}</Text>
+                </Text>
+                <Text style={s.mobileMetricLabel}>{holdersLabel(coin.holders, true)}</Text>
+                {linkTarget(coin.coin.coingeckoUrl) && <Icon name="external" size={12} />}
               </View>
-              <View style={{ width: 32, alignItems: 'flex-end' }}>
-                {linkTarget(coin.coin.coingeckoUrl) && <Icon name="external" size={13} />}
-              </View>
-            </>
-          )}
+            )}
+          </ExternalLink>
         </View>
-        {compact && (
-          <View style={s.mobileMetrics}>
-            <Text style={s.mobileMetricLabel}>
-              MCAP <Text style={s.mobileMetricValue}>{usd(coin.marketCap)}</Text>
-            </Text>
-            <Text style={s.mobileMetricLabel}>
-              LIQ <Text style={s.mobileMetricValue}>{usd(coin.liquidity)}</Text>
-            </Text>
-            <Text style={s.mobileMetricLabel}>{holdersLabel(coin.holders, true)}</Text>
-            {linkTarget(coin.coin.coingeckoUrl) && <Icon name="external" size={12} />}
-          </View>
-        )}
-      </ExternalLink>
+      </View>
       <View style={[ui.row, { justifyContent: 'flex-end', flexWrap: 'wrap' }]}>
         {onGenerate && (
           <Pressable

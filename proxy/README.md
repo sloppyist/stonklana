@@ -219,3 +219,17 @@ After clearance the site operator can overlay only the `week/` and `weeks/` tree
 The host's directory indexes serve /week/<id> and /weeks without a site build. Keep those trees
 in subsequent landing-page deployments too. Never upload review or dry-run files. Verify both
 routes and X and Reddit link previews on the approved host before enabling links or posting.
+
+## Android watchlist pushes
+
+Deploy the proxy before the updated app so it recognizes the optional `watchlist` array on
+`POST /v1/push/subscribe`. Each registration replaces the previous list and preserves the last
+delivery time. Omitting the list or sending an empty array restores the generic board leader
+recap. Unsubscribing removes the entire record. Keep the token file private.
+
+The existing `PUSH_RECAPS_ENABLED` flag defaults to off. The job checks subscriptions every
+`PUSH_RECAP_INTERVAL_MS` (daily by default). A starred list is eligible on its first run and
+at least seven days after the last accepted push. It uses rolling snapshot figures independently
+of the public calendar-week archive and social drafts. The push shows up to three available
+highlights in watchlist order. A labeled 24h figure fills gaps in seven-day history. When no
+star has a usable figure, delivery waits for a later run.

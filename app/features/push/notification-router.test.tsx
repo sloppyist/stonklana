@@ -39,6 +39,12 @@ describe('NotificationRouter', () => {
     vi.mocked(Notifications.getLastNotificationResponseAsync).mockResolvedValue(null)
   })
 
+  it('opens the watchlist at the top of the board for a personal recap', async () => {
+    await render(<NotificationRouter />)
+    listener({ notification: { request: { identifier: 'weekly', content: { data: { watchlist: true } } } } } as never)
+    expect(push).toHaveBeenCalledWith({ pathname: '/', params: { recap: 'watchlist' } })
+  })
+
   it('opens the featured stonk when a recap notification response arrives', async () => {
     await render(<NotificationRouter />)
     await waitFor(() => expect(Notifications.setNotificationHandler).toHaveBeenCalled())

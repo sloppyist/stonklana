@@ -1,3 +1,5 @@
+import { tokenKey } from '../../../proxy/shared/watchlist'
+import { WatchStar } from './watchlist'
 import { useMemo, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { isGain, matchesQuery, sortNullsLast } from '@/features/market/numbers'
@@ -316,46 +318,55 @@ function TokenRow({ token, compact }: { token: TokenizedStock; compact: boolean 
   const [hovered, setHovered] = useState(false)
   return (
     <View style={s.tokenWrap}>
-      <ExternalLink
-        url={token.token.coingeckoUrl}
-        label={`View ${token.token.name} ${token.token.symbol} on CoinGecko`}
-        onHoverIn={() => setHovered(true)}
-        onHoverOut={() => setHovered(false)}
-        style={({ pressed }) => [s.tokenRow, (hovered || pressed) && { backgroundColor: '#20271C' }]}
-      >
-        <View style={[ui.row, { flex: 1, gap: compact ? 10 : 14, minWidth: 0 }]}>
-          <AssetLogo asset={token.token} size={compact ? 36 : 42} />
-          <View style={{ gap: 5, flexShrink: 1 }}>
-            <Text numberOfLines={1} style={s.tokenName}>
-              {token.token.name}
-            </Text>
-            <View style={[ui.row, { gap: 7, flexWrap: 'wrap' }]}>
-              <Text style={s.symbol}>{token.token.symbol}</Text>
-              <Text style={s.issuer}>{token.issuer}</Text>
+      <View style={ui.row}>
+        <WatchStar id={tokenKey(token.mint)} label={token.token.symbol} />
+        <View style={{ flex: 1 }}>
+          <ExternalLink
+            url={token.token.coingeckoUrl}
+            label={`View ${token.token.name} ${token.token.symbol} on CoinGecko`}
+            onHoverIn={() => setHovered(true)}
+            onHoverOut={() => setHovered(false)}
+            style={({ pressed }) => [
+              s.tokenRow,
+              { paddingLeft: 0 },
+              (hovered || pressed) && { backgroundColor: '#20271C' },
+            ]}
+          >
+            <View style={[ui.row, { flex: 1, gap: compact ? 10 : 14, minWidth: 0 }]}>
+              <AssetLogo asset={token.token} size={compact ? 36 : 42} />
+              <View style={{ gap: 5, flexShrink: 1 }}>
+                <Text numberOfLines={1} style={s.tokenName}>
+                  {token.token.name}
+                </Text>
+                <View style={[ui.row, { gap: 7, flexWrap: 'wrap' }]}>
+                  <Text style={s.symbol}>{token.token.symbol}</Text>
+                  <Text style={s.issuer}>{token.issuer}</Text>
+                </View>
+              </View>
             </View>
-          </View>
+            <View style={[s.priceColumn, { alignItems: 'flex-end', gap: 6 }]}>
+              <Text style={s.number}>{usd(token.price)}</Text>
+              <Change value={token.change24h} small />
+              {compact && <Deviation token={token} align="flex-end" />}
+            </View>
+            {!compact && (
+              <>
+                <Text style={[s.number, s.column]}>{usd(token.volume24h)}</Text>
+                <Text style={[s.number, s.column]}>{usd(token.marketCap)}</Text>
+                <View style={s.deviationColumn}>
+                  <Deviation token={token} align="flex-end" />
+                </View>
+                <View style={{ width: 100, marginLeft: 20 }}>
+                  <Sparkline data={token.sparkline7d} positive={isGain(token.change24h)} height={33} />
+                </View>
+                <View style={{ width: 34, alignItems: 'flex-end' }}>
+                  {linkTarget(token.token.coingeckoUrl) && <Icon name="external" size={13} />}
+                </View>
+              </>
+            )}
+          </ExternalLink>
         </View>
-        <View style={[s.priceColumn, { alignItems: 'flex-end', gap: 6 }]}>
-          <Text style={s.number}>{usd(token.price)}</Text>
-          <Change value={token.change24h} small />
-          {compact && <Deviation token={token} align="flex-end" />}
-        </View>
-        {!compact && (
-          <>
-            <Text style={[s.number, s.column]}>{usd(token.volume24h)}</Text>
-            <Text style={[s.number, s.column]}>{usd(token.marketCap)}</Text>
-            <View style={s.deviationColumn}>
-              <Deviation token={token} align="flex-end" />
-            </View>
-            <View style={{ width: 100, marginLeft: 20 }}>
-              <Sparkline data={token.sparkline7d} positive={isGain(token.change24h)} height={33} />
-            </View>
-            <View style={{ width: 34, alignItems: 'flex-end' }}>
-              {linkTarget(token.token.coingeckoUrl) && <Icon name="external" size={13} />}
-            </View>
-          </>
-        )}
-      </ExternalLink>
+      </View>
       <BuyButton row label="Buy" target={{ mint: token.mint, symbol: token.token.symbol, name: token.token.name }} />
     </View>
   )

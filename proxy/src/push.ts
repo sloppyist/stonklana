@@ -1,3 +1,4 @@
+import { validWatchlist } from '../shared/watchlist.ts'
 import type { IncomingMessage } from 'node:http'
 import type { PushTokenStore } from './push-tokens.ts'
 import { RateLimiter } from './swap.ts'
@@ -10,7 +11,7 @@ export type PushConfig = {
 export type PushResult = { status: number; body: string; headers?: Record<string, string> }
 export type PushHandler = { handle(req: IncomingMessage, path: string): Promise<PushResult> }
 
-const MAX_BODY_BYTES = 2_048
+const MAX_BODY_BYTES = 10_240
 const EXPO_BRACKET_TOKEN = /^Expo(?:nent)?PushToken\[[^\]]+\]$/
 const EXPO_UUID_TOKEN = /^[a-z\d]{8}-[a-z\d]{4}-[a-z\d]{4}-[a-z\d]{4}-[a-z\d]{12}$/i
 
@@ -41,7 +42,7 @@ async function readBody(req: IncomingMessage): Promise<string | null> {
   return Buffer.concat(chunks).toString('utf8')
 }
 
-function parseTokenBody(raw: string): string | { error: string } {
+function parseTokenBody(raw: string): { token: string; watchlist?: string[] } | { error: string } {
   let parsed: unknown
   try {
     parsed = JSON.parse(raw)
@@ -51,7 +52,9 @@ function parseTokenBody(raw: string): string | { error: string } {
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return { error: 'body must be a JSON object' }
   const token = (parsed as { token?: unknown }).token
   if (!isExpoPushToken(token)) return { error: 'token must be an Expo push token' }
-  return token
+  const { watchlist } = parsed as { watchlist?: unknown }
+  if (watchlist !== undefined && !validWatchlist(watchlist)) return { error: 'invalid watchlist' }
+  return { token, watchlist }
 }
 
 export function createPushHandler({
@@ -81,13 +84,13 @@ export function createPushHandler({
       if (wait) return fail(429, 'too many push registration requests', { 'retry-after': String(wait) })
       const raw = await readBody(req)
       if (raw === null) return fail(413, 'body too large')
-      const token = parseTokenBody(raw)
-      if (typeof token !== 'string') return fail(400, token.error)
+      const body = parseTokenBody(raw)
+      if ('error' in body) return fail(400, body.error)
       if (path.endsWith('/subscribe')) {
-        await store.upsert(token)
+        await store.upsert(body.token, body.watchlist)
         return ok()
       }
-      await store.remove(token)
+      await store.remove(body.token)
       return ok()
     },
   }

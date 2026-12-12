@@ -1,16 +1,10 @@
-import AsyncStorage from '@react-native-async-storage/async-storage'
+import { readRegistration, subscribers, register, unregister, type SavedRegistration } from './registration'
 import { useEffect, useState } from 'react'
 import { Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native'
 import { AppConfig } from '@/constants/app-config'
 import { colors, ui } from '@/constants/theme'
-import { subscribePushToken, unsubscribePushToken } from './push-api'
 
-const STORAGE_KEY = 'stonklana.push-recaps.v1'
 const CHANNEL_ID = 'stonk-recaps'
-
-type SavedRegistration = { enabled: boolean; token: string | null }
-// The board card and the About sheet can be mounted at the same time.
-const subscribers = new Set<(saved: SavedRegistration) => void>()
 
 type Notice = { kind: 'error' | 'denied' | 'info'; text: string } | null
 
@@ -38,16 +32,6 @@ function loadNotifications(): NotificationsModule {
   return require('expo-notifications') as NotificationsModule
 }
 
-function parseSaved(raw: string | null): SavedRegistration {
-  if (!raw) return { enabled: false, token: null }
-  try {
-    const parsed = JSON.parse(raw) as { enabled?: unknown; token?: unknown }
-    return { enabled: parsed.enabled === true, token: typeof parsed.token === 'string' ? parsed.token : null }
-  } catch {
-    return { enabled: false, token: null }
-  }
-}
-
 function openNotificationSettings() {
   void Linking.sendIntent('android.settings.APP_NOTIFICATION_SETTINGS', [
     { key: 'android.provider.extra.APP_PACKAGE', value: 'com.stonklana.app' },
@@ -66,20 +50,23 @@ export function PushRecapToggle({
   const [loaded, setLoaded] = useState(false)
   const [enabled, setEnabled] = useState(false)
   const [token, setToken] = useState<string | null>(null)
+  const [legacy, setLegacy] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<Notice>(null)
 
   useEffect(() => {
     let mounted = true
     function sync(saved: SavedRegistration) {
+      setLegacy(saved.enabled && !saved.watchlist)
       setEnabled(saved.enabled)
       setToken(saved.token)
       setNotice(null)
     }
     subscribers.add(sync)
     void (async () => {
-      const saved = parseSaved(await AsyncStorage.getItem(STORAGE_KEY))
+      const saved = await readRegistration()
       if (!mounted) return
+      setLegacy(saved.enabled && !saved.watchlist)
       setEnabled(saved.enabled)
       setToken(saved.token)
       setLoaded(true)
@@ -91,11 +78,6 @@ export function PushRecapToggle({
   }, [])
 
   if (Platform.OS !== 'android') return null
-
-  async function saveRegistration(next: SavedRegistration) {
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next))
-    subscribers.forEach((sync) => sync(next))
-  }
 
   async function enableRecaps() {
     setBusy(true)
@@ -117,8 +99,7 @@ export function PushRecapToggle({
         importance: Notifications.AndroidImportance.DEFAULT,
       })
       const pushToken = (await Notifications.getExpoPushTokenAsync({ projectId: id })).data
-      await subscribePushToken(baseUrl, pushToken)
-      await saveRegistration({ enabled: true, token: pushToken })
+      await register(baseUrl, pushToken)
       setNotice({ kind: 'info', text: 'Recaps are on. They are occasional and informational, never advice.' })
     } catch (error) {
       setNotice({ kind: 'error', text: errorText(error) })
@@ -132,8 +113,7 @@ export function PushRecapToggle({
     setNotice(null)
     try {
       const baseUrl = configuredBaseUrl
-      if (token && baseUrl) await unsubscribePushToken(baseUrl, token)
-      await saveRegistration({ enabled: false, token: null })
+      await unregister(baseUrl, token)
       setNotice({ kind: 'info', text: 'Recaps are off. This device token has been unregistered.' })
     } catch (error) {
       setNotice({ kind: 'error', text: `Could not unregister this device yet. ${errorText(error)}` })
@@ -148,8 +128,9 @@ export function PushRecapToggle({
         <View style={{ flex: 1, gap: 7 }}>
           <Text style={s.title}>Get stonk recaps</Text>
           <Text style={[ui.body, { fontSize: 13, lineHeight: 19 }]}>
-            One occasional recap when a stock leads paired-meme volume. No account; only this device&apos;s push token
-            and its timestamps are stored. Information, not advice.
+            Weekly highlights from your stars, or the overall board leader if you have none. Turning this on shares your
+            device token and starred asset IDs with Stonklana. Information only.
+            {legacy && ' You currently get overall recaps. Switch off and back on to include your stars.'}
           </Text>
         </View>
         <Switch

@@ -1,3 +1,4 @@
+import { watchlistBody, weeklyHighlights } from './watchlist.ts'
 import type { StonksPayload } from '../contract.ts'
 import type { ExpoPushClient, ExpoPushMessage } from '../expo-push.ts'
 import { errorMessage, silentLogger, type Logger } from '../log.ts'
@@ -15,9 +16,7 @@ export type Recap = {
   url: string
 }
 
-export type RecapPlan =
-  | { status: 'ready'; recap: Recap }
-  | { status: 'skip'; reason: 'missing' | 'empty' | 'stale' | 'age-unknown' }
+export type RecapPlan = { status: 'ready'; recap: Recap } | { status: 'skip'; reason: 'missing' | 'empty' | 'stale' | 'age-unknown' }
 
 const pairs = (count: number) => `${count} ${count === 1 ? 'pair' : 'pairs'}`
 
@@ -32,7 +31,8 @@ function compactUsd(value: number): string {
 
 function leaderOf(stocks: StonksPayload['stocks']): StonksPayload['stocks'][number] {
   return [...stocks].sort(
-    (a, b) => (b.volume24h ?? -1) - (a.volume24h ?? -1) || (b.pairCount ?? -1) - (a.pairCount ?? -1) || a.stock.slug.localeCompare(b.stock.slug),
+    (a, b) =>
+      (b.volume24h ?? -1) - (a.volume24h ?? -1) || (b.pairCount ?? -1) - (a.pairCount ?? -1) || a.stock.slug.localeCompare(b.stock.slug),
   )[0]!
 }
 
@@ -89,7 +89,8 @@ function dueTokens(tokens: readonly StoredPushToken[], now: Date, intervalMs: nu
   return tokens.filter((record) => {
     if (!record.lastSentAt) return true
     const sentAt = Date.parse(record.lastSentAt)
-    return Number.isNaN(sentAt) || now.getTime() - sentAt >= intervalMs
+    const cadence = record.watchlist?.length ? Math.max(intervalMs, 7 * 86_400_000) : intervalMs
+    return Number.isNaN(sentAt) || now.getTime() - sentAt >= cadence
   })
 }
 
@@ -120,7 +121,15 @@ export async function runPushRecap({
     return { status: 'skipped', reason: plan.reason, recipients: 0, accepted: 0, unregistered: 0, failed: 0 }
   }
 
-  const recipients = dueTokens(store.list(), at, intervalMs)
+  const due = dueTokens(store.list(), at, intervalMs)
+  const keys = new Set(due.flatMap((record) => record.watchlist ?? []))
+  const highlights = await weeklyHighlights(publisher, snapshot!.data, keys, at)
+  const recipients = due.flatMap<{ token: string; body: string; data: Record<string, unknown> }>((record) => {
+    if (!record.watchlist?.length)
+      return [{ token: record.token, body: plan.recap.body, data: { url: plan.recap.url, slug: plan.recap.slug } }]
+    const body = watchlistBody(record.watchlist, highlights)
+    return body ? [{ token: record.token, body, data: { watchlist: true } }] : []
+  })
   if (recipients.length === 0) {
     log.info('push_recap.skipped', { reason: 'no-due-tokens' })
     return { status: 'skipped', reason: 'no-due-tokens', recipients: 0, accepted: 0, unregistered: 0, failed: 0 }
@@ -153,9 +162,9 @@ export async function runPushRecap({
     const batch = recipients.slice(offset, offset + 100)
     const messages: ExpoPushMessage[] = batch.map((record) => ({
       to: record.token,
-      title: plan.recap.title,
-      body: plan.recap.body,
-      data: { url: plan.recap.url, slug: plan.recap.slug },
+      title: record.data.watchlist ? 'Your weekly watchlist' : plan.recap.title,
+      body: record.body,
+      data: record.data,
       channelId: PUSH_RECAP_CHANNEL,
       priority: 'normal',
       ttl: 12 * 60 * 60,

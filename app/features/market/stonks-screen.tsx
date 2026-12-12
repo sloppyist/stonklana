@@ -1,3 +1,6 @@
+import { WatchlistRecap } from './watchlist-recap'
+import { stockKey } from '../../../proxy/shared/watchlist'
+import { useWatchlist, WatchStar } from './watchlist'
 import { Link } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
@@ -48,7 +51,10 @@ export function selectLeader(stocks: readonly StockEntry[]): StockEntry | null {
   return sortNullsLast(stocks, (entry) => entry.volume24h)[0] ?? null
 }
 
-export function StonksScreen() {
+export function StonksScreen({ watchlistFirst = false }: { watchlistFirst?: boolean } = {}) {
+  // Static web export has no query parameters or saved stars during hydration.
+  const stars = useWatchlist()
+  const showRecapFirst = watchlistFirst && !!stars?.length
   const width = useViewportWidth()
   const compact = width < 900
   const [query, setQuery] = useState('')
@@ -86,6 +92,11 @@ export function StonksScreen() {
           onDismiss={view.dismissStrip}
           retrying={view.retrying}
         />
+      )}
+      {showRecapFirst && (
+        <View style={{ marginBottom: 28 }}>
+          <WatchlistRecap stocks={stocks} />
+        </View>
       )}
       <View style={[s.hero, compact && { flexDirection: 'column', gap: 28 }]}>
         <View style={[s.heroIntro, compact && { gap: 18 }]}>
@@ -149,6 +160,7 @@ export function StonksScreen() {
         </View>
       )}
 
+      {!showRecapFirst && <WatchlistRecap stocks={stocks} />}
       <View style={[ui.between, { marginTop: 32, marginBottom: 18, gap: 20 }]}>
         <View style={[ui.row, { gap: 10 }]}>
           <Text accessibilityRole="header" style={ui.title}>
@@ -180,6 +192,7 @@ export function StonksScreen() {
         ) : (
           <>
             <View style={[s.tableHeader, compact && { paddingHorizontal: 12 }]}>
+              <View style={{ width: 32 }} />
               <Text style={[ui.label, { width: compact ? 25 : 40 }]}>#</Text>
               <Text style={[ui.label, { flex: 1 }]}>STOCK</Text>
               {!compact && (
@@ -314,83 +327,86 @@ function StockRow({
 }) {
   const [hovered, setHovered] = useState(false)
   return (
-    <Link href={{ pathname: '/stonks/[slug]', params: { slug: stock.stock.slug } }} asChild>
-      <Pressable
-        accessibilityRole="link"
-        accessibilityLabel={`View ${stock.stock.name} paired memecoins`}
-        onHoverIn={() => setHovered(true)}
-        onHoverOut={() => setHovered(false)}
-        style={StyleSheet.flatten([
-          s.stockRow,
-          compact && { paddingHorizontal: 12 },
-          hovered && { backgroundColor: '#20271C' },
-        ])}
-      >
-        <Text style={[s.rank, { width: compact ? 25 : 40 }, rank === 1 && { color: colors.lime }]}>
-          {String(rank).padStart(2, '0')}
-        </Text>
-        <View style={[ui.row, { flex: 1, gap: compact ? 10 : 13, minWidth: 0 }]}>
-          <AssetLogo asset={stock.stock} size={compact ? 37 : 42} />
-          <View style={{ flexShrink: 1, gap: 5 }}>
-            <Text numberOfLines={1} style={s.stockName}>
-              {stock.stock.name}
-            </Text>
-            <Text style={s.stockSymbol}>
-              {stock.stock.symbol}
-              <Text style={{ color: colors.dim, fontFamily: undefined }}>
-                {' '}
-                · {stock.pairCount} {stock.pairCount === 1 ? 'meme' : 'memes'}
+    <View style={[ui.row, { borderTopWidth: 1, borderTopColor: colors.border }]}>
+      <WatchStar id={stockKey(stock.stock.slug)} label={stock.stock.symbol} />
+      <Link href={{ pathname: '/stonks/[slug]', params: { slug: stock.stock.slug } }} asChild>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`View ${stock.stock.name} paired memecoins`}
+          onHoverIn={() => setHovered(true)}
+          onHoverOut={() => setHovered(false)}
+          style={StyleSheet.flatten([
+            s.stockRow,
+            { flex: 1, paddingLeft: compact ? 0 : 10, paddingRight: compact ? 12 : 22 },
+            hovered && { backgroundColor: '#20271C' },
+          ])}
+        >
+          <Text style={[s.rank, { width: compact ? 25 : 40 }, rank === 1 && { color: colors.lime }]}>
+            {String(rank).padStart(2, '0')}
+          </Text>
+          <View style={[ui.row, { flex: 1, gap: compact ? 10 : 13, minWidth: 0 }]}>
+            <AssetLogo asset={stock.stock} size={compact ? 37 : 42} />
+            <View style={{ flexShrink: 1, gap: 5 }}>
+              <Text numberOfLines={1} style={s.stockName}>
+                {stock.stock.name}
               </Text>
-            </Text>
-          </View>
-        </View>
-        {!compact && (
-          <>
-            <View style={[ui.row, { width: 132 }]}>
-              {stock.topMemes.slice(0, 3).map((meme, index) => {
-                return (
-                  <View
-                    key={meme.slug}
-                    style={{
-                      marginLeft: index ? -7 : 0,
-                      borderRadius: 30,
-                      borderWidth: 3,
-                      borderColor: hovered ? '#20271C' : colors.panel,
-                    }}
-                  >
-                    <AssetLogo asset={meme} size={27} round />
-                  </View>
-                )
-              })}
-              <Text style={{ color: colors.dim, fontSize: 10, marginLeft: 5 }}>
-                +{Math.max(stock.pairCount - 3, 0)}
+              <Text style={s.stockSymbol}>
+                {stock.stock.symbol}
+                <Text style={{ color: colors.dim, fontFamily: undefined }}>
+                  {' '}
+                  · {stock.pairCount} {stock.pairCount === 1 ? 'meme' : 'memes'}
+                </Text>
               </Text>
             </View>
-            <View style={[s.dataColumn, { gap: 6 }]}>
-              <Text style={s.dataText}>{usd(stock.volume24h)}</Text>
+          </View>
+          {!compact && (
+            <>
+              <View style={[ui.row, { width: 132 }]}>
+                {stock.topMemes.slice(0, 3).map((meme, index) => {
+                  return (
+                    <View
+                      key={meme.slug}
+                      style={{
+                        marginLeft: index ? -7 : 0,
+                        borderRadius: 30,
+                        borderWidth: 3,
+                        borderColor: hovered ? '#20271C' : colors.panel,
+                      }}
+                    >
+                      <AssetLogo asset={meme} size={27} round />
+                    </View>
+                  )
+                })}
+                <Text style={{ color: colors.dim, fontSize: 10, marginLeft: 5 }}>
+                  +{Math.max(stock.pairCount - 3, 0)}
+                </Text>
+              </View>
+              <View style={[s.dataColumn, { gap: 6 }]}>
+                <Text style={s.dataText}>{usd(stock.volume24h)}</Text>
+                <Change small value={stock.change24h} />
+              </View>
+              <Text style={[s.dataText, s.dataColumn]}>{usd(stock.memeMarketCap)}</Text>
+              <View style={{ width: 82, marginLeft: 16 }}>
+                {stock.activity7d ? (
+                  <Sparkline data={stock.activity7d} positive={isGain(stock.change24h)} height={32} />
+                ) : (
+                  <Text style={{ color: colors.dim, fontSize: 9, textAlign: 'right' }}>No trend</Text>
+                )}
+              </View>
+              <View style={{ width: 35, alignItems: 'flex-end' }}>
+                <Icon name="chevron" size={15} />
+              </View>
+            </>
+          )}
+          {compact && (
+            <View style={{ alignItems: 'flex-end', gap: 7, paddingLeft: 8 }}>
+              <Text style={s.dataText}>{usd(value)}</Text>
               <Change small value={stock.change24h} />
             </View>
-            <Text style={[s.dataText, s.dataColumn]}>{usd(stock.memeMarketCap)}</Text>
-            <View style={{ width: 82, marginLeft: 16 }}>
-              {stock.activity7d ? (
-                <Sparkline data={stock.activity7d} positive={isGain(stock.change24h)} height={32} />
-              ) : (
-                <Text style={{ color: colors.dim, fontSize: 9, textAlign: 'right' }}>No trend</Text>
-              )}
-            </View>
-            <View style={{ width: 35, alignItems: 'flex-end' }}>
-              <Icon name="chevron" size={15} />
-            </View>
-          </>
-        )}
-        {compact && (
-          <View style={{ alignItems: 'flex-end', gap: 7, paddingLeft: 8 }}>
-            <Text style={s.dataText}>{usd(value)}</Text>
-            <Change small value={stock.change24h} />
-          </View>
-        )}
-      </Pressable>
-    </Link>
+          )}
+        </Pressable>
+      </Link>
+    </View>
   )
 }
 
@@ -459,8 +475,6 @@ const s = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 22,
     paddingVertical: 19,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
   },
   rank: { color: colors.dim, fontSize: 11, fontFamily: mono },
   stockName: { color: colors.text, fontSize: 14, fontWeight: '600' },

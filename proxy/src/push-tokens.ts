@@ -1,3 +1,4 @@
+import { validWatchlist } from '../shared/watchlist.ts'
 import { randomBytes } from 'node:crypto'
 import { mkdir, open, readFile, rename, rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
@@ -7,11 +8,12 @@ export type StoredPushToken = {
   createdAt: string
   updatedAt: string
   lastSentAt?: string
+  watchlist?: string[]
 }
 
 type PushTokenFile = { tokens: StoredPushToken[] }
 
-const TIMESTAMP_FIELDS = ['token', 'createdAt', 'updatedAt', 'lastSentAt'] as const
+const RECORD_FIELDS = ['token', 'createdAt', 'updatedAt', 'lastSentAt', 'watchlist'] as const
 
 function validTime(value: unknown): value is string {
   return typeof value === 'string' && !Number.isNaN(Date.parse(value))
@@ -20,9 +22,10 @@ function validTime(value: unknown): value is string {
 function validRecord(value: unknown): value is StoredPushToken {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
-  if (!Object.keys(record).every((key) => (TIMESTAMP_FIELDS as readonly string[]).includes(key))) return false
+  if (!Object.keys(record).every((key) => (RECORD_FIELDS as readonly string[]).includes(key))) return false
   if (typeof record.token !== 'string' || record.token.length === 0) return false
   if (!validTime(record.createdAt) || !validTime(record.updatedAt)) return false
+  if (record.watchlist !== undefined && !validWatchlist(record.watchlist)) return false
   return record.lastSentAt === undefined || validTime(record.lastSentAt)
 }
 
@@ -66,12 +69,13 @@ export class PushTokenStore {
     return record ? { ...record } : null
   }
 
-  async upsert(token: string): Promise<StoredPushToken> {
+  async upsert(token: string, watchlist: string[] = []): Promise<StoredPushToken> {
     return this.enqueue(async () => {
       const at = this.now().toISOString()
       const existing = this.tokens.get(token)
       const record: StoredPushToken = {
         token,
+        ...(watchlist.length ? { watchlist: [...watchlist] } : {}),
         createdAt: existing?.createdAt ?? at,
         updatedAt: at,
         ...(existing?.lastSentAt ? { lastSentAt: existing.lastSentAt } : {}),

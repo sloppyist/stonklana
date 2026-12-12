@@ -74,9 +74,10 @@ describe('PushRecapToggle', () => {
       expect.objectContaining({ name: 'Stonk recaps' }),
     )
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe(`${BASE_URL}/v1/push/subscribe`)
-    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({ token: TOKEN })
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({ token: TOKEN, watchlist: [] })
     expect(JSON.parse((await AsyncStorage.getItem('stonklana.push-recaps.v1'))!)).toEqual({
       enabled: true,
+      watchlist: [],
       token: TOKEN,
     })
 
