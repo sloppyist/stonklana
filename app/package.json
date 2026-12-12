@@ -34,6 +34,8 @@
   },
   "dependencies": {
     "@expo/metro-runtime": "~57.0.5",
+    "@noble/curves": "1.9.7",
+    "@noble/hashes": "1.8.0",
     "@react-native-async-storage/async-storage": "^2.2.0",
     "@react-native-clipboard/clipboard": "^1.16.3",
     "@rn-primitives/dropdown-menu": "^1.2.0",
@@ -56,6 +58,7 @@
     "expo-media-library": "~57.0.6",
     "expo-notifications": "~57.0.26",
     "expo-router": "~57.0.6",
+    "expo-secure-store": "~57.0.4",
     "expo-splash-screen": "~57.0.4",
     "expo-status-bar": "~57.0.1",
     "expo-symbols": "~57.0.1",
@@ -82,15 +85,36 @@
     "@react-native/babel-preset": "~0.86.2",
     "@testing-library/react-native": "^14.0.1",
     "@types/react": "~19.2.14",
-    "@vitest/coverage-v8": "^4.1.10",
+    "@vitest/coverage-v8": "^4.1.12",
     "@wallet-standard/app": "1.1.1",
     "eslint": "^9.25.0",
     "eslint-config-expo": "~57.0.0",
     "prettier": "^3.9.6",
     "test-renderer": "^1.2.0",
     "typescript": "~6.0.3",
-    "vitest": "^4.1.10",
+    "vite": "8.3.5",
+    "vitest": "^4.1.12",
     "vitest-native": "^0.9.0"
   },
-  "private": true
+  "private": true,
+  "pnpm": {
+    "overrides": {
+      "decode-uri-component@<0.5.1": "0.5.1",
+      "uuid@7": "11.1.1",
+      "source-map-js@1": "1.2.2",
+      "shell-quote@1": "1.11.0",
+      "zod@3": "4.6.7",
+      "node-forge@1": "1.4.4",
+      "minimatch@10": "11.0.12",
+      "glob@13": "14.0.6",
+      "cross-spawn@7": "7.1.1",
+      "ws@8": "8.23.2",
+      "ws@7": "7.5.14",
+      "terser@5": "5.51.3",
+      "css-what@6": "8.1.0"
+    },
+    "patchedDependencies": {
+      "query-string@7.1.3": "patches/query-string.patch"
+    }
+  }
 }

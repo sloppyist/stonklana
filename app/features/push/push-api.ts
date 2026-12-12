@@ -14,6 +14,7 @@ async function postToken(
   token: string,
   fetchImpl: typeof fetch,
   watchlist?: string[],
+  credential?: string,
 ): Promise<void> {
   const url = `${baseUrl.replace(/\/+$/, '')}${path}`
   let response: Response
@@ -21,7 +22,7 @@ async function postToken(
     response = await fetchImpl(url, {
       method: 'POST',
       headers: { accept: 'application/json', 'content-type': 'application/json' },
-      body: JSON.stringify({ token, watchlist }),
+      body: JSON.stringify({ token, watchlist, credential }),
     })
   } catch (error) {
     throw new PushRegistrationError(
@@ -36,14 +37,16 @@ export function subscribePushToken(
   token: string,
   fetchImpl: typeof fetch = (...args) => fetch(...args),
   watchlist?: string[],
+  credential?: string,
 ) {
-  return postToken(baseUrl, '/v1/push/subscribe', token, fetchImpl, watchlist)
+  return postToken(baseUrl, '/v1/push/subscribe', token, fetchImpl, watchlist, credential)
 }
 
 export function unsubscribePushToken(
   baseUrl: string,
   token: string,
   fetchImpl: typeof fetch = (...args) => fetch(...args),
+  credential?: string,
 ) {
-  return postToken(baseUrl, '/v1/push/unsubscribe', token, fetchImpl)
+  return postToken(baseUrl, '/v1/push/unsubscribe', token, fetchImpl, undefined, credential)
 }

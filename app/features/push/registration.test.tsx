@@ -1,3 +1,4 @@
+vi.mock('expo-secure-store', () => ({ getItemAsync: async () => 'a'.repeat(64) }))
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { render, screen, fireEvent } from '@testing-library/react-native'
 import { expect, it, vi } from 'vitest'
@@ -26,7 +27,12 @@ it('syncs only opted-in keys, clears the last star and respects opt-out', async 
     await syncStars(url)
     await unregister(url, token)
     await syncStars(url)
-    expect(requests).toEqual([{ token, watchlist: ['pair/acme/mint1'] }, { token, watchlist: [] }, { token }])
+    const credential = 'a'.repeat(64)
+    expect(requests).toEqual([
+      { token, credential, watchlist: ['pair/acme/mint1'] },
+      { token, credential, watchlist: [] },
+      { token, credential },
+    ])
   } finally {
     vi.unstubAllGlobals()
   }

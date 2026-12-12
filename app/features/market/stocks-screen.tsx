@@ -367,7 +367,16 @@ function TokenRow({ token, compact }: { token: TokenizedStock; compact: boolean 
           </ExternalLink>
         </View>
       </View>
-      <BuyButton row label="Buy" target={{ mint: token.mint, symbol: token.token.symbol, name: token.token.name }} />
+      <BuyButton
+        row
+        label="Buy"
+        target={{
+          wrapper: { issuer: token.issuer },
+          mint: token.mint,
+          symbol: token.token.symbol,
+          name: token.token.name,
+        }}
+      />
     </View>
   )
 }

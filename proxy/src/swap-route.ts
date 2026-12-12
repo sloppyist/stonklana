@@ -75,6 +75,10 @@ export function compareOutputs(a: unknown, b: unknown): 'build-better' | 'build-
   const outA = asBig((a as { outAmount?: unknown } | null)?.outAmount)
   const outB = asBig((b as { outAmount?: unknown } | null)?.outAmount)
   if (outA === null || outB === null) return null
+  const minA = asBig((a as { otherAmountThreshold?: unknown }).otherAmountThreshold)
+  const minB = asBig((b as { otherAmountThreshold?: unknown }).otherAmountThreshold)
+  if (minA === null || minB === null || minA <= 0n || minB <= 0n || minA > outA || minB > outB) return null
+  if (minB < minA) return 'order-better'
   return outB > outA ? 'build-better' : outB === outA ? 'build-tie' : 'order-better'
 }
 

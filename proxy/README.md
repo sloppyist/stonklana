@@ -223,10 +223,23 @@ routes and X and Reddit link previews on the approved host before enabling links
 
 ## Android watchlist pushes
 
-Deploy the proxy before the updated app so it recognizes the optional `watchlist` array on
-`POST /v1/push/subscribe`. Each registration replaces the previous list and preserves the last
-delivery time. Omitting the list or sending an empty array restores the generic board leader
-recap. Unsubscribing removes the entire record. Keep the token file private.
+Deploy the proxy before rolling out the updated app. With recaps disabled, subscribe returns
+503 and unsubscribe remains available. The client supplies a 32-byte random installation credential
+as 64 lowercase hex characters on registration and subsequent writes. Only its SHA-256 digest
+is stored alongside the token. The first registration binds the credential. This does not
+prove possession of an Expo token before that first registration.
+
+On startup the service migrates the legacy JSON file in one transaction to
+`${PUSH_TOKENS_PATH}.sqlite` (by default `data/push-tokens.json.sqlite`) and unlinks the old
+file after commit. Back up the private data directory before rollout. Older JSON-only builds
+cannot read SQLite. Legacy registrations support opt-out only. Switch off and back on to
+bind a credential. Keep the database and its journal private and run one proxy instance per database.
+
+The store admits up to 10,000 registrations and the handler accepts 64 concurrent writes.
+The server prunes records older than 180 days at startup, registration and recipient listing.
+An active installation renews after 30 days even if its watchlist is unchanged.
+Every registration replaces the watchlist while preserving the last delivery time.
+Omitting the list or sending an empty array restores the generic recap.
 
 The existing `PUSH_RECAPS_ENABLED` flag defaults to off. The job checks subscriptions every
 `PUSH_RECAP_INTERVAL_MS` (daily by default). A starred list is eligible on its first run and

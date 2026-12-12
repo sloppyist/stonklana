@@ -202,6 +202,7 @@ function StonkDetail({
             target={
               detail.priceWrapper
                 ? {
+                    wrapper: { stockSlug: stock.slug },
                     mint: detail.priceWrapper.mint,
                     symbol: detail.priceWrapper.token.symbol,
                     name: detail.priceWrapper.token.name,

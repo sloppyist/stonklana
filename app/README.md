@@ -6,7 +6,7 @@ A mobile-first Expo / React Native app (Android and web) that connects stocks, t
 - `/stonks/<slug>`: a stock's main-liquidity pairing view, one static page per supported stock.
 - `/stocks`: tokenized stocks on Solana.
 
-Market data comes from CoinGecko and GeckoTerminal, and is attributed on every screen and in the about sheet. The app never calls CoinGecko directly: it reads precomputed snapshots (spec §5.5) from the proxy in `proxy/`. There are no wallet prompts or trades.
+Market data comes from CoinGecko and GeckoTerminal, and is attributed on every screen and in the about sheet. The app never calls CoinGecko directly: it reads precomputed snapshots (spec §5.5) from the proxy in `proxy/`. Browsing needs no wallet. Optional swaps require wallet approval.
 
 ## Run
 
@@ -26,12 +26,27 @@ pnpm web
 
 ## Swaps
 
-| Variable                           | Effect                                                                                                                                                                                                                                    |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `EXPO_PUBLIC_SWAP_BASE_URL`        | Proxy origin for `/v1/swap/*`. Defaults to `EXPO_PUBLIC_SNAPSHOT_BASE_URL`. With neither, Buy buttons are hidden.                                                                                                                         |
-| `EXPO_PUBLIC_SWAP_FEE_MODE`        | `match` (default): never worse than jup.ag, we keep the fee Jupiter would charge when our route is at least as good. `referral`: Jupiter referral fee. `none`: no Stonklana fee. Needs `SWAP_FEE_ACCOUNTS` on the proxy to earn anything. |
-| `EXPO_PUBLIC_JUP_REFERRAL_ACCOUNT` | `referral` mode only: Jupiter referral account that receives the integrator fee. Unset: no Stonklana fee is requested or shown.                                                                                                           |
-| `EXPO_PUBLIC_JUP_FEE_BPS`          | Fee in basis points, default `50` (0.5%). Clamped to 50..100 in code. Ignored outside `referral` mode.                                                                                                                                    |
+Production releases pin both origins to `https://api.stonklana.com`. Use the scripts under
+`deploy/` for distribution. Android releases require the release Gradle properties and must
+match the certificate listed in `site/.well-known/assetlinks.json`.
+
+The wallet is only asked to sign single-signer v0 Jupiter RouteV2 exact-input messages
+that pass the checks in `features/swap/verify.ts`. The proxy requests Metis routes.
+Sponsored transactions, other layouts, tips, unexpected instructions and unverifiable
+lookups are blocked. The app independently reads public mint and lookup accounts via
+Solana mainnet RPC on Android and PublicNode on web. The RPC provider sees the IP and public
+account queries. This check does not submit a transaction. An RPC outage prevents signing.
+
+The client records the first signature per wallet locally before submission. A pending
+result can be checked again after reopening the sheet. Verify the outcome in the wallet
+before clearing an unresolved signature. Do not repeat a swap on the assumption that a timeout means failure.
+
+| Variable                           | Effect                                                                                                                                                                                                                   |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `EXPO_PUBLIC_SWAP_BASE_URL`        | Proxy origin for `/v1/swap/*`. Defaults to `EXPO_PUBLIC_SNAPSHOT_BASE_URL`. With neither, Buy buttons are hidden.                                                                                                        |
+| `EXPO_PUBLIC_SWAP_FEE_MODE`        | `match` (default): compares expected output and minimum output against the supported Jupiter order. `referral`: Jupiter referral fee. `none`: no Stonklana fee. Needs `SWAP_FEE_ACCOUNTS` on the proxy to earn anything. |
+| `EXPO_PUBLIC_JUP_REFERRAL_ACCOUNT` | `referral` mode only: Jupiter referral account that receives the integrator fee. Unset: no Stonklana fee is requested or shown.                                                                                          |
+| `EXPO_PUBLIC_JUP_FEE_BPS`          | Fee in basis points, default `50` (0.5%). Clamped to 50..100 in code. Ignored outside `referral` mode.                                                                                                                   |
 
 The Jupiter API key lives only in the proxy (`JUPITER_API_KEY`, see `proxy/README.md`). Design and owner setup steps: `docs/superpowers/specs/2026-11-04-stonklana-swaps-design.md`.
 
@@ -75,7 +90,7 @@ pnpm web:build
 
 - `features/snapshot/`: contract types, client, transports (HTTP and fixture) and query hooks.
 - `features/market/`: the three screens, the shared frame and UI. `sample-data.ts` is the source of the bundled fixtures and of test data.
-- `features/wallet/`: the native/web wallet seam, unmounted by the screens; its invariants are in `AGENTS.md`.
+- `features/wallet/`: the native/web wallet integration used for swaps; its invariants are in `AGENTS.md`.
 - `constants/theme.ts`: palette and typography.
 
 ## Template provenance

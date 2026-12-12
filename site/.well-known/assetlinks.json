@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.stonklana.app",
+      "sha256_cert_fingerprints": [
+        "8B:C5:E5:CF:A4:B5:1D:F3:21:FB:45:FD:91:DA:85:FC:77:41:BD:2F:51:B3:7B:48:43:46:CE:7B:2C:FD:29:4D"
+      ]
+    }
+  }
+]

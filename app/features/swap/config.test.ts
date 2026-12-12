@@ -28,6 +28,11 @@ describe('resolveSwapConfig', () => {
     expect(resolveSwapConfig({ feeMode: 'none' }).feeMode).toBe('none')
     expect(resolveSwapConfig({ feeMode: 'free' }).feeMode).toBe('match')
   })
+  it('rejects a separate swap origin in a production export', () => {
+    expect(() =>
+      resolveSwapConfig({ snapshotBaseUrl: 'https://api.stonklana.com', swapBaseUrl: 'https://wrong.invalid' }),
+    ).toThrow(/origin/)
+  })
   it('lets EXPO_PUBLIC_SWAP_BASE_URL override the snapshot origin; neither means swaps are off', () => {
     expect(resolveSwapConfig({ swapBaseUrl: 'https://swap.example', snapshotBaseUrl: 'http://x' }).baseUrl).toBe(
       'https://swap.example',

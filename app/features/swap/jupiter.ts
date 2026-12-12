@@ -90,8 +90,8 @@ const numOrNull = (v: unknown): number | null => {
   return typeof n === 'number' && Number.isFinite(n) ? n : null
 }
 function big(v: unknown): bigint | null {
-  if (typeof v === 'number' && Number.isInteger(v) && v >= 0) return BigInt(v)
-  if (typeof v === 'string' && /^\d+$/.test(v)) return BigInt(v)
+  if (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0) return BigInt(v)
+  if (typeof v === 'string' && /^\d{1,20}$/.test(v)) return BigInt(v)
   return null
 }
 
@@ -104,7 +104,19 @@ export function parseOrder(json: unknown): Order {
   const outAmount = big(o.outAmount)
   const inputMint = str(o.inputMint)
   const outputMint = str(o.outputMint)
-  if (!requestId || inAmount === null || outAmount === null) throw new SwapApiError('Unreadable quote', null)
+  const minimum = big(o.otherAmountThreshold)
+  if (
+    !requestId ||
+    !inputMint ||
+    !outputMint ||
+    inputMint === outputMint ||
+    o.swapMode !== 'ExactIn' ||
+    !inAmount ||
+    !outAmount ||
+    !minimum ||
+    minimum > outAmount
+  )
+    throw new SwapApiError('Unreadable quote', null)
   const platformFee = (typeof o.platformFee === 'object' && o.platformFee !== null ? o.platformFee : {}) as Record<
     string,
     unknown
@@ -122,7 +134,7 @@ export function parseOrder(json: unknown): Order {
     outputMint: outputMint ?? '',
     inAmount,
     outAmount,
-    minOutAmount: big(o.otherAmountThreshold) ?? outAmount,
+    minOutAmount: minimum,
     slippageBps: numOrNull(o.slippageBps),
     priceImpactPct: impact,
     feeBps: numOrNull(o.feeBps),
@@ -147,17 +159,25 @@ export type ExecuteResult =
   /** `maybeLanded`: the outcome is unknown (never retry); absent/false = known not to have gone through. */
   | { ok: false; signature: string | null; message: string; maybeLanded?: boolean }
 
-/** `/execute` answers `{status: "Success" | "Failed", signature, code, error?}`; anything else is treated as failed. */
+/** `/execute` answers `{status: "Success" | "Failed", signature, code, error?}`; unrecognized replies leave the outcome unknown. */
 export function parseExecute(json: unknown): ExecuteResult {
   const o = (typeof json === 'object' && json !== null ? json : {}) as Record<string, unknown>
-  const signature = str(o.signature)
+  const signature =
+    typeof o.signature === 'string' && /^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(o.signature) ? o.signature : null
   if (typeof o.status === 'string' && o.status.toLowerCase() === 'success' && signature) return { ok: true, signature }
   const reason =
     str(o.error) ?? str(o.message) ?? (o.code !== undefined ? `Jupiter reported code ${String(o.code)}` : null)
-  return { ok: false, signature, message: reason ?? 'The swap did not go through.' }
+  if (
+    o.status === 'Failed' &&
+    typeof o.code === 'number' &&
+    [-1002, -1003, -1004, -1005, -2002, -2003, -2004].includes(o.code)
+  )
+    return { ok: false, signature, message: reason ?? 'The swap did not go through.' }
+  return { ok: false, signature, maybeLanded: true, message: reason ?? 'The network has not confirmed the outcome.' }
 }
 
 export type SwapApi = {
+  status?(signature: string): Promise<'confirmed' | 'failed' | 'pending'>
   order(request: OrderRequest, signal?: AbortSignal): Promise<Order>
   /** SPL / Token-2022 mint decimals, read server-side. */
   decimals(mint: string): Promise<number>
@@ -221,7 +241,7 @@ export async function orderFromRoute(
   const merged = {
     ...body.order,
     outAmount: b.outAmount,
-    otherAmountThreshold: b.otherAmountThreshold ?? b.outAmount,
+    otherAmountThreshold: b.otherAmountThreshold,
     slippageBps: b.slippageBps ?? body.order.slippageBps,
     feeBps: b.feeBps,
     feeMint: b.feeMint,
@@ -318,6 +338,20 @@ export function createSwapApi(
 ): SwapApi {
   if (!config.baseUrl) throw new Error('Swaps are not configured in this build.')
   const base = config.baseUrl
+  const requestFetch = fetchImpl
+  fetchImpl = async (url, init) => {
+    const controller = new AbortController()
+    const cancel = () => controller.abort()
+    if (init?.signal?.aborted) cancel()
+    init?.signal?.addEventListener('abort', cancel)
+    const timeout = setTimeout(cancel, 30000)
+    try {
+      return await requestFetch(url, { ...init, signal: controller.signal })
+    } finally {
+      clearTimeout(timeout)
+      init?.signal?.removeEventListener('abort', cancel)
+    }
+  }
   const wire: Wire = { fetch: fetchImpl, sleep: timing.sleep ?? sleepFor, now: timing.now ?? Date.now }
   // Only `referral` mode may send referral params; `none` and `match` never do.
   const orderConfig = {
@@ -335,7 +369,22 @@ export function createSwapApi(
     return res.ok && out?.ok === true && typeof out.unitsConsumed === 'number' ? out.unitsConsumed : null
   }
   return {
+    async status(signature) {
+      const res = await fetchImpl(base + '/v1/swap/status?signature=' + encodeURIComponent(signature))
+      const data = (await readJson(res)) as { status?: unknown } | null
+      return res.ok && (data?.status === 'confirmed' || data?.status === 'failed') ? data.status : 'pending'
+    },
     async order(request, signal) {
+      const checked = (o: Order, raw: Record<string, unknown>) => {
+        if (
+          o.inputMint !== request.inputMint ||
+          o.outputMint !== request.outputMint ||
+          o.inAmount !== request.amount ||
+          (raw.taker != null && raw.taker !== request.taker)
+        )
+          throw new SwapApiError('Quote does not match this trade.', null)
+        return o
+      }
       if (config.feeMode === 'match') {
         const res = await fetchImpl(`${base}/v1/swap/route?${buildRouteQuery(request)}`, { signal })
         const body = await readJson(res)
@@ -344,18 +393,28 @@ export function createSwapApi(
         if (!route || typeof route !== 'object' || typeof route.order !== 'object' || route.order === null) {
           throw new SwapApiError('Unreadable quote', null)
         }
-        return orderFromRoute(route, request.taker, simulate)
+        if (route.path === 'build' && route.build?.plan) {
+          const p = route.build.plan
+          if (
+            p.inputMint !== request.inputMint ||
+            p.outputMint !== request.outputMint ||
+            big(p.inAmount) !== request.amount ||
+            p.swapMode !== 'ExactIn'
+          )
+            throw new SwapApiError('Build does not match this trade.', null)
+        }
+        return checked(await orderFromRoute(route, request.taker, simulate), route.order)
       }
       const res = await fetchImpl(`${base}/v1/swap/order?${buildOrderQuery(request, orderConfig)}`, { signal })
       const body = await readJson(res)
       if (!res.ok) throw new SwapApiError(describeStatus(res, body), res.status)
-      return parseOrder(body)
+      return checked(parseOrder(body), body as Record<string, unknown>)
     },
     async decimals(mint) {
       const res = await fetchImpl(`${base}/v1/swap/mint?mint=${encodeURIComponent(mint)}`)
       const body = await readJson(res)
       const decimals = (body as { decimals?: unknown } | null)?.decimals
-      if (!res.ok || typeof decimals !== 'number' || !Number.isInteger(decimals)) {
+      if (!res.ok || typeof decimals !== 'number' || !Number.isInteger(decimals) || decimals < 0 || decimals > 255) {
         throw new SwapApiError('Could not read this token’s details.', res.status)
       }
       return decimals
@@ -368,7 +427,7 @@ export function createSwapApi(
         body: JSON.stringify({ signedTransaction: input.signedTransaction, requestId: input.requestId }),
       })
       const body = await readJson(res)
-      if (!res.ok && (body === null || typeof body !== 'object' || !('status' in body))) {
+      if (!res.ok) {
         throw new SwapApiError(describeStatus(res, body), res.status)
       }
       return parseExecute(body)

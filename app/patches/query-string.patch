@@ -1,0 +1,6 @@
+diff --git a/index.js b/index.js
+--- a/index.js
++++ b/index.js
+@@ -3,1 +3,1 @@
+-const decodeComponent = require('decode-uri-component');
++const decodeComponent = require('decode-uri-component').default;

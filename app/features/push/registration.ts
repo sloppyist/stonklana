@@ -1,7 +1,16 @@
+import * as SecureStore from 'expo-secure-store'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { loadStars } from '../market/watchlist'
 import { subscribePushToken, unsubscribePushToken } from './push-api'
 
+const CREDENTIAL = 'stonklana.push.owner.v1'
+async function credential() {
+  const saved = await SecureStore.getItemAsync(CREDENTIAL)
+  if (saved) return saved
+  const secret = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('')
+  await SecureStore.setItemAsync(CREDENTIAL, secret)
+  return secret
+}
 const STORAGE_KEY = 'stonklana.push-recaps.v1'
 export type SavedRegistration = { enabled: boolean; token: string | null; watchlist?: string[] }
 // The board card and the About sheet can be mounted at the same time.
@@ -40,8 +49,10 @@ function enqueue(action: () => Promise<void>) {
 
 async function send(baseUrl: string, token: string, previous?: string[]) {
   const watchlist = (await loadStars()).map((item) => item.id)
-  if (JSON.stringify(previous) === JSON.stringify(watchlist)) return
-  await subscribePushToken(baseUrl, token, undefined, watchlist)
+  const renewed = Number(await AsyncStorage.getItem(STORAGE_KEY + '.renewed'))
+  if (JSON.stringify(previous) === JSON.stringify(watchlist) && Date.now() - renewed < 30 * 86400000) return
+  await subscribePushToken(baseUrl, token, undefined, watchlist, await credential())
+  await AsyncStorage.setItem(STORAGE_KEY + '.renewed', String(Date.now()))
   await saveRegistration({ enabled: true, token, watchlist })
 }
 
@@ -60,7 +71,8 @@ export function syncStars(baseUrl: string) {
 export function unregister(baseUrl: string | null, token: string | null) {
   return enqueue(async () => {
     if (token && !baseUrl) throw new Error('Recap service unavailable.')
-    if (token && baseUrl) await unsubscribePushToken(baseUrl, token)
+    if (token && baseUrl)
+      await unsubscribePushToken(baseUrl, token, undefined, (await SecureStore.getItemAsync(CREDENTIAL)) ?? undefined)
     await saveRegistration({ enabled: false, token: null })
   })
 }

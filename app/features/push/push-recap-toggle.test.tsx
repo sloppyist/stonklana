@@ -1,3 +1,4 @@
+vi.mock('expo-secure-store', () => ({ getItemAsync: async () => 'a'.repeat(64) }))
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -74,7 +75,11 @@ describe('PushRecapToggle', () => {
       expect.objectContaining({ name: 'Stonk recaps' }),
     )
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe(`${BASE_URL}/v1/push/subscribe`)
-    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({ token: TOKEN, watchlist: [] })
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+      credential: 'a'.repeat(64),
+      token: TOKEN,
+      watchlist: [],
+    })
     expect(JSON.parse((await AsyncStorage.getItem('stonklana.push-recaps.v1'))!)).toEqual({
       enabled: true,
       watchlist: [],
@@ -84,7 +89,7 @@ describe('PushRecapToggle', () => {
     await flip(false)
     await waitFor(() => expect(screen.getByText(/Recaps are off/)).toBeTruthy())
     expect(String(fetchMock.mock.calls[1]?.[0])).toBe(`${BASE_URL}/v1/push/unsubscribe`)
-    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({ token: TOKEN })
+    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({ credential: 'a'.repeat(64), token: TOKEN })
     expect(JSON.parse((await AsyncStorage.getItem('stonklana.push-recaps.v1'))!)).toEqual({
       enabled: false,
       token: null,

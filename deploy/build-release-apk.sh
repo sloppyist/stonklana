@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 # Build a signed release APK that reads the production API. The release key and its passwords are
 # read from Gradle properties (see app/plugins/with-release-signing.js), normally in
-# ~/.gradle/gradle.properties; without them the APK is signed with the debug key and Phantom will not
-# match it to stonklana.com/.well-known/assetlinks.json. arm64-v8a only: the Seeker and every
+# ~/.gradle/gradle.properties; missing credentials or an unexpected certificate stop the release. arm64-v8a only: the Seeker and every
 # current Android phone; drop -PreactNativeArchitectures to build all four.
 set -euo pipefail
 cd "$(dirname "$0")/../app"
-API=${API_URL:-https://api.stonklana.com}
+. ../deploy/release-env.sh
+SIGNER=$(command -v apksigner || find "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/sdk}}/build-tools" -name apksigner -type f | sort -V | tail -1)
+test -x "$SIGNER" || { echo "Android apksigner required" >&2; exit 1; }
 npx expo prebuild -p android --no-install
-(cd android && EXPO_PUBLIC_SNAPSHOT_BASE_URL=$API NODE_ENV=production ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --console=plain)
+grep -q 'signingConfig signingConfigs.release' android/app/build.gradle || exit 1
+(cd android && NODE_ENV=production ./gradlew assembleRelease --rerun-tasks -PreactNativeArchitectures=arm64-v8a --console=plain)
 APK=android/app/build/outputs/apk/release/app-release.apk
 BUNDLE=android/app/build/intermediates/assets/release/mergeReleaseAssets/index.android.bundle
 grep -aq "$API" "$BUNDLE" || { echo "the bundle does not contain $API (stale Metro cache? rerun after npx expo start --clear)" >&2; exit 1; }
+node ../deploy/check-apk.cjs "$SIGNER" "$APK"
 echo "$PWD/$APK"

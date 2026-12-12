@@ -9,7 +9,7 @@ import { SOL_MINT } from './tokens'
 const TAKER = 'E1UPn58B6iK4Aw6QWiRSVboTCchRoe9xVVaSnB43xKvj'
 const BONK = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'
 const SIG = '5'.repeat(88)
-const req = { inputMint: SOL_MINT, outputMint: BONK, amount: 1_000_000_000n }
+const req = { inputMint: SOL_MINT, outputMint: BONK, amount: 100_000_000n }
 const orderBody = { ...metis, transaction: null }
 const buildPart = (plan: unknown) => ({
   feeBps: 10,

@@ -7,7 +7,7 @@ import { useWallet } from '@/features/wallet/use-wallet'
 import { formatUnits } from './amounts'
 import { swapConfig, type SwapConfig } from './config'
 import { createSwapApi, matchFeeLabel, type SwapApi } from './jupiter'
-import { PAY_TOKENS, type PayToken, type SwapTarget } from './tokens'
+import { matchesWrapper, PAY_TOKENS, type PayToken, type SwapTarget } from './tokens'
 import { useSwap } from './use-swap'
 
 const solscan = (signature: string) => `https://solscan.io/tx/${signature}`
@@ -22,6 +22,12 @@ type Props = { target: SwapTarget; onClose: () => void; config?: SwapConfig; api
 export function SwapSheet({ target, onClose, config = swapConfig, api: apiOverride }: Props) {
   const api = useSwapApi(config, apiOverride)
   const title = `Swap ${target.symbol}`
+  if (target.wrapper && !matchesWrapper(target))
+    return (
+      <Sheet title={title} kicker="VERIFY TOKEN" onClose={onClose}>
+        <Text style={ui.body}>This token does not match the verified stock mint. Trading is unavailable.</Text>
+      </Sheet>
+    )
   if (!api) {
     return (
       <Sheet title={title} kicker="SWAP VIA JUPITER" onClose={onClose}>
@@ -29,7 +35,7 @@ export function SwapSheet({ target, onClose, config = swapConfig, api: apiOverri
       </Sheet>
     )
   }
-  return <SwapBody target={target} onClose={onClose} config={config} api={api} />
+  return <SwapBody key={target.mint} target={target} onClose={onClose} config={config} api={api} />
 }
 
 function SwapBody({
@@ -47,6 +53,7 @@ function SwapBody({
   const swap = useSwap({ target, api, config, wallet })
   const [connectError, setConnectError] = useState<string | null>(null)
   const { state, quote, gate, appFee } = swap
+  const [pendingNotice, setPendingNotice] = useState('')
   const done = state.phase === 'confirmed' || state.phase === 'failed'
   const payToken = PAY_TOKENS[swap.pay]
   const outSymbol = swap.side === 'buy' ? target.symbol : payToken.symbol
@@ -58,9 +65,44 @@ function SwapBody({
     <Sheet
       title={`${swap.side === 'buy' ? 'Buy' : 'Sell'} ${target.symbol}`}
       kicker="SWAP VIA JUPITER"
-      onClose={onClose}
+      onClose={swap.busy ? () => {} : onClose}
     >
       <Text style={s.small}>{target.name}</Text>
+      <Text style={s.small}>
+        {matchesWrapper(target) ? 'Verified stock mint' : 'Unverified token. Check the mint before trading.'}
+      </Text>
+      <Text selectable style={s.small}>
+        {target.mint}
+      </Text>
+      <ExternalLink url={'https://solscan.io/token/' + target.mint} label="Verify token on Solscan">
+        <Text style={s.small}>View mint on Solscan ↗</Text>
+      </ExternalLink>
+      {swap.pending && !swap.busy && (
+        <View style={s.notice}>
+          <Text style={s.noticeText}>
+            Previous transaction awaiting verification. Check your wallet before trading again.
+          </Text>
+          <Link signature={swap.pending} />
+          <Action
+            onPress={() => {
+              setPendingNotice('Checking…')
+              void swap
+                .resolvePending()
+                .then(() => setPendingNotice('Still waiting for confirmation.'))
+                .catch(() => setPendingNotice('Status unavailable.'))
+            }}
+          >
+            Check status
+          </Action>
+          <Action
+            quiet
+            onPress={() => void swap.resolvePending(true).catch(() => setPendingNotice('Could not clear this record.'))}
+          >
+            I checked the outcome in my wallet
+          </Action>
+          {pendingNotice && <Text style={s.small}>{pendingNotice}</Text>}
+        </View>
+      )}
       <View style={s.chips}>
         {(['buy', 'sell'] as const).map((side) => (
           <Chip
@@ -189,14 +231,14 @@ function SwapBody({
       )}
       {state.phase === 'failed' && (
         <View style={[s.notice, s.noticeBad]} accessibilityRole="alert">
-          <Text style={s.noticeTitle}>Swap failed</Text>
+          <Text style={s.noticeTitle}>{state.maybeLanded ? 'Outcome unknown' : 'Swap failed'}</Text>
           <Text style={s.noticeText}>{state.message}</Text>
           {state.maybeLanded && (
             <Text style={s.noticeText}>
               This swap may still have gone through. Check your wallet or the transaction link before trying again.
             </Text>
           )}
-          {state.signature && <Link signature={state.signature} />}
+          {!swap.pending && state.signature && <Link signature={state.signature} />}
         </View>
       )}
 
@@ -220,14 +262,16 @@ function SwapBody({
       )}
       {!done && wallet.account && (
         <ConfirmButton
-          disabled={state.phase !== 'quoted' || gate?.level === 'block' || !swap.acknowledged}
+          disabled={!swap.ready || !quote || state.phase !== 'quoted' || gate?.level === 'block' || !swap.acknowledged}
           label={
-            state.phase === 'quoted' ? `${swap.side === 'buy' ? 'Buy' : 'Sell'} ${target.symbol}` : 'Enter an amount'
+            state.phase === 'quoted' && quote
+              ? `${swap.side === 'buy' ? 'Buy' : 'Sell'} ${target.symbol}`
+              : 'Enter an amount'
           }
           onPress={() => void swap.confirm()}
         />
       )}
-      {done && (
+      {done && !swap.pending && (
         <Action quiet onPress={state.phase === 'failed' ? swap.retry : onClose}>
           {state.phase === 'failed' ? 'Back to quote' : 'Done'}
         </Action>

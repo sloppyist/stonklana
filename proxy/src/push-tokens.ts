@@ -1,6 +1,6 @@
 import { validWatchlist } from '../shared/watchlist.ts'
-import { randomBytes } from 'node:crypto'
-import { mkdir, open, readFile, rename, rm } from 'node:fs/promises'
+import { DatabaseSync } from 'node:sqlite'
+import { mkdirSync, closeSync, openSync, readFileSync, unlinkSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 export type StoredPushToken = {
@@ -39,111 +39,110 @@ function parseFile(raw: string, path: string): PushTokenFile {
   return { tokens }
 }
 
+export class RegistrationError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message)
+  }
+}
+
+// Node 24 SQLite operations are synchronous. Authorization and mutation run together,
+// with no asynchronous queue of whole-file snapshots or stale ownership checks.
 export class PushTokenStore {
-  private tokens = new Map<string, StoredPushToken>()
-  private queue: Promise<void> = Promise.resolve()
+  private database?: DatabaseSync
 
   constructor(
     readonly path: string,
     private readonly now: () => Date = () => new Date(),
+    private readonly capacity = 10_000,
   ) {}
 
-  async load(): Promise<void> {
-    let raw: string
+  private get db(): DatabaseSync {
+    if (this.database) return this.database
+    mkdirSync(dirname(this.path), { recursive: true, mode: 0o700 })
+    const file = this.path + '.sqlite'
+    closeSync(openSync(file, 'a', 0o600))
+    const db = new DatabaseSync(file)
+    db.exec(`CREATE TABLE IF NOT EXISTS registrations (
+      token TEXT PRIMARY KEY, owner TEXT, record TEXT NOT NULL, updated INTEGER NOT NULL
+    ); CREATE INDEX IF NOT EXISTS expiry ON registrations(updated);
+    CREATE TABLE IF NOT EXISTS migration (done INTEGER PRIMARY KEY)`)
+    // A restart between commit and unlink must never resurrect an opt-out.
     try {
-      raw = await readFile(this.path, 'utf8')
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return
-      throw error
+      const raw = readFileSync(this.path, 'utf8')
+      if (!db.prepare('SELECT done FROM migration').get()) {
+        const rows = parseFile(raw, this.path).tokens
+        db.exec('BEGIN')
+        const put = db.prepare('INSERT OR IGNORE INTO registrations VALUES (?,NULL,?,?)')
+        for (const row of rows) put.run(row.token, JSON.stringify(row), Date.parse(row.updatedAt))
+        db.exec('INSERT INTO migration VALUES(1); COMMIT')
+      }
+      unlinkSync(this.path)
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+        db.close()
+        throw e
+      }
     }
-    const parsed = parseFile(raw, this.path)
-    this.tokens = new Map(parsed.tokens.map((record) => [record.token, record]))
+    this.database = db
+    return db
+  }
+
+  async load() {
+    this.prune()
+  }
+
+  private prune() {
+    this.db.prepare('DELETE FROM registrations WHERE updated < ?').run(this.now().getTime() - 180 * 86400000)
   }
 
   list(): StoredPushToken[] {
-    return [...this.tokens.values()].map((record) => ({ ...record }))
+    this.prune()
+    return this.db.prepare('SELECT record FROM registrations ORDER BY rowid').all().map(row => JSON.parse(String(row.record)))
   }
 
   get(token: string): StoredPushToken | null {
-    const record = this.tokens.get(token)
-    return record ? { ...record } : null
+    const row = this.db.prepare('SELECT record FROM registrations WHERE token=?').get(token)
+    return row ? JSON.parse(String(row.record)) : null
   }
 
-  async upsert(token: string, watchlist: string[] = []): Promise<StoredPushToken> {
-    return this.enqueue(async () => {
-      const at = this.now().toISOString()
-      const existing = this.tokens.get(token)
-      const record: StoredPushToken = {
-        token,
-        ...(watchlist.length ? { watchlist: [...watchlist] } : {}),
-        createdAt: existing?.createdAt ?? at,
-        updatedAt: at,
-        ...(existing?.lastSentAt ? { lastSentAt: existing.lastSentAt } : {}),
-      }
-      this.tokens.set(token, record)
-      await this.save()
-      return { ...record }
-    })
+  private authorize(token: string, owner: string | undefined, deleting: boolean) {
+    const row = this.db.prepare('SELECT owner FROM registrations WHERE token=?').get(token)
+    if (!row) return
+    // Old clients can opt out of legacy registrations, but cannot claim them.
+    if (row.owner === null && (deleting || owner === undefined)) return
+    if (owner !== row.owner) throw new RegistrationError(403, 'Registration belongs to another installation')
   }
 
-  async remove(token: string): Promise<boolean> {
-    return this.enqueue(async () => {
-      const existed = this.tokens.delete(token)
-      if (existed) await this.save()
-      return existed
-    })
+  async upsert(token: string, watchlist: string[] = [], owner?: string): Promise<StoredPushToken> {
+    this.prune()
+    this.authorize(token, owner, false)
+    const previous = this.get(token)
+    if (!previous && Number(this.db.prepare('SELECT count(*) AS n FROM registrations').get()?.n) >= this.capacity)
+      throw new RegistrationError(503, 'Registration capacity reached')
+    const now = this.now()
+    const record = {
+      token, createdAt: previous?.createdAt ?? now.toISOString(), updatedAt: now.toISOString(),
+      ...(watchlist.length ? { watchlist: [...watchlist] } : {}),
+      ...(previous?.lastSentAt ? { lastSentAt: previous.lastSentAt } : {}),
+    }
+    this.db.prepare(`INSERT INTO registrations VALUES (?,?,?,?)
+      ON CONFLICT(token) DO UPDATE SET record=excluded.record, updated=excluded.updated`)
+      .run(token, owner ?? null, JSON.stringify(record), now.getTime())
+    return record
+  }
+
+  async remove(token: string, owner?: string): Promise<boolean> {
+    this.authorize(token, owner, true)
+    return this.db.prepare('DELETE FROM registrations WHERE token=?').run(token).changes !== 0
   }
 
   async removeMany(tokens: readonly string[]): Promise<number> {
-    return this.enqueue(async () => {
-      let removed = 0
-      for (const token of tokens) if (this.tokens.delete(token)) removed += 1
-      if (removed > 0) await this.save()
-      return removed
-    })
+    const statement = this.db.prepare('DELETE FROM registrations WHERE token=?')
+    return tokens.reduce((count, token) => count + Number(statement.run(token).changes), 0)
   }
 
   async markSent(tokens: readonly string[], at: Date = this.now()): Promise<number> {
-    return this.enqueue(async () => {
-      const sentAt = at.toISOString()
-      const updatedAt = this.now().toISOString()
-      let marked = 0
-      for (const token of tokens) {
-        const existing = this.tokens.get(token)
-        if (!existing) continue
-        this.tokens.set(token, { ...existing, updatedAt, lastSentAt: sentAt })
-        marked += 1
-      }
-      if (marked > 0) await this.save()
-      return marked
-    })
-  }
-
-  private enqueue<T>(operation: () => Promise<T>): Promise<T> {
-    const result = this.queue.then(operation)
-    this.queue = result.then(
-      () => undefined,
-      () => undefined,
-    )
-    return result
-  }
-
-  private async save(): Promise<void> {
-    await mkdir(dirname(this.path), { recursive: true })
-    const body = `${JSON.stringify({ tokens: [...this.tokens.values()] } satisfies PushTokenFile)}\n`
-    const temp = `${this.path}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`
-    try {
-      const handle = await open(temp, 'w', 0o600)
-      try {
-        await handle.writeFile(body)
-        await handle.sync()
-      } finally {
-        await handle.close()
-      }
-      await rename(temp, this.path)
-    } catch (error) {
-      await rm(temp, { force: true })
-      throw error
-    }
+    const statement = this.db.prepare("UPDATE registrations SET record=json_set(record,'$.lastSentAt',?) WHERE token=?")
+    return tokens.reduce((count, token) => count + Number(statement.run(at.toISOString(), token).changes), 0)
   }
 }

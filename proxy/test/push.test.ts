@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises'
+import { writeFile, stat } from 'node:fs/promises'
 import type { AddressInfo } from 'node:net'
 import { describe, expect, it, vi } from 'vitest'
 import type { StonksPayload } from '../src/contract.ts'
@@ -69,6 +69,22 @@ describe('Expo push token validation and config', () => {
 })
 
 describe('push token store', () => {
+  it('migrates a private legacy file once and cannot resurrect a deleted token', async () => {
+    const path = (await tempDir()) + '/legacy.json'
+    const raw = JSON.stringify({ tokens: [{ token: TOKEN_A, createdAt: NOW.toISOString(), updatedAt: NOW.toISOString() }] })
+    await writeFile(path, raw)
+    const store = new PushTokenStore(path, () => NOW)
+    await store.load()
+    expect(store.get(TOKEN_A)?.token).toBe(TOKEN_A)
+    await expect(stat(path)).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(store.upsert(TOKEN_A, [], 'new-owner')).rejects.toMatchObject({ status: 403 })
+    await store.remove(TOKEN_A)
+    await writeFile(path, raw)
+    const again = new PushTokenStore(path, () => NOW)
+    await again.load()
+    expect(again.list()).toEqual([])
+  })
+
   it('persists only the token and its timestamps, preserves createdAt and deletes records', async () => {
     const dir = await tempDir()
     let t = Date.parse('2026-10-22T06:00:00.000Z')
@@ -81,12 +97,9 @@ describe('push token store', () => {
     expect(record.updatedAt).toBe('2026-10-22T06:00:05.000Z')
     t += 5_000
     await store.markSent([TOKEN_A], new Date(t))
-    const raw = JSON.parse(await readFile(store.path, 'utf8')) as { tokens: Record<string, unknown>[] }
-    expect(raw.tokens).toHaveLength(1)
-    expect(Object.keys(raw.tokens[0]!).sort()).toEqual(['createdAt', 'lastSentAt', 'token', 'updatedAt'])
-    expect(raw.tokens[0]).not.toHaveProperty('ip')
-
-    const reloaded = new PushTokenStore(store.path)
+    expect((await stat(store.path + '.sqlite')).mode & 0o777).toBe(0o600)
+    expect(Object.keys(store.get(TOKEN_A)!).sort()).toEqual(['createdAt', 'lastSentAt', 'token', 'updatedAt'])
+    const reloaded = new PushTokenStore(store.path, () => new Date(t))
     await reloaded.load()
     expect(reloaded.get(TOKEN_A)?.lastSentAt).toBe(new Date(t).toISOString())
     expect(await reloaded.remove(TOKEN_A)).toBe(true)
@@ -95,21 +108,21 @@ describe('push token store', () => {
 })
 
 describe('push subscribe and unsubscribe HTTP endpoints', () => {
-  async function start(subscribePerMinute = 20) {
+  async function start(subscribePerMinute = 20, recapEnabled = true) {
     const { deps, publisher, dir } = await buildDeps()
     const store = new PushTokenStore(`${dir}/push-tokens.json`, () => NOW)
     await store.load()
     const server = createApp({
       publisher,
       map: deps.map,
-      push: createPushHandler({ store, config: { subscribePerMinute, trustForwardedFor: false } }),
+      push: createPushHandler({ store, config: { recapEnabled, subscribePerMinute, trustForwardedFor: false } }),
     })
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
     return { base: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, store, close: () => new Promise((r) => server.close(r)) }
   }
 
   const post = (base: string, path: string, body: unknown) =>
-    fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body && typeof body === "object" && !Array.isArray(body) ? { credential: "a".repeat(64), ...body } : body) })
 
   it('stores a valid token on subscribe and deletes it on unsubscribe', async () => {
     const s = await start()
@@ -159,6 +172,28 @@ describe('push subscribe and unsubscribe HTTP endpoints', () => {
     } finally {
       await s.close()
     }
+  })
+
+  it('rejects changed credentials, caps storage and keeps opt-out available while disabled', async () => {
+    const s = await start()
+    const off = await start(20, false)
+    try {
+      expect((await post(s.base, '/v1/push/subscribe', { token: TOKEN_A })).status).toBe(200)
+      for (const path of ['subscribe', 'unsubscribe']) {
+        expect((await post(s.base, '/v1/push/' + path, { token: TOKEN_A, credential: 'b'.repeat(64) })).status).toBe(403)
+      }
+      expect((await post(off.base, '/v1/push/subscribe', { token: TOKEN_A })).status).toBe(503)
+      await off.store.upsert(TOKEN_A)
+      expect((await post(off.base, '/v1/push/unsubscribe', { token: TOKEN_A })).status).toBe(200)
+      expect(off.store.get(TOKEN_A)).toBeNull()
+      let time = NOW.getTime()
+      const limited = new PushTokenStore((await tempDir()) + '/test', () => new Date(time), 1)
+      await limited.upsert(TOKEN_A)
+      await expect(limited.upsert(TOKEN_B)).rejects.toMatchObject({ status: 503 })
+      time += DAY * 181
+      await limited.upsert(TOKEN_B)
+      expect(limited.get(TOKEN_A)).toBeNull()
+    } finally { await s.close(); await off.close() }
   })
 
   it('rate-limits registration writes per client', async () => {

@@ -1,3 +1,5 @@
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import { verifySwap, verifiedSignature } from './verify'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import metis from './fixtures/order-sol-bonk-metis.json'
@@ -16,6 +18,7 @@ const wallet = vi.hoisted(() => ({
   current: undefined as unknown,
 }))
 vi.mock('@/features/wallet/use-wallet', () => ({ useWallet: () => wallet.current }))
+vi.mock('./verify', () => ({ verifySwap: vi.fn(async () => {}), verifiedSignature: vi.fn(() => 'SigConfirmed1') }))
 vi.mock('expo-web-browser', () => ({ openBrowserAsync: vi.fn() }))
 
 function makeWallet(connected: boolean) {
@@ -49,7 +52,10 @@ async function open(api: SwapApi, config: SwapConfig = cfg) {
 }
 const typeAmount = (v = '0.1') => fireEvent.changeText(screen.getByLabelText('Amount'), v)
 
-beforeEach(() => makeWallet(false))
+beforeEach(async () => {
+  await AsyncStorage.clear()
+  makeWallet(false)
+})
 
 describe('SwapSheet without a wallet', () => {
   it('shows plain copy, never the raw library exception, when connecting fails', async () => {
@@ -67,6 +73,19 @@ describe('SwapSheet without a wallet', () => {
       TIMEOUT,
     )
     expect(screen.queryByText(/ConnectionFailedException/)).toBeNull()
+  })
+  it('distinguishes tokens by mint and rejects a mismatched stock wrapper', async () => {
+    const api = makeApi()
+    const view = await render(<SwapSheet target={target} onClose={() => {}} config={cfg} api={api} />)
+    expect(screen.getByText(target.mint)).toBeTruthy()
+    expect(screen.getByText(/Unverified token/)).toBeTruthy()
+    await view.rerender(<SwapSheet target={{ ...target, mint: REF }} onClose={() => {}} config={cfg} api={api} />)
+    expect(screen.getByText(REF)).toBeTruthy()
+    await view.rerender(
+      <SwapSheet target={{ ...target, wrapper: { stockSlug: 'spacex' } }} onClose={() => {}} config={cfg} api={api} />,
+    )
+    expect(screen.getByText(/does not match the verified/)).toBeTruthy()
+    expect(screen.queryByLabelText('Amount')).toBeNull()
   })
   it('shows a live quote with route, impact and no app fee, and never asks the wallet to do anything', async () => {
     const w = makeWallet(false)
@@ -168,10 +187,69 @@ describe('swap flow with a connected wallet', () => {
     expect(screen.getByLabelText('View transaction on Solscan')).toBeTruthy()
   })
 
+  it('does not submit when the signed message has changed', async () => {
+    makeWallet(true)
+    const api = makeApi()
+    vi.mocked(verifiedSignature).mockImplementationOnce(() => {
+      throw new Error()
+    })
+    await open(api)
+    await typeAmount()
+    await screen.findByLabelText('Swap quote')
+    await fireEvent.press(screen.getByRole('button', { name: 'Buy BONK' }))
+    await screen.findByText(/Unable to verify or save/)
+    expect(api.execute).not.toHaveBeenCalled()
+  })
+  it('blocks signing when the transaction cannot be verified', async () => {
+    const w = makeWallet(true)
+    vi.mocked(verifySwap).mockRejectedValueOnce(new Error())
+    await open(makeApi())
+    await typeAmount()
+    await screen.findByLabelText('Swap quote')
+    await fireEvent.press(screen.getByRole('button', { name: 'Buy BONK' }))
+    await screen.findByText(/Unable to verify this route/)
+    expect(w.signTransaction).not.toHaveBeenCalled()
+  })
+  it.each(['amount', 'USDC', 'Sell'])('invalidates the quote immediately on %s edit', async (edit) => {
+    const w = makeWallet(true)
+    await open(makeApi())
+    await typeAmount()
+    await screen.findByLabelText('Swap quote')
+    if (edit === 'amount') await typeAmount('0.2')
+    else await fireEvent.press(screen.getByText(edit))
+    expect(screen.queryByLabelText('Swap quote')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Enter an amount' }).props.accessibilityState.disabled).toBe(true)
+    expect(w.signTransaction).not.toHaveBeenCalled()
+  })
+  it.each([{ priceImpact: -4 }, { otherAmountThreshold: '290000000000', slippageBps: 550 }])(
+    'requires another review for %o',
+    async (change) => {
+      const w = makeWallet(true)
+      const api = makeApi()
+      await open(api)
+      await typeAmount()
+      await screen.findByLabelText('Swap quote')
+      api.order.mockResolvedValueOnce(orderWith(change, 'AQID'))
+      await fireEvent.press(screen.getByRole('button', { name: 'Buy BONK' }))
+      await screen.findByText(/confirm again/i)
+      expect(w.signTransaction).not.toHaveBeenCalled()
+    },
+  )
+  it('retains an unresolved transaction across dismissal and reconciles it without submitting again', async () => {
+    makeWallet(true)
+    await AsyncStorage.setItem('stonklana.pending.' + TAKER, 'SigConfirmed1')
+    const api = { ...makeApi(), status: vi.fn(async () => 'confirmed' as const) }
+    await open(api)
+    await fireEvent.press(await screen.findByText('Check status'))
+    await screen.findByText('Swap confirmed')
+    expect(await AsyncStorage.getItem('stonklana.pending.' + TAKER)).toBeNull()
+    expect(api.execute).not.toHaveBeenCalled()
+  })
+
   it('reports a failed execute with its reason and the Solscan link', async () => {
     makeWallet(true)
     const api = makeApi({
-      execute: async () => ({ ok: false, signature: 'SigFail1', message: 'Slippage tolerance exceeded' }),
+      execute: async () => ({ ok: false, signature: 'SigConfirmed1', message: 'Slippage tolerance exceeded' }),
     })
     await open(api)
     await typeAmount()

@@ -30,6 +30,7 @@ export type SwapEvent =
   | { type: 'declined'; quote: Order }
   | { type: 'confirmed'; signature: string }
   | { type: 'failed'; message: string; signature: string | null; maybeLanded: boolean }
+  | { type: 'resolved'; status: 'manual' | 'confirmed' | 'failed'; signature: string }
   | { type: 'reset' }
 
 export const initialSwapState: SwapState = { phase: 'idle' }
@@ -45,6 +46,16 @@ export function outputDriftBps(shown: Pick<Order, 'outAmount'>, fresh: Pick<Orde
 
 export function swapReducer(state: SwapState, event: SwapEvent): SwapState {
   switch (event.type) {
+    case 'resolved':
+      if (event.status === 'manual') return initialSwapState
+      return event.status === 'confirmed'
+        ? { phase: 'confirmed', signature: event.signature }
+        : {
+            phase: 'failed',
+            message: 'The transaction failed on-chain.',
+            signature: event.signature,
+            maybeLanded: false,
+          }
     case 'reset':
       return initialSwapState
     case 'quote-start':

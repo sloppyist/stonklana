@@ -54,14 +54,18 @@ describe('parseOrder against recorded Jupiter responses (2026-11-04, quote only)
 
 describe('parseExecute', () => {
   it('accepts only an explicit Success with a signature', () => {
-    expect(parseExecute({ status: 'Success', signature: 'sig1', code: 0 })).toEqual({ ok: true, signature: 'sig1' })
-    expect(parseExecute({ status: 'Success' })).toMatchObject({ ok: false })
-    expect(parseExecute({ status: 'Failed', signature: 's', error: 'Slippage exceeded', code: -1 })).toEqual({
-      ok: false,
-      signature: 's',
-      message: 'Slippage exceeded',
+    expect(parseExecute({ status: 'Success', signature: '5'.repeat(88), code: 0 })).toEqual({
+      ok: true,
+      signature: '5'.repeat(88),
     })
-    expect(parseExecute(null)).toMatchObject({ ok: false })
+    expect(parseExecute({ status: 'Success' })).toMatchObject({ ok: false })
+    expect(parseExecute({ status: 'Failed', signature: '5'.repeat(88), error: 'Expired', code: -1005 })).toEqual({
+      ok: false,
+      signature: '5'.repeat(88),
+      message: 'Expired',
+    })
+    for (const response of [null, {}, { status: 'Failed', code: -1001 }, { status: 'Success', signature: 'invalid' }])
+      expect(parseExecute(response)).toMatchObject({ ok: false, maybeLanded: true })
   })
 })
 
@@ -103,7 +107,7 @@ describe('createSwapApi', () => {
     const fetchImpl = vi.fn(async (url: string, _init?: RequestInit) =>
       url.includes('/order')
         ? new Response(JSON.stringify(rfq))
-        : new Response(JSON.stringify({ status: 'Success', signature: 'abc' })),
+        : new Response(JSON.stringify({ status: 'Success', signature: '5'.repeat(88) })),
     )
     const api = createSwapApi(
       { baseUrl: 'http://p', feeMode: 'none', referralAccount: null, feeBps: 50 },
@@ -111,9 +115,15 @@ describe('createSwapApi', () => {
     )
     expect((await api.order(req)).outAmount).toBe(9_264_942n)
     expect(fetchImpl.mock.calls[0]![0]).toMatch(/^http:\/\/p\/v1\/swap\/order\?inputMint=/)
-    expect(await api.execute({ signedTransaction: 'AQID', requestId: 'r' })).toEqual({ ok: true, signature: 'abc' })
+    expect(await api.execute({ signedTransaction: 'AQID', requestId: 'r' })).toEqual({
+      ok: true,
+      signature: '5'.repeat(88),
+    })
     const init = fetchImpl.mock.calls[1]![1] as unknown as RequestInit
     expect(init.method).toBe('POST')
+    await expect(api.order({ ...req, amount: 1n })).rejects.toThrow(/match/)
+    await expect(api.order({ ...req, outputMint: metis.outputMint })).rejects.toThrow(/match/)
+    expect(() => parseOrder({ ...rfq, otherAmountThreshold: null })).toThrow()
     const failing = createSwapApi(
       { baseUrl: 'http://p', feeMode: 'none', referralAccount: null, feeBps: 50 },
       (async () =>

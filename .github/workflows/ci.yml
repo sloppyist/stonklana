@@ -35,6 +35,9 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      - run: pnpm audit
+      - run: node --test ../deploy/release.test.cjs
+
       - name: Type-check
         run: pnpm exec tsc --noEmit
 
@@ -91,6 +94,10 @@ jobs:
       - name: Install proxy dependencies
         working-directory: proxy
         run: pnpm install --frozen-lockfile
+
+      - name: Audit dependencies
+        working-directory: proxy
+        run: pnpm audit
 
       - name: Type-check
         working-directory: proxy

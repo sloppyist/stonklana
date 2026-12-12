@@ -44,6 +44,8 @@ export function resolveSwapConfig(env: {
     ? Math.round(Math.min(FEE_BPS_MAX, Math.max(FEE_BPS_MIN, parsed)))
     : FEE_BPS_DEFAULT
   const base = (env.swapBaseUrl?.trim() || env.snapshotBaseUrl?.trim() || '').replace(/\/+$/, '')
+  if (env.snapshotBaseUrl?.replace(/\/+$/, '') === 'https://api.stonklana.com' && base !== 'https://api.stonklana.com')
+    throw new Error('Unexpected production swap origin')
   const mode = env.feeMode?.trim().toLowerCase()
   return {
     feeMode: mode === 'match' || mode === 'referral' || mode === 'none' ? mode : FEE_MODE_DEFAULT,

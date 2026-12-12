@@ -64,12 +64,16 @@ describe('fee accounts and fee bps', () => {
 describe('route choice (user-received amount, both nets of fees)', () => {
   const plan = { feeBps: 10, feeAccount: { mint: SOL, account: FEE_SOL } }
   const choose = (outB: string | null) =>
-    composeRoute({ order: orderFee10, buildBody: outB === null ? null : { outAmount: outB, slippageBps: 50 }, plan, skip: null, includePlan: false })
+    composeRoute({ order: orderFee10, buildBody: outB === null ? null : { otherAmountThreshold: orderFee10.otherAmountThreshold, outAmount: outB, slippageBps: 50 }, plan, skip: null, includePlan: false })
+  it('never chooses a higher estimate with a lower minimum', () => {
+    expect(compareOutputs({outAmount:'5',otherAmountThreshold:'4'}, {outAmount:'6',otherAmountThreshold:'3'})).toBe('order-better')
+    expect(compareOutputs({outAmount:'5'}, {outAmount:'6'})).toBeNull()
+  })
   it('compares outAmount like for like', () => {
-    expect(compareOutputs({ outAmount: '5' }, { outAmount: '6' })).toBe('build-better')
-    expect(compareOutputs({ outAmount: '5' }, { outAmount: '5' })).toBe('build-tie')
-    expect(compareOutputs({ outAmount: '5' }, { outAmount: '4' })).toBe('order-better')
-    expect(compareOutputs({ outAmount: '5' }, { outAmount: 'x' })).toBeNull()
+    expect(compareOutputs({ outAmount: '5', otherAmountThreshold: '4' }, { otherAmountThreshold: '4', outAmount: '6' })).toBe('build-better')
+    expect(compareOutputs({ outAmount: '5', otherAmountThreshold: '4' }, { otherAmountThreshold: '4', outAmount: '5' })).toBe('build-tie')
+    expect(compareOutputs({ outAmount: '5', otherAmountThreshold: '4' }, { otherAmountThreshold: '4', outAmount: '4' })).toBe('order-better')
+    expect(compareOutputs({ outAmount: '5', otherAmountThreshold: '4' }, { otherAmountThreshold: '4', outAmount: 'x' })).toBeNull()
   })
   it('uses build when it wins or ties, order when it loses by even one unit', () => {
     expect(choose(String(BigInt(A_OUT) + 1n))).toMatchObject({ path: 'build', reason: 'build-better', build: { feeBps: 10, feeMint: SOL } })
@@ -82,7 +86,7 @@ describe('route choice (user-received amount, both nets of fees)', () => {
     expect(skipped).toMatchObject({ path: 'order', reason: 'zero-fee', build: null })
   })
   it('includes the raw build plan only for taker-bound requests', () => {
-    const body = { outAmount: A_OUT, instructions: 'raw' }
+    const body = { otherAmountThreshold: orderFee10.otherAmountThreshold, outAmount: A_OUT, instructions: 'raw' }
     const withPlan = composeRoute({ order: orderFee10, buildBody: body, plan, skip: null, includePlan: true })
     expect(withPlan.build?.plan).toEqual(body)
     expect(composeRoute({ order: orderFee10, buildBody: body, plan, skip: null, includePlan: false }).build?.plan).toBeNull()
@@ -104,7 +108,7 @@ describe('route + RPC endpoints over HTTP', () => {
     const seen: { url: string; key: string | null }[] = []
     const s = await start((async (url: string, init: RequestInit) => {
       seen.push({ url, key: new Headers(init.headers).get('x-api-key') })
-      return url.includes('/order?') ? json(orderFee10) : json({ outAmount: String(BigInt(A_OUT) + 5n), slippageBps: 50, otherAmountThreshold: '1' })
+      return url.includes('/order?') ? json(orderFee10) : json({ outAmount: String(BigInt(A_OUT) + 5n), slippageBps: 50, otherAmountThreshold: orderFee10.otherAmountThreshold })
     }) as unknown as typeof fetch)
     try {
       const body = (await (await fetch(s.base + quotePath)).json()) as { path: string; reason: string; build: { plan: unknown; feeAccount: string } }
@@ -125,7 +129,7 @@ describe('route + RPC endpoints over HTTP', () => {
     const seen: string[] = []
     const s = await start((async (url: string) => {
       seen.push(url)
-      return url.includes('/order?') ? json(orderFee10) : json({ outAmount: A_OUT, marker: 'plan' })
+      return url.includes('/order?') ? json(orderFee10) : json({ otherAmountThreshold: orderFee10.otherAmountThreshold, outAmount: A_OUT, marker: 'plan' })
     }) as unknown as typeof fetch)
     try {
       const body = (await (await fetch(`${s.base}${quotePath}&taker=${TAKER}&referralAccount=${FEE_SOL}&referralFee=50`)).json()) as { build: { plan: { marker: string } } }
@@ -155,7 +159,7 @@ describe('route + RPC endpoints over HTTP', () => {
       order = orderFee10
       buildRes = () => json({ error: 'No routes found' }, 400)
       expect(await (await fetch(s.base + quotePath)).json()).toMatchObject({ path: 'order', reason: 'build-failed' })
-      buildRes = () => json({ outAmount: '1' })
+      buildRes = () => json({ outAmount: '1', otherAmountThreshold: '1' })
       expect(await (await fetch(s.base + quotePath)).json()).toMatchObject({ path: 'order', reason: 'order-better' })
     } finally {
       await s.close()
@@ -232,6 +236,10 @@ describe('route + RPC endpoints over HTTP', () => {
       expect((await post('/v1/swap/send', { signedTransaction: 'nope' })).status).toBe(400)
       const st = async () => (await (await fetch(`${s.base}/v1/swap/status?signature=${SIG}`)).json()) as { status: string }
       expect((await st()).status).toBe('pending')
+      for(const incomplete of [{},{err:null},{confirmationStatus:'confirmed'}]){
+        status=incomplete
+        expect((await st()).status).toBe('pending')
+      }
       status = { err: null, confirmationStatus: 'confirmed' }
       expect((await st()).status).toBe('confirmed')
       status = { err: { InstructionError: [2, { Custom: 6001 }] }, confirmationStatus: 'confirmed' }
@@ -242,8 +250,16 @@ describe('route + RPC endpoints over HTTP', () => {
     }
   })
 
+  it('does not classify an incomplete reply as a preflight refusal', async () => {
+    const s = await start((async () => json({})) as typeof fetch)
+    try {
+      const r = await fetch(s.base + '/v1/swap/send', { method: 'POST', body: JSON.stringify({ signedTransaction: SWAP_TX }) })
+      expect(r.status).toBe(502)
+    } finally { await s.close() }
+  })
+
   it('refuses a send the network rejects, as a definite non-broadcast', async () => {
-    const s = await start((async () => json({ error: { message: 'Transaction simulation failed: custom program error: 0x1771' } })) as unknown as typeof fetch)
+    const s = await start((async () => json({ error: { code: -32002, message: 'Transaction simulation failed: custom program error: 0x1771' } })) as unknown as typeof fetch)
     try {
       const r = await fetch(s.base + '/v1/swap/send', { method: 'POST', body: JSON.stringify({ signedTransaction: SWAP_TX }) })
       expect([r.status, await r.json()]).toEqual([422, { error: 'Transaction simulation failed: custom program error: 0x1771', preflight: true }])

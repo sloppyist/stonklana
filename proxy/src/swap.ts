@@ -107,6 +107,8 @@ export function buildOrderParams(
   if (!outputMint || !BASE58.test(outputMint)) return 'outputMint must be a base58 address'
   if (inputMint === outputMint) return 'inputMint and outputMint must differ'
   if (!amount || !DIGITS.test(amount)) return 'amount must be a positive integer in base units'
+  // The client verifies Jupiter RouteV2 messages only.
+  out.set('excludeRouters', 'jupiterz,dflow,okx')
   out.set('inputMint', inputMint)
   out.set('outputMint', outputMint)
   out.set('amount', amount)
@@ -260,7 +262,7 @@ export function createSwapHandler(
     }
   }
 
-  async function rpc(method: string, params: unknown[]): Promise<{ result?: unknown; error?: { message?: string } } | null> {
+  async function rpc(method: string, params: unknown[]): Promise<{ result?: unknown; error?: { code?: number; message?: string } } | null> {
     try {
       const res = await doFetch(cfg.rpcUrl, {
         method: 'POST',
@@ -268,7 +270,8 @@ export function createSwapHandler(
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
         signal: AbortSignal.timeout(cfg.timeoutMs),
       })
-      return (await res.json()) as { result?: unknown; error?: { message?: string } }
+      if (!res.ok) return null
+      return (await res.json()) as { result?: unknown; error?: { code?: number; message?: string } }
     } catch (error) {
       log.warn('swap.rpc_failed', { method, error: errorMessage(error) })
       return null
@@ -358,7 +361,7 @@ export function createSwapHandler(
         const value = (res?.result as { value?: { err?: unknown; unitsConsumed?: unknown } } | undefined)?.value
         if (!value) return fail(502, 'could not simulate')
         const units = typeof value.unitsConsumed === 'number' ? value.unitsConsumed : null
-        return { status: 200, body: JSON.stringify({ ok: value.err === null || value.err === undefined, unitsConsumed: units }), headers: { 'cache-control': 'no-store' } }
+        return { status: 200, body: JSON.stringify({ ok: value.err === null, unitsConsumed: units }), headers: { 'cache-control': 'no-store' } }
       }
       if (path === '/v1/swap/send') {
         if (req.method !== 'POST') return fail(405, 'method not allowed', { allow: 'POST, OPTIONS' })
@@ -375,6 +378,7 @@ export function createSwapHandler(
         if (typeof res.result === 'string' && SIGNATURE.test(res.result)) {
           return { status: 200, body: JSON.stringify({ signature: res.result }), headers: { 'cache-control': 'no-store' } }
         }
+        if (res.error?.code !== -32002 || res.result !== undefined) return fail(502, 'Unknown submission outcome')
         // A definite RPC refusal (nothing was broadcast); 'preflight' tells the app it is safe to say so.
         return { status: 422, body: JSON.stringify({ error: res.error?.message ?? 'The network rejected the transaction.', preflight: true }), headers: { 'cache-control': 'no-store' } }
       }
@@ -388,7 +392,8 @@ export function createSwapHandler(
         const entry = (res?.result as { value?: ({ err?: unknown; confirmationStatus?: string } | null)[] } | undefined)?.value
         if (!entry) return fail(502, 'could not read transaction status')
         const st = entry[0]
-        const status = !st ? 'pending' : st.err ? 'failed' : st.confirmationStatus === 'processed' ? 'pending' : 'confirmed'
+        const settled = st?.confirmationStatus === 'confirmed' || st?.confirmationStatus === 'finalized'
+        const status = !settled || st?.err === undefined ? 'pending' : st.err === null ? 'confirmed' : 'failed'
         return { status: 200, body: JSON.stringify({ status, err: st?.err ?? null }), headers: { 'cache-control': 'no-store' } }
       }
       if (path === '/v1/swap/mint') {

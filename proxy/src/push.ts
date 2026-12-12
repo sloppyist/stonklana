@@ -1,9 +1,11 @@
 import { validWatchlist } from '../shared/watchlist.ts'
 import type { IncomingMessage } from 'node:http'
-import type { PushTokenStore } from './push-tokens.ts'
+import { createHash } from 'node:crypto'
+import { RegistrationError, type PushTokenStore } from './push-tokens.ts'
 import { RateLimiter } from './swap.ts'
 
 export type PushConfig = {
+  recapEnabled: boolean
   subscribePerMinute: number
   trustForwardedFor: boolean
 }
@@ -42,7 +44,7 @@ async function readBody(req: IncomingMessage): Promise<string | null> {
   return Buffer.concat(chunks).toString('utf8')
 }
 
-function parseTokenBody(raw: string): { token: string; watchlist?: string[] } | { error: string } {
+function parseTokenBody(raw: string): { token: string; watchlist?: string[]; owner?: string } | { error: string } {
   let parsed: unknown
   try {
     parsed = JSON.parse(raw)
@@ -54,7 +56,9 @@ function parseTokenBody(raw: string): { token: string; watchlist?: string[] } | 
   if (!isExpoPushToken(token)) return { error: 'token must be an Expo push token' }
   const { watchlist } = parsed as { watchlist?: unknown }
   if (watchlist !== undefined && !validWatchlist(watchlist)) return { error: 'invalid watchlist' }
-  return { token, watchlist }
+  const { credential } = parsed as { credential?: unknown }
+  if (credential !== undefined && (typeof credential !== 'string' || !/^[a-f0-9]{64}$/.test(credential))) return { error: 'invalid credential' }
+  return { token, watchlist, owner: credential ? createHash('sha256').update(credential).digest('hex') : undefined }
 }
 
 export function createPushHandler({
@@ -66,6 +70,7 @@ export function createPushHandler({
   config: PushConfig
   now?: () => number
 }): PushHandler {
+  let active = 0
   const writes = new RateLimiter(config.subscribePerMinute, 60_000, now)
   const clientKey = (req: IncomingMessage): string => {
     if (config.trustForwardedFor) {
@@ -82,16 +87,26 @@ export function createPushHandler({
       if (req.method !== 'POST') return fail(405, 'method not allowed', { allow: 'POST, OPTIONS' })
       const wait = writes.hit(clientKey(req))
       if (wait) return fail(429, 'too many push registration requests', { 'retry-after': String(wait) })
-      const raw = await readBody(req)
-      if (raw === null) return fail(413, 'body too large')
-      const body = parseTokenBody(raw)
-      if ('error' in body) return fail(400, body.error)
-      if (path.endsWith('/subscribe')) {
-        await store.upsert(body.token, body.watchlist)
+      const subscribe = path.endsWith('/subscribe')
+      if (subscribe && !config.recapEnabled) return fail(503, 'Recaps are disabled')
+      if (active >= 64) return fail(503, 'Registration busy')
+      active++
+      try {
+        const raw = await readBody(req)
+        if (raw === null) return fail(413, 'body too large')
+        const body = parseTokenBody(raw)
+        if ('error' in body) return fail(400, body.error)
+        if (subscribe) {
+          if (!body.owner) return fail(400, 'Installation credential required')
+          await store.upsert(body.token, body.watchlist, body.owner)
+        } else await store.remove(body.token, body.owner)
         return ok()
+      } catch (error) {
+        if (error instanceof RegistrationError) return fail(error.status, error.message)
+        throw error
+      } finally {
+        active--
       }
-      await store.remove(body.token)
-      return ok()
     },
   }
 }

@@ -1,3 +1,4 @@
+import { mintMap } from '@/constants/mint-map'
 export const SOL_MINT = 'So11111111111111111111111111111111111111112'
 export const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
 
@@ -12,6 +13,7 @@ export type SwapTarget = {
   mint: string
   symbol: string
   name: string
+  wrapper?: { stockSlug?: string; issuer?: string }
   liquidityUsd?: number | null
 }
 
@@ -38,4 +40,20 @@ export async function fetchMintDecimals(read: (mint: string) => Promise<number>,
   const decimals = await read(mint)
   cache.set(mint, decimals)
   return decimals
+}
+
+export function matchesWrapper(target: SwapTarget) {
+  return (
+    !!target.wrapper &&
+    mintMap.stocks.some(
+      (stock) =>
+        (!target.wrapper?.stockSlug || target.wrapper.stockSlug === stock.slug) &&
+        stock.wrappers.some(
+          (w) =>
+            w.mint === target.mint &&
+            w.symbol === target.symbol &&
+            (!target.wrapper?.issuer || w.issuer === target.wrapper.issuer),
+        ),
+    )
+  )
 }
