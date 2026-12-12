@@ -187,8 +187,9 @@ pnpm recap archive
 
 Dry runs live only under `data/recaps/dry-run/<id>/`. Clean up each experiment with the same
 week ID. The archive command prepares a local pending page even before the first review.
-Weeks begin Monday UTC. Week 1 begins on the quarter's first Monday, leaving earlier days
-in the previous quarter. January 4–10, 2027 is the first eligible week. On or after January 11 UTC:
+Weeks are 7-day UTC blocks counted from the quarter's first day, so Q1 week 1 is January 1–7. A week
+only exists if it fits inside its quarter. The 1–6 leftover days at a quarter's end (Q1 has Mar 26–31,
+Q3 and Q4 have one day) belong to no recap week. January 1–7, 2027 is the first eligible week. On or after January 8 UTC:
 
 ```sh
 pnpm recap build 2027-q1-w1
@@ -199,8 +200,8 @@ pnpm recap publish 2027-q1-w1
 ```
 
 One hourly OHLCV request per tracked main pool covers the requested week. The job requires 168
-unique aligned buckets, calculates volume in USD, and compares the paired coin's Monday opening
-price with its Sunday close. Explicit zero-volume candles count. Missing buckets, unavailable
+unique aligned buckets, calculates volume in USD, and compares the paired coin's opening price on the week's first day
+with its close on the seventh. Explicit zero-volume candles count. Missing buckets, unavailable
 endpoints or missing boundary prices leave gaps and block publication. Inspect `issues` for details.
 Rankings cover current members only. Check names, figures, tone, links, credits and disclosures by
 hand. If changes are needed, fix the generator or inputs and rebuild.

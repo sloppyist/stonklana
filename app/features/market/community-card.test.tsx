@@ -14,11 +14,11 @@ it('stays hidden unless the community accounts are enabled', async () => {
   expect(screen.queryByText('Community')).toBeNull()
 })
 it.each([
-  ['2027-01-04', '2027-q1-w1', false],
-  ['2027-01-11', null, false],
-  ['2027-01-11', '../bad', false],
-  ['2027-01-11', '2026-q4-w10', false],
-  ['2027-01-11', '2027-q1-w1', true],
+  ['2027-01-07', '2027-q1-w1', false],
+  ['2027-01-08', null, false],
+  ['2027-01-08', '../bad', false],
+  ['2027-01-08', '2026-q4-w10', false],
+  ['2027-01-08', '2027-q1-w1', true],
 ] as const)('checks publication on %s with latest week %s', async (date, id, visible) => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(date))

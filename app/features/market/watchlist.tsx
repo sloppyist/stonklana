@@ -1,12 +1,17 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useSyncExternalStore } from 'react'
-import { Alert, Pressable, Text } from 'react-native'
+import { Alert, Platform, Pressable, Text } from 'react-native'
 import { colors } from '@/constants/theme'
 import { MAX_STARS, validWatchlist } from '../../../proxy/shared/watchlist'
 
 const KEY = 'stonklana.watchlist.v1'
 export type Star = { id: string; label: string }
 const listeners = new Set<() => void>()
+// React Native Web's Alert.alert does nothing, so web users would get no feedback at all.
+export function notify(message: string) {
+  if (Platform.OS === 'web') globalThis.alert?.(message)
+  else Alert.alert(message)
+}
 let stars: Star[] | null = null
 let loading: Promise<Star[]> | undefined
 let writes = Promise.resolve()
@@ -38,7 +43,7 @@ export function loadStars() {
 
 function subscribe(listener: () => void) {
   listeners.add(listener)
-  if (!stars && !loading) void loadStars().catch((error) => Alert.alert(error.message))
+  if (!stars && !loading) void loadStars().catch((error) => notify(error.message))
   return () => {
     listeners.delete(listener)
   }
@@ -58,12 +63,12 @@ function toggle(item: Star) {
       const current = await loadStars()
       const next = current.filter((star) => star.id !== item.id)
       if (next.length === current.length) next.push(item)
-      if (next.length > MAX_STARS) return Alert.alert(`Your watchlist can hold up to ${MAX_STARS} stars.`)
+      if (next.length > MAX_STARS) return notify(`Your watchlist can hold up to ${MAX_STARS} stars.`)
       if (!validWatchlist(next.map((star) => star.id))) throw new Error()
       await AsyncStorage.setItem(KEY, JSON.stringify(next))
       publish(next)
     })
-    .catch(() => Alert.alert('Could not save your watchlist. Please try again.'))
+    .catch(() => notify('Could not save your watchlist. Please try again.'))
 }
 
 export function WatchStar({ id, label }: Star) {

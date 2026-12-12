@@ -7,7 +7,7 @@ import { attribution, dates, disclaimer, mover, title, url, usd } from './drafts
 
 const escape = (s: string) =>
   s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
-const rule = 'Weeks start Monday UTC. Week 1 starts on the first Monday of each quarter.'
+const rule = 'Weeks are 7 days UTC. Week 1 starts on the first day of each quarter, and leftover days at a quarter end are not part of any week.'
 const footer = `<footer>${rule}<br><a href="${url}">Data provided by CoinGecko</a> · <a href="${url}">${attribution}</a> · ${disclaimer}</footer>`
 
 function layout(body: string, p?: WeeklyRecapPayload) {
@@ -48,7 +48,7 @@ function page(p: WeeklyRecapPayload, summary: string) {
   return layout(
     `<h1>${title}</h1><small>${p.id} · ${dates(p)}</small>
 <h2>${escape(summary)}</h2>
-<p>${p.population} Pair list updated ${p.membershipAt!.slice(0, 16).replace('T', ' ')} UTC. All figures use ${p.source} hourly candles from Monday 00:00 through Sunday 23:59:59 UTC. Moves compare opening and closing USD prices.</p>
+<p>${p.population} Pair list updated ${p.membershipAt!.slice(0, 16).replace('T', ' ')} UTC. All figures use ${p.source} hourly candles from the week's first day 00:00 through its seventh day 23:59:59 UTC. Moves compare opening and closing USD prices.</p>
 <section>${cards.map(([label, value]) => `<article><small>${label}</small><strong>${escape(value)}</strong></article>`).join('')}</section>
 <h2>Paired-meme volume</h2><ol>${p.board
       .map(

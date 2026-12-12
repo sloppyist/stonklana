@@ -10,15 +10,22 @@ import type { MembershipEntry } from '../src/jobs/pairing.ts'
 import { createGeckoTerminalClient, type Candle } from '../src/upstream/geckoterminal.ts'
 
 const id = '2027-q1-w1'
-const now = new Date('2027-01-11T00:00Z')
+const now = new Date('2027-01-08T00:00Z')
 describe('quarter weeks', () => {
-  it('assigns days before the first Monday to the previous quarter, including New Year', () => {
-    expect(weekId(new Date('2027-01-03T23:59:59Z'))).toBe('2026-q4-w13')
-    expect(weekId(new Date('2027-04-01'))).toBe('2027-q1-w13')
-    expect(weekId(new Date('2027-04-05'))).toBe('2027-q2-w1')
-    expect(weekId(new Date('2024-01-01'))).toBe('2024-q1-w1')
-    expect(weekWindow(id)).toEqual({ start: '2027-01-04T00:00:00.000Z', end: '2027-01-10T23:59:59.000Z' })
-    expect(weekWindow('2026-q4-w10')).toEqual({ start: '2026-12-07T00:00:00.000Z', end: '2026-12-13T23:59:59.000Z' })
+  it('counts 7-day weeks from the quarter start and leaves leftover days outside any week', () => {
+    expect(weekId(new Date('2027-01-01T00:00:00Z'))).toBe('2027-q1-w1')
+    expect(weekId(new Date('2027-01-07T23:59:59Z'))).toBe('2027-q1-w1')
+    expect(weekId(new Date('2027-01-08'))).toBe('2027-q1-w2')
+    expect(weekId(new Date('2027-03-25T23:59:59Z'))).toBe('2027-q1-w12')
+    expect(() => weekId(new Date('2027-03-26'))).toThrow()
+    expect(weekId(new Date('2027-04-01'))).toBe('2027-q2-w1')
+    expect(weekId(new Date('2027-06-30T23:59:59Z'))).toBe('2027-q2-w13')
+    expect(weekId(new Date('2027-09-29T23:59:59Z'))).toBe('2027-q3-w13')
+    expect(() => weekId(new Date('2027-09-30'))).toThrow()
+    expect(weekId(new Date('2027-12-30'))).toBe('2027-q4-w13')
+    expect(weekWindow(id)).toEqual({ start: '2027-01-01T00:00:00.000Z', end: '2027-01-07T23:59:59.000Z' })
+    expect(weekWindow('2026-q4-w10')).toEqual({ start: '2026-12-03T00:00:00.000Z', end: '2026-12-09T23:59:59.000Z' })
+    expect(() => weekWindow('2027-q1-w13')).toThrow()
     for (const bad of ['2027-q1-w14', '../week', '2027-q1-w01']) expect(() => weekWindow(bad)).toThrow()
   })
 })
@@ -57,7 +64,7 @@ function build(load = fetch, pairs = entries, computedAt = now.toISOString()) {
   return buildRecap(id, now, { entries: pairs, computedAt }, tickers, { poolHourlyOhlcv: load }, 3600000)
 }
 
-it('requests the historical Solana pool up to the week boundary and ignores next Monday', async () => {
+it('requests the historical Solana pool up to the week boundary and ignores the next week', async () => {
   const pool = '11111111111111111111111111111111'
   const list = candles('up').map((c) => [c.ts, c.open, 3, 1, c.close, c.volumeUsd])
   const end = now.getTime() / 1000
@@ -103,7 +110,7 @@ it('excludes departed pools even if they traded during the week', async () => {
 })
 it('marks empty and stale memberships partial without using their stats', async () => {
   const load = vi.fn(async (name: string) => candles(name))
-  for (const p of [await build(load, []), await build(load, entries, '2027-01-08T00:00:00.000Z')]) {
+  for (const p of [await build(load, []), await build(load, entries, '2027-01-05T00:00:00.000Z')]) {
     expect(p).toMatchObject({ partial: true, leader: null, board: [] })
   }
   expect(load).not.toHaveBeenCalled()
@@ -137,7 +144,7 @@ it('writes deterministic attributed drafts and rejects calls to action', async (
   const p = await build()
   expect(drafts(p)).toEqual(drafts(p))
   for (const text of Object.values(drafts(p))) {
-    for (const required of ['2027-01-04 to 2027-01-10 UTC', 'Powered by CoinGecko', 'Not financial advice'])
+    for (const required of ['2027-01-01 to 2027-01-07 UTC', 'Powered by CoinGecko', 'Not financial advice'])
       expect(text).toContain(required)
     expect(() => checkCopy(text)).not.toThrow()
   }
@@ -153,7 +160,7 @@ it('isolates dry runs, gates review, renders locally and invalidates approval on
   const options = { root, now, build: () => build() }
   const cmd = (...args: string[]) => run(args, options)
   const index = join(root, 'publish/weeks/index.html')
-  const early = { ...options, now: new Date('2027-01-04') }
+  const early = { ...options, now: new Date('2027-01-07') }
   await run(['archive'], early)
   expect(await readFile(index, 'utf8')).toContain('pending')
   await expect(run(['build', id], early)).rejects.toThrow('completed')
@@ -183,7 +190,7 @@ it('isolates dry runs, gates review, renders locally and invalidates approval on
   expect((await readdir(dir)).sort()).toEqual(['index.html', 'preview.png', 'preview.svg'])
   expect(await readFile(index, 'utf8')).toContain('/week/' + id)
   const page = await readFile(join(dir, 'index.html'), 'utf8')
-  expect(page).toContain('Weeks start Monday')
+  expect(page).toContain('Weeks are 7 days')
   expect(page).toContain('og:image')
   expect(page).toContain('>Powered by CoinGecko</a>')
   const png = await readFile(join(dir, 'preview.png'))
