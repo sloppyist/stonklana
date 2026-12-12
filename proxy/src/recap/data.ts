@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
-import { weekWindow } from '../../../app/constants/week.ts'
+import { weekWindow } from '../../shared/week.ts'
 import type { WeeklyRecapPayload } from '../contract.ts'
 import type { MembershipState } from '../jobs/pairing.ts'
 import type { Candle, GeckoTerminalClient } from '../upstream/geckoterminal.ts'

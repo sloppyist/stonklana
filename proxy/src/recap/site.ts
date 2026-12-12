@@ -1,7 +1,7 @@
 import { Resvg } from '@resvg/resvg-js'
 import { mkdir, readdir, writeFile, access } from 'node:fs/promises'
 import { join } from 'node:path'
-import { archiveEligible, weekWindow } from '../../../app/constants/week.ts'
+import { archiveEligible, weekWindow } from '../../shared/week.ts'
 import type { WeeklyRecapPayload } from '../contract.ts'
 import { attribution, dates, disclaimer, mover, title, url, usd } from './drafts.ts'
 

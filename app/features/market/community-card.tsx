@@ -1,6 +1,6 @@
 import { Text, View } from 'react-native'
 import { colors, ui } from '@/constants/theme'
-import { archiveEligible } from '@/constants/week'
+import { archiveEligible } from '../../../proxy/shared/week'
 import { PushRecapToggle } from '@/features/push/push-recap-toggle'
 import { useFlags } from '@/features/snapshot/flags'
 import { ExternalLink } from './external-link'

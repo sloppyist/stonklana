@@ -24,7 +24,8 @@ describe('image stats', () => {
     detail.data.activity7d = [1, 2, 3, 1, 2, 3, 6]
     const input = { detail, board, wrappers, now }
     const stats = imageStats(input)
-    expect(stats.map((s) => s.value)).toEqual(['-20.00%', '$42.00', '$1.2K', '#1', '17', '3.00×'])
+    expect(stats.map((s) => s.label)).not.toContain('Week move')
+    expect(stats.map((s) => s.value)).toEqual(['$42.00', '$1.2K', '#1', '17', '3.00×'])
     expect(stats.every((s) => s.source === 'CoinGecko' && s.window.includes('2026-12-12 12:00 UTC'))).toBe(true)
     row.sparkline7d.pop()
     detail.data.activity7d = [0, 0, 0, 0, 0, 0, 10]

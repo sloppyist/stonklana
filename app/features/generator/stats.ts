@@ -88,24 +88,7 @@ export function imageStats({ detail, board, wrappers, coinSlug, now }: Input): S
   if (priceWrapper && fresh(wrappers, now)) {
     const row = wrappers.data.tokens.find((token) => token.mint === priceWrapper.mint)
     if (row) {
-      const series = row.sparkline7d
-      // The wrapper contract supplies one price per hour over the preceding seven days.
-      if (
-        series.length === 168 &&
-        series.every((n) => Number.isFinite(n) && n > 0) &&
-        row.price !== null &&
-        row.price > 0
-      ) {
-        add(
-          wrappers,
-          row.token.symbol,
-          'Week move',
-          (row.price / series[0] - 1) * 100,
-          change,
-          '7d · wrapper',
-          supplier(wrappers, row.source),
-        )
-      }
+      // Wrapper sparklines lack timestamps, so they cannot establish a seven-day return.
       add(
         wrappers,
         row.token.symbol,

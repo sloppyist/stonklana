@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile, readdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { weekId, weekWindow } from '../../app/constants/week.ts'
+import { weekId, weekWindow } from '../shared/week.ts'
 import { buildRecap, weeklyRecap } from '../src/recap/data.ts'
 import { drafts, checkCopy } from '../src/recap/drafts.ts'
 import { run } from '../src/recap/command.ts'
@@ -167,6 +167,11 @@ it('isolates dry runs, gates review, renders locally and invalidates approval on
   await expect(cmd('publish', id)).rejects.toThrow('partial')
   await cmd('build', id)
   await expect(cmd('publish', id)).rejects.toThrow('Review')
+  await cmd('review', id)
+  const blocked = () => build(fetch, [{ ...entries[0]!, symbol: 'HOLD' }])
+  await expect(run(['build', id], { ...options, build: blocked })).rejects.toThrow('Review investment language')
+  await expect(cmd('publish', id)).rejects.toThrow('Review required')
+  await cmd('build', id)
   await cmd('review', id)
   await writeFile(join(root, 'review', id, 'x.txt'), 'buy')
   await expect(cmd('publish', id)).rejects.toThrow('changed')

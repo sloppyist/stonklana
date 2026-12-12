@@ -15,7 +15,7 @@ async function savePng(uri: string) {
     return
   }
 
-  // On the Seeker, Asset.create writes app-owned media without permission to read the gallery.
+  // Use the app-owned MediaStore write path. Gallery behavior still needs a physical Seeker test.
   const { File } = await import('expo-file-system')
   try {
     const { Asset } = await import('expo-media-library')

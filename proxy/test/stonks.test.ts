@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import type { AddressInfo } from 'node:net'
 import { describe, expect, it } from 'vitest'
 import { parseEnvelope, parseStonkDetailPayload, parseStonksPayload } from '../../app/features/snapshot/parse.ts'
@@ -379,6 +379,20 @@ describe('history: volume growth from persisted snapshots (fake clock)', () => {
     const later = new Date(T0.getTime() + 24 * HOUR)
     const growth = reloaded.growth([addr('Pq', 60), addr('Pq', 61)], new Map([[addr('Pq', 60), 2_000], [addr('Pq', 61), 6_000]]), later)
     expect(growth.percent).toBeCloseTo(100, 9)
+  })
+
+  it('reports discarded legacy series while preserving sparse history and volume snapshots', async () => {
+    const { e } = await twoPools()
+    const file = `${e.dir}/history.json`
+    const snapshots = [{ at: T0.toISOString(), pools: { p: 1 } }]
+    const legacy = { fetchedAt: T0.toISOString(), startTs: 0, volumes: [0], closes: [null] }
+    const current = { ...legacy, sparse: true, volumes: [null] }
+    await writeFile(file, JSON.stringify({ snapshots, series: { legacy, current } }))
+    const history = new HistoryStore(file)
+    const log = memoryLogger()
+    await history.load(log)
+    expect(history.get()).toEqual({ snapshots, series: { current } })
+    expect(log.entries).toMatchObject([{ event: 'history.legacy_series_discarded', fields: { discarded: 1 } }])
   })
 
   it('samples at most once per interval and drops snapshots past retention', async () => {

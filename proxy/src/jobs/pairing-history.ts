@@ -1,5 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
+import type { Logger } from '../log.ts'
 import type { Candle } from '../upstream/geckoterminal.ts'
 
 /**
@@ -82,11 +83,15 @@ export class HistoryStore {
     return this.state
   }
 
-  async load(): Promise<void> {
+  async load(log?: Logger): Promise<void> {
     if (!this.file) return
     try {
       const raw = JSON.parse(await readFile(this.file, 'utf8')) as Partial<HistoryState>
-      const series = Object.fromEntries(Object.entries(raw.series ?? {}).filter(([, row]) => row.sparse === true))
+      const cached = Object.entries(raw.series ?? {})
+      const usable = cached.filter(([, row]) => row.sparse === true)
+      const discarded = cached.length - usable.length
+      if (discarded) log?.warn('history.legacy_series_discarded', { discarded, reason: 'zero-filled gaps' })
+      const series = Object.fromEntries(usable)
       this.state = { snapshots: raw.snapshots ?? [], series }
     } catch {
       /* no history yet */

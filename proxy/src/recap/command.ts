@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { archiveEligible, weekWindow } from '../../../app/constants/week.ts'
+import { archiveEligible, weekWindow } from '../../shared/week.ts'
 import type { WeeklyRecapPayload } from '../contract.ts'
 import { weeklyRecap } from './data.ts'
 import { drafts } from './drafts.ts'
@@ -30,10 +30,11 @@ export async function run(args: string[], { root, now, build }: Options) {
   const payload = join(dir, 'payload.json')
   const approval = join(dir, 'reviewed.sha256')
   if (action === 'build') {
+    // A failed rebuild must not leave an older draft approved for publication.
+    await rm(approval, { force: true })
     const p = weeklyRecap.parse(await build(id))
     const files = drafts(p)
     await mkdir(dir, { recursive: true, mode: 0o700 })
-    await rm(approval, { force: true })
     await writeFile(payload, JSON.stringify(p, null, 2))
     for (const [file, text] of Object.entries(files)) await writeFile(join(dir, file), text)
     return { dir, partial: p.partial, issues: p.issues }

@@ -12,7 +12,7 @@ SSH=(ssh -i ~/.ssh/stonklana_deploy -o IdentitiesOnly=yes)
 rsync -az --delete -e "${SSH[*]}" --rsync-path="sudo rsync" \
   --exclude node_modules --exclude data --exclude '.env*' --exclude test \
   proxy/ "$TARGET:/opt/stonklana/proxy/"
-rsync -az -e "${SSH[*]}" --rsync-path="sudo rsync" app/constants/mint-map.json app/constants/week.ts "$TARGET:/opt/stonklana/app/constants/"
+rsync -az -e "${SSH[*]}" --rsync-path="sudo rsync" app/constants/mint-map.json "$TARGET:/opt/stonklana/app/constants/"
 
 # Settings file + secrets -> /etc/stonklana/proxy.env
 { cat deploy/proxy.production.env "deploy/budget-$BUDGET.env"; echo; grep -E '^[A-Z_]+=' proxy/.env; } |

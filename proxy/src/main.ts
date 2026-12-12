@@ -83,7 +83,7 @@ const history = new HistoryStore(`${config.cacheDir}/pairing-history.json`, {
   ...defaultHistoryOptions,
   sampleMs: config.pairing.historySampleMs,
 })
-await history.load()
+await history.load(log)
 
 const scheduler = new Scheduler(log)
 scheduler.add({

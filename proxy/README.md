@@ -135,7 +135,9 @@ as two scheduler jobs that each have their own overlap guard:
 
 **History (`src/jobs/pairing-history.ts`, `data/cache/pairing-history.json`).**
 - `volumeGrowth24h`: every 15 min the fast loop stores each paired pool's 24h volume (kept 26 h). Growth is `(Σ now / Σ 24h ago - 1) * 100` over the pools present in both, using the snapshot nearest 24 h old (within 30 min). It is `null` for the first 24 h, and when the earlier sum is zero. Pools that joined since are left out and counted in the notes.
-- `activity7d`: seven points, oldest first: the rolling 24h volume of the **current** paired pools ending 144 h, 120 h ... 24 h ago (from hourly pool OHLCV, one call per pool, refreshed every 6 h), then the live 24h volume. This is a **constant-membership back-cast** (today's pairs applied retroactively); the notes say so. It is `null` for a stock until every one of its pools has a series. Per-coin `sparkline7d` is the same OHLCV's hourly closes (candidate side) plus the live price; `[]` until fetched.
+- `activity7d`: seven points, oldest first: the rolling 24h volume of the **current** paired pools ending 144 h, 120 h ... 24 h ago (from hourly pool OHLCV, one call per pool, refreshed every 6 h), then the live 24h volume. This is a **constant-membership back-cast** (today's pairs applied retroactively); the notes say so. The proxy returns `null` for board activity if any current pool fails its health check, lacks live volume, has history older than 24 hours or lacks any hourly volume in the six historical windows. This also hides “Volume vs usual.” Per-coin `sparkline7d` is the same OHLCV's hourly closes (candidate side) plus the live price; `[]` until fetched.
+
+**Upgrade note.** On load the proxy discards cached hourly series without the `sparse` marker because earlier versions filled gaps with zero. The `history.legacy_series_discarded` warning gives the count. The proxy retains the separate 24h volume snapshots. Board activity, coin sparklines and history-based image stats may disappear until the normal OHLCV refresh repopulates the cache, subject to the per-run request limit.
 
 ### Measured job duration and request budget (pairing)
 
@@ -201,8 +203,12 @@ unique aligned buckets, calculates volume in USD, and compares the paired coin's
 price with its Sunday close. Explicit zero-volume candles count. Missing buckets, unavailable
 endpoints or missing boundary prices leave gaps and block publication. Inspect `issues` for details.
 Rankings cover current members only. Check names, figures, tone, links, credits and disclosures by
-hand. If changes are needed, fix the generator or inputs and rebuild. Approval covers the exact
-payload and generated files. A rebuild invalidates it. There is no social API call or scheduler.
+hand. If changes are needed, fix the generator or inputs and rebuild.
+
+The draft checker scans the full generated text, including symbols. A featured coin named
+`HOLD` or `LONG` can stop the build with `Review investment language`. No new drafts are written
+on that failure. Treat any existing files as an earlier build and investigate before retrying.
+Approval covers the exact payload and generated files. Even a failed rebuild invalidates it. There is no social API call or scheduler.
 
 **Deployment blocked on owner.** Keep `data/recaps/` private. Before public use confirm the week
 convention, paid plan, written permission for derived data, archives and social images, attribution
