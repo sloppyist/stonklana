@@ -48,7 +48,7 @@ export type PoolStats = {
 }
 
 /** One hourly candle: unix seconds (bucket start), close in USD, volume in USD. */
-export type Candle = { ts: number; close: number | null; volumeUsd: number }
+export type Candle = { ts: number; open?: number | null; close: number | null; volumeUsd: number }
 
 const SOLANA = 'solana'
 const positive = (n: number | null): number | null => (n !== null && n > 0 ? n : null)
@@ -112,7 +112,7 @@ export function parseOhlcv(raw: unknown): Candle[] {
     const close = dec(row[4])
     const volume = dec(row[5])
     if (ts === null || volume === null) continue
-    out.push({ ts, close: close !== null && close > 0 ? close : null, volumeUsd: volume })
+    out.push({ ts, open: positive(dec(row[1])), close: close !== null && close > 0 ? close : null, volumeUsd: volume })
   }
   return out.sort((a, b) => a.ts - b.ts)
 }
@@ -151,7 +151,7 @@ export type GeckoTerminalClient = {
    * Hourly candles of one pool, USD, priced in terms of `side` (the memecoin's side of the pool),
    * empty intervals included so quiet hours are zero-volume candles, not gaps. Oldest first.
    */
-  poolHourlyOhlcv(pool: string, side: 'base' | 'quote', limit: number): Promise<Candle[]>
+  poolHourlyOhlcv(pool: string, side: 'base' | 'quote', limit: number, beforeTimestamp?: number): Promise<Candle[]>
 }
 
 /**
@@ -185,7 +185,7 @@ export function createGeckoTerminalClient(http: HttpClient, config: CoinGeckoCon
       }
       return out
     },
-    async poolHourlyOhlcv(pool, side, limit) {
+    async poolHourlyOhlcv(pool, side, limit, beforeTimestamp) {
       assertAddresses([pool])
       const query = new URLSearchParams({
         aggregate: '1',
@@ -194,6 +194,7 @@ export function createGeckoTerminalClient(http: HttpClient, config: CoinGeckoCon
         token: side,
         include_empty_intervals: 'true',
       })
+      if (beforeTimestamp !== undefined) query.set('before_timestamp', String(beforeTimestamp))
       return parseOhlcv(await http.getJson(`${base}/networks/${SOLANA}/pools/${pool}/ohlcv/hour?${query}`, { headers }))
     },
   }

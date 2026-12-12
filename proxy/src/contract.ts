@@ -96,3 +96,6 @@ export type TokenizedStocksPayload = {
   }
   tokens: TokenizedStock[]
 }
+
+/** Only derived figures, revalidated on the way into review and out to the static renderer. */
+export type WeeklyRecapPayload = import('zod').infer<typeof import('./recap/data.ts').weeklyRecap>
