@@ -95,7 +95,8 @@
         }
       ],
       "./plugins/with-share-queries",
-      "./plugins/with-release-signing"
+      "./plugins/with-release-signing",
+      "./plugins/with-release-shrinking"
     ],
     "experiments": {
       "reactCompiler": true,

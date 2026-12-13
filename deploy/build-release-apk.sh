@@ -9,6 +9,7 @@ cd "$(dirname "$0")/../app"
 SIGNER=$(command -v apksigner || find "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/sdk}}/build-tools" -name apksigner -type f | sort -V | tail -1)
 test -x "$SIGNER" || { echo "Android apksigner required" >&2; exit 1; }
 npx expo prebuild -p android --no-install
+grep -q "android.enableMinifyInReleaseBuilds=true" android/gradle.properties || { echo "R8 shrinking is off: app/plugins/with-release-shrinking.js must be listed in app.json plugins (and committed). Refusing to build an unshrunk APK." >&2; exit 1; }
 grep -q 'signingConfig signingConfigs.release' android/app/build.gradle || exit 1
 (cd android && NODE_ENV=production ./gradlew assembleRelease --rerun-tasks -PreactNativeArchitectures=arm64-v8a --console=plain)
 APK=android/app/build/outputs/apk/release/app-release.apk
