@@ -1,5 +1,15 @@
 import { useRef, useState } from 'react'
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import {
+  ActivityIndicator,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import type Svg from 'react-native-svg'
 import { colors, ui } from '@/constants/theme'
@@ -39,7 +49,10 @@ export function Generator({ detail, coinSlug, onClose }: Props) {
           {coinSlug === undefined ? (
             <StockEditor detail={detail} now={now} />
           ) : (
-            <Editor stats={imageStats({ detail, coinSlug, now })} />
+            <Editor
+              asset={coin?.coin.symbol ?? detail.data.stock.symbol}
+              stats={imageStats({ detail, coinSlug, now })}
+            />
           )}
         </ScrollView>
       </SafeAreaView>
@@ -50,11 +63,20 @@ export function Generator({ detail, coinSlug, onClose }: Props) {
 function StockEditor({ detail, now }: Pick<Props, 'detail'> & { now: number | null }) {
   const board = useStonks()
   const wrappers = useTokenizedStocks()
-  if (board.isPending || wrappers.isPending) return <Text style={ui.body}>Checking the latest figures…</Text>
-  return <Editor stats={imageStats({ detail, now, board: board.data, wrappers: wrappers.data })} />
+  // The extra boards only add stats. Never block the editor on them, or on their failure.
+  const loading = board.isPending || wrappers.isPending
+  return (
+    <Editor
+      asset={detail.data.stock.symbol}
+      loadingMore={loading}
+      stats={imageStats({ detail, now, board: board.data, wrappers: wrappers.data })}
+    />
+  )
 }
 
-function Editor({ stats }: { stats: Stat[] }) {
+const NO_STAT = '\u0000none'
+
+function Editor({ stats, asset, loadingMore = false }: { stats: Stat[]; asset: string; loadingMore?: boolean }) {
   const svg = useRef<Svg>(null)
   const [selected, setSelected] = useState<string>()
   const [caption, setCaption] = useState('')
@@ -62,6 +84,7 @@ function Editor({ stats }: { stats: Stat[] }) {
   const [loaded, setLoaded] = useState<number | string>()
   const [error, setError] = useState('')
   const stat = stats.find((item) => item.label === selected)
+  const plain = selected === NO_STAT
 
   async function pick() {
     setError('')
@@ -110,13 +133,20 @@ function Editor({ stats }: { stats: Stat[] }) {
       ) : null}
       <Text style={s.note}>Choose a photo you can use. It stays on this device until you share it.</Text>
       <Text style={ui.label}>2 · Stat from the data</Text>
-      {stats.length ? (
-        <View style={s.options}>
-          {stats.map((item) => option(item.label, item === stat, () => setSelected(item.label)))}
+      <View style={s.options}>
+        {stats.map((item) => option(item.label, item === stat, () => setSelected(item.label)))}
+        {option('No stat', plain, () => setSelected(NO_STAT))}
+      </View>
+      {loadingMore ? (
+        <View accessibilityLiveRegion="polite" style={[ui.row, { gap: 10 }]}>
+          <ActivityIndicator color={colors.lime} />
+          <Text style={s.note}>Loading more figures. You can carry on without them.</Text>
         </View>
-      ) : (
-        <Text style={ui.body}>No fresh figures available for this asset.</Text>
-      )}
+      ) : !stats.length ? (
+        <Text style={s.note}>
+          No fresh figures available for this asset. You can still make an image without a stat.
+        </Text>
+      ) : null}
       <Text style={ui.label}>3 · Your caption</Text>
       <TextInput
         accessibilityLabel="Your caption"
@@ -128,12 +158,21 @@ function Editor({ stats }: { stats: Stat[] }) {
         value={caption}
         onChangeText={setCaption}
       />
-      {stat && (
+      {(stat || plain) && (
         <>
-          <ImageCard ref={svg} stat={stat} caption={caption} image={image} onLoad={() => setLoaded(image)} />
-          <ExternalLink label="Data provided by CoinGecko" url="https://www.coingecko.com/en/api" style={s.close}>
-            <Text style={[s.note, { textDecorationLine: 'underline' }]}>Data provided by CoinGecko</Text>
-          </ExternalLink>
+          <ImageCard
+            ref={svg}
+            stat={stat ?? null}
+            asset={asset}
+            caption={caption}
+            image={image}
+            onLoad={() => setLoaded(image)}
+          />
+          {stat && (
+            <ExternalLink label="Data provided by CoinGecko" url="https://www.coingecko.com/en/api" style={s.close}>
+              <Text style={[s.note, { textDecorationLine: 'underline' }]}>Data provided by CoinGecko</Text>
+            </ExternalLink>
+          )}
           {image === undefined || image === loaded ? (
             <ShareActions capture={() => capturePng(svg.current)} caption={caption} />
           ) : (

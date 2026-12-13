@@ -52,7 +52,7 @@ afterEach(() => {
 
 describe('ShareActions on Android', () => {
   it.each([
-    ['Share to Reddit', chooser, { success: false, dismissedAction: true }],
+    ['Share to Reddit', single, { success: false, message: 'CANCELED' }],
     ['Share on X', single, { success: false, message: 'CANCELED' }],
   ] as const)(
     'respects cancellation of %s without saving, copying or opening a draft',
@@ -108,12 +108,29 @@ describe('ShareActions on Android', () => {
     expect(screen.getByText(/Opened X.*Caption copied/)).toBeTruthy()
   })
 
-  it('opens the system share sheet for Reddit with the image and caption', async () => {
+  it('opens Reddit directly with the image and caption', async () => {
+    single.mockResolvedValueOnce({ success: true })
+    await press('Share to Reddit')
+    expect(single).toHaveBeenCalledWith(
+      expect.objectContaining({ social: 'reddit', url: uri, type: 'image/png', message: caption }),
+    )
+    expect(chooser).not.toHaveBeenCalled()
+    expect(open).not.toHaveBeenCalled()
+  })
+
+  it('falls back to the system chooser when the direct Reddit launch fails', async () => {
     chooser.mockResolvedValueOnce({ success: true })
     await press('Share to Reddit')
     expect(chooser).toHaveBeenCalledWith(expect.objectContaining({ url: uri, type: 'image/png', message: caption }))
-    expect(single).not.toHaveBeenCalled()
     expect(open).not.toHaveBeenCalled()
+  })
+
+  it('uses the chooser when Reddit is not installed', async () => {
+    installed.mockResolvedValue({ isInstalled: false })
+    chooser.mockResolvedValueOnce({ success: true })
+    await press('Share to Reddit')
+    expect(single).not.toHaveBeenCalled()
+    expect(chooser).toHaveBeenCalled()
   })
 
   it('falls back to the saved image and a prefilled draft when the share fails', async () => {

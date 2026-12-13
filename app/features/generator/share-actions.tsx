@@ -49,6 +49,15 @@ async function shareNative(action: 'reddit' | 'x', uri: string, text: string) {
     const result = await Share.shareSingle({ ...options, social: Social.Twitter })
     return result.success ? 'opened' : 'cancelled'
   }
+  if (Platform.OS === 'android' && (await Share.isPackageInstalled('com.reddit.frontpage')).isInstalled) {
+    // 'reddit' is a target added by patches/react-native-share@12.3.1.patch. If it fails, use the chooser.
+    try {
+      const direct = await Share.shareSingle({ ...options, social: 'reddit' as unknown as typeof Social.Twitter })
+      return direct.success ? 'opened' : 'cancelled'
+    } catch {
+      // Fall through to the system chooser.
+    }
+  }
   const result = await Share.open({ ...options, title: 'Share to r/stonklana' })
   return result.dismissedAction || !result.success ? 'cancelled' : 'opened'
 }
@@ -76,7 +85,7 @@ export function ShareActions({ capture, caption }: Props) {
         if (outcome === 'opened') {
           // Android reports a handoff before the recipient necessarily reads the file.
           setTimeout(() => void removeCapture(png), 60 * 60 * 1000)
-          const opened = action === 'x' ? 'Opened X.' : 'Opened the share sheet.'
+          const opened = action === 'x' ? 'Opened X.' : 'Opened Reddit.'
           if (!text) setNotice(opened)
           else {
             try {

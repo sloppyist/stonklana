@@ -111,7 +111,8 @@
       "css-what@6": "8.1.0"
     },
     "patchedDependencies": {
-      "query-string@7.1.3": "patches/query-string.patch"
+      "query-string@7.1.3": "patches/query-string.patch",
+      "react-native-share@12.3.1": "patches/react-native-share@12.3.1.patch"
     }
   }
 }
