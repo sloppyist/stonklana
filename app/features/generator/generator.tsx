@@ -69,6 +69,7 @@ function StockEditor({ detail, now }: Pick<Props, 'detail'> & { now: number | nu
     <Editor
       asset={detail.data.stock.symbol}
       loadingMore={loading}
+      failed={!loading && (board.isError || wrappers.isError)}
       stats={imageStats({ detail, now, board: board.data, wrappers: wrappers.data })}
     />
   )
@@ -76,7 +77,17 @@ function StockEditor({ detail, now }: Pick<Props, 'detail'> & { now: number | nu
 
 const NO_STAT = '\u0000none'
 
-function Editor({ stats, asset, loadingMore = false }: { stats: Stat[]; asset: string; loadingMore?: boolean }) {
+function Editor({
+  stats,
+  asset,
+  loadingMore = false,
+  failed = false,
+}: {
+  stats: Stat[]
+  asset: string
+  loadingMore?: boolean
+  failed?: boolean
+}) {
   const svg = useRef<Svg>(null)
   const [selected, setSelected] = useState<string>()
   const [caption, setCaption] = useState('')
@@ -142,6 +153,8 @@ function Editor({ stats, asset, loadingMore = false }: { stats: Stat[]; asset: s
           <ActivityIndicator color={colors.lime} />
           <Text style={s.note}>Loading more figures. You can carry on without them.</Text>
         </View>
+      ) : failed ? (
+        <Text style={s.note}>Couldn’t load more figures. Reopen to retry, or make an image without a stat.</Text>
       ) : !stats.length ? (
         <Text style={s.note}>
           No fresh figures available for this asset. You can still make an image without a stat.
