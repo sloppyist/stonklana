@@ -7,7 +7,15 @@ import { toBaseUnits } from './amounts'
 import type { SwapConfig } from './config'
 import { assessSwap, type Gate } from './honesty'
 import { appFeeSummary, type Order, type SwapApi } from './jupiter'
-import { initialSwapState, MAX_QUOTE_DRIFT_BPS, outputDriftBps, swapReducer, type SwapState } from './swap-machine'
+import {
+  GASLESS_MOVED_NOTICE,
+  initialSwapState,
+  lowFundsMessage,
+  MAX_QUOTE_DRIFT_BPS,
+  outputDriftBps,
+  swapReducer,
+  type SwapState,
+} from './swap-machine'
 import { fetchMintDecimals, PAY_TOKENS, type PayToken, type SwapTarget } from './tokens'
 
 export type Side = 'buy' | 'sell'
@@ -99,6 +107,7 @@ export function useSwap({
   )
   const inputMint = side === 'buy' ? payToken.mint : target.mint
   const outputMint = side === 'buy' ? target.mint : payToken.mint
+  const inSymbol = side === 'buy' ? payToken.symbol : target.symbol
 
   // The inputs of the last quote request: a timer refresh of the same inputs keeps the sheet's notice.
   const quotedInputs = useRef<string | null>(null)
@@ -197,7 +206,8 @@ export function useSwap({
       if (!order.transaction) {
         dispatch({
           type: 'build-fail',
-          message: order.errorMessage ?? 'Jupiter could not prepare this swap. Try again.',
+          message:
+            lowFundsMessage(order, inSymbol) ?? order.errorMessage ?? 'Jupiter could not prepare this swap. Try again.',
           quote: shown,
         })
         return
@@ -228,8 +238,9 @@ export function useSwap({
         dispatch({
           type: 'moved',
           quote: { ...order, transaction: null },
-          notice:
-            changedRisk || changedFee
+          notice: order.gasless
+            ? GASLESS_MOVED_NOTICE
+            : changedRisk || changedFee
               ? 'Swap details changed. Review the new quote and confirm again.'
               : 'The price moved while preparing your swap. Review the new quote and confirm again.',
         })
@@ -315,6 +326,7 @@ export function useSwap({
     amount,
     api,
     gate,
+    inSymbol,
     inputMint,
     outputMint,
     state,

@@ -69,6 +69,10 @@ export type Order = {
   transaction: string | null
   /** Set when Jupiter could not build the transaction. */
   errorMessage: string | null
+  /** Jupiter's reason code when it built no transaction: 1 = not enough of the input token, 2 = not enough SOL for gas, 3 = too small for gasless. */
+  errorCode: number | null
+  /** Jupiter covers the network fee (the taker lacks SOL) and takes it from the output. */
+  gasless: boolean
   /** Fee mode `match` only: which path priced this order (for display and debugging). */
   route: RouteInfo | null
   /** How the signed transaction is landed: Jupiter `/execute`, or our RPC (`/build` transactions). */
@@ -149,6 +153,8 @@ export function parseOrder(json: unknown): Order {
       (o.errorCode !== undefined && !str(o.transaction) && o.taker
         ? `Jupiter could not build this swap (code ${String(o.errorCode)}).`
         : null),
+    errorCode: numOrNull(o.errorCode),
+    gasless: o.gasless === true,
     route: null,
     landing: 'execute',
   }
@@ -252,6 +258,7 @@ export async function orderFromRoute(
     transaction: null,
     errorCode: undefined,
     errorMessage: undefined,
+    gasless: false,
   } as Record<string, unknown>
   const build: RouteInfo = { path: 'build', reason: body.reason, jupiterFeeBps: body.feeBps, appFeeBps: b.feeBps }
   if (!taker || !b.plan) return { ...parseOrder(merged), route: build, landing: 'rpc' }

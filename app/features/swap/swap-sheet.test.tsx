@@ -25,6 +25,7 @@ function makeWallet(connected: boolean) {
   const w = {
     account: connected ? { address: TAKER } : undefined,
     connect: vi.fn(async () => ({ address: TAKER })),
+    disconnect: vi.fn(async () => {}),
     signTransaction: vi.fn(async () => new Uint8Array([1, 2, 3])),
   }
   wallet.current = w
@@ -298,5 +299,53 @@ describe('swap flow with a connected wallet', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Buy BONK' }))
     await waitFor(() => expect(screen.getByText(/price moved/i)).toBeTruthy(), TIMEOUT)
     expect(api.execute).not.toHaveBeenCalled()
+  })
+
+  it('says the wallet lacks funds, not Jupiter’s raw text, when the order has no transaction for that reason', async () => {
+    const w = makeWallet(true)
+    const api = makeApi()
+    api.order.mockImplementation(async (req: { taker?: string }) =>
+      orderWith(req.taker ? { errorCode: 1, errorMessage: 'Insufficient funds', taker: TAKER } : {}, null),
+    )
+    await open(api)
+    await typeAmount()
+    await waitFor(() => expect(screen.getByLabelText('Swap quote')).toBeTruthy(), TIMEOUT)
+    await fireEvent.press(screen.getByRole('button', { name: 'Buy BONK' }))
+    await waitFor(() => expect(screen.getByText(/doesn’t have enough SOL/)).toBeTruthy(), TIMEOUT)
+    expect(screen.queryByText('Insufficient funds')).toBeNull()
+    expect(w.signTransaction).not.toHaveBeenCalled()
+  })
+
+  it('explains a gasless reroute caused by low SOL instead of calling it a price move', async () => {
+    const w = makeWallet(true)
+    const api = makeApi()
+    api.order.mockImplementation(async (req: { taker?: string }) =>
+      orderWith(
+        req.taker ? { outAmount: '300000000000', otherAmountThreshold: '300000000000', gasless: true } : {},
+        req.taker ? 'AQID' : null,
+      ),
+    )
+    await open(api)
+    await typeAmount()
+    await waitFor(() => expect(screen.getByLabelText('Swap quote')).toBeTruthy(), TIMEOUT)
+    await fireEvent.press(screen.getByRole('button', { name: 'Buy BONK' }))
+    await waitFor(() => expect(screen.getByText(/low on SOL for network fees/)).toBeTruthy(), TIMEOUT)
+    expect(screen.queryByText(/price moved/i)).toBeNull()
+    expect(w.signTransaction).not.toHaveBeenCalled()
+  })
+
+  it('shows the connected address and disconnects on press', async () => {
+    const w = makeWallet(true)
+    await open(makeApi())
+    expect(screen.getByText(/9WzD…AWWM/)).toBeTruthy()
+    await fireEvent.press(screen.getByRole('button', { name: 'Disconnect wallet' }))
+    await waitFor(() => expect(w.disconnect).toHaveBeenCalledOnce(), TIMEOUT)
+  })
+})
+
+describe('SwapSheet disconnect without a wallet', () => {
+  it('offers no disconnect control when no wallet is connected', async () => {
+    await open(makeApi())
+    expect(screen.queryByRole('button', { name: 'Disconnect wallet' })).toBeNull()
   })
 })

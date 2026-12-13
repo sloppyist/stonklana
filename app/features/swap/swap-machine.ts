@@ -38,6 +38,26 @@ export const initialSwapState: SwapState = { phase: 'idle' }
 /** An order is "close enough" to the quote the user accepted unless the output fell by more than this. */
 export const MAX_QUOTE_DRIFT_BPS = 100
 
+/**
+ * Plain copy for a taker order that Jupiter could not build because the wallet is short, keyed on
+ * Jupiter's `errorCode`. `null` for any other order (it has a transaction, or failed for another reason).
+ */
+export function lowFundsMessage(order: Pick<Order, 'errorCode' | 'transaction'>, inSymbol: string): string | null {
+  if (order.transaction) return null
+  if (order.errorCode === 1)
+    return inSymbol === 'SOL'
+      ? 'Your wallet doesn’t have enough SOL for this amount plus network fees. Lower the amount or add SOL.'
+      : `Your wallet doesn’t have enough ${inSymbol} for this amount. Lower the amount or add ${inSymbol}, and keep a little SOL for network fees.`
+  if (order.errorCode === 2)
+    return 'Your wallet needs a little more SOL to pay network fees. Add SOL or lower the amount.'
+  if (order.errorCode === 3)
+    return 'Your wallet doesn’t have enough SOL for network fees, and this swap is too small for Jupiter to cover them. Add SOL or swap a larger amount.'
+  return null
+}
+
+export const GASLESS_MOVED_NOTICE =
+  'Your wallet is low on SOL for network fees, so Jupiter offered a gasless swap that pays out less. Review the new quote and confirm again.'
+
 export function outputDriftBps(shown: Pick<Order, 'outAmount'>, fresh: Pick<Order, 'outAmount'>): number {
   if (shown.outAmount === 0n) return 0
   const drop = shown.outAmount - fresh.outAmount

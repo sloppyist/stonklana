@@ -271,6 +271,23 @@ function SwapBody({
           onPress={() => void swap.confirm()}
         />
       )}
+      {!done && wallet.account && (
+        <View style={s.walletRow}>
+          <Text style={s.small}>Wallet {shortAddress(wallet.account.address)}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Disconnect wallet"
+            accessibilityState={{ disabled: swap.busy }}
+            disabled={swap.busy}
+            hitSlop={8}
+            onPress={() => {
+              wallet.disconnect().catch((e: unknown) => console.warn('[swap] wallet disconnect failed', e))
+            }}
+          >
+            <Text style={[s.small, { color: colors.lime }, swap.busy && { opacity: 0.4 }]}>Disconnect</Text>
+          </Pressable>
+        </View>
+      )}
       {done && !swap.pending && (
         <Action quiet onPress={state.phase === 'failed' ? swap.retry : onClose}>
           {state.phase === 'failed' ? 'Back to quote' : 'Done'}
@@ -338,6 +355,8 @@ function Progress({ text, link }: { text: string; link?: string | null }) {
     </View>
   )
 }
+
+const shortAddress = (address: string) => `${address.slice(0, 4)}…${address.slice(-4)}`
 
 function ConfirmButton({ label, disabled, onPress }: { label: string; disabled: boolean; onPress: () => void }) {
   return (
@@ -410,6 +429,7 @@ function Row({
 
 const s = StyleSheet.create({
   small: { color: colors.muted, fontSize: 12, lineHeight: 18 },
+  walletRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   fine: { color: colors.dim, fontSize: 10, lineHeight: 16, marginTop: 6 },
   error: { color: colors.red, fontSize: 12 },
   warn: { color: colors.amber, fontSize: 12 },
