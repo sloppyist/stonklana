@@ -38,3 +38,18 @@ export const mintMapSlugs: string[] = mintMap.stocks.map((stock) => stock.slug)
 export function mintMapStock(slug: string): MintMapStock | undefined {
   return mintMap.stocks.find((stock) => stock.slug === slug)
 }
+
+/**
+ * The canonical slug for a `/stonks/<param>` URL: the slug itself, or a ticker or wrapper symbol in
+ * any case (`/stonks/nvda`, `/stonks/NVDAx` → `nvidia`), because people type and share tickers (UX
+ * audit U-09). `undefined` when nothing matches.
+ */
+export function resolveStonkSlug(param: string | undefined): string | undefined {
+  if (!param) return undefined
+  const key = param.trim().toLowerCase()
+  const match =
+    mintMap.stocks.find((stock) => stock.slug === key) ??
+    mintMap.stocks.find((stock) => stock.ticker.toLowerCase() === key) ??
+    mintMap.stocks.find((stock) => stock.wrappers.some((wrapper) => wrapper.symbol.toLowerCase() === key))
+  return match?.slug
+}

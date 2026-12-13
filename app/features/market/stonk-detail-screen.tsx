@@ -4,7 +4,7 @@ import { Link } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { isGain, matchesQuery, sortNullsLast } from '@/features/market/numbers'
-import { colors, mono, ui, UNAVAILABLE, usd } from '@/constants/theme'
+import { colors, mono, ui, UNAVAILABLE, usd, amount } from '@/constants/theme'
 import { Generator } from '@/features/generator/generator'
 import { useFlags } from '@/features/snapshot/flags'
 import { useStonkDetail } from '@/features/snapshot/hooks'
@@ -14,6 +14,7 @@ import { SnapshotNotFoundError } from '@/features/snapshot/transport'
 import type { AssetRef, StonkDetailPayload } from '@/features/snapshot/types'
 import { AppFrame } from './app-frame'
 import { DexScreenerLink } from './data-sources'
+import { RowActions, ROW_ACTIONS_WIDTH_WIDE } from './row-actions'
 import { AssetLogo } from './asset-logo'
 import { ExternalLink, linkTarget } from './external-link'
 import {
@@ -30,6 +31,9 @@ import { Change, Chips, EmptyResults, Icon, Metric, Pill, SearchField, SolanaMar
 import { useViewportWidth } from './use-viewport-width'
 
 type Coin = StonkDetailPayload['coins'][number]
+
+/** Liquidity under which a Buy carries a "Low liquidity" chip, so the risk shows before the tap (U-05). */
+export const LOW_LIQUIDITY_USD = 10_000
 
 /** The contract caps `coins` at the top 50 by market cap; the screen never shows more. */
 export const MAX_COINS = 50
@@ -223,31 +227,30 @@ function StonkDetail({
           {totals.length > 0 && (
             <View style={[ui.row, { gap: compact ? 10 : 28 }]}>
               {totals.map(([label, value]) => (
-                <Metric key={label} label={label} value={usd(value)} note={partial ? 'Partial total' : undefined} />
+                <Metric key={label} label={label} value={amount(value)} />
               ))}
             </View>
           )}
           <View style={{ marginTop: totals.length > 0 ? 18 : 0 }}>
             <Provenance snapshot={view.snapshot} />
           </View>
-          <View style={[ui.rule, { marginVertical: 22 }]} />
-          <View style={ui.between}>
-            <Text style={[ui.label, { fontSize: 9 }]}>PAIRED-MEME ACTIVITY</Text>
-            <Text style={{ color: colors.dim, fontSize: 9 }}>7 DAYS</Text>
-          </View>
-          <View style={{ marginTop: 10 }}>
-            {detail.activity7d ? (
-              <Sparkline data={detail.activity7d} positive={isGain(detail.change24h)} height={108} fill />
-            ) : (
-              <Text style={{ color: colors.dim, fontSize: 11, paddingVertical: 40, textAlign: 'center' }}>
-                Activity history unavailable
-              </Text>
-            )}
-          </View>
-          <View style={ui.between}>
-            <Text style={{ color: colors.dim, fontSize: 9 }}>7 days ago</Text>
-            <Text style={{ color: colors.dim, fontSize: 9 }}>Today</Text>
-          </View>
+          {/* No history in this snapshot: the block is left out, not shown empty (U-04). */}
+          {detail.activity7d && (
+            <>
+              <View style={[ui.rule, { marginVertical: 22 }]} />
+              <View style={ui.between}>
+                <Text style={ui.label}>PAIRED-MEME ACTIVITY</Text>
+                <Text style={{ color: colors.dim, fontSize: 11 }}>7 DAYS</Text>
+              </View>
+              <View style={{ marginTop: 10 }}>
+                <Sparkline data={detail.activity7d} positive={isGain(detail.change24h)} height={108} fill />
+              </View>
+              <View style={ui.between}>
+                <Text style={{ color: colors.dim, fontSize: 11 }}>7 days ago</Text>
+                <Text style={{ color: colors.dim, fontSize: 11 }}>Today</Text>
+              </View>
+            </>
+          )}
         </View>
         <View style={[s.relationship, compact && { width: '100%' }]}>
           <View style={[ui.row, { gap: 8 }]}>
@@ -274,7 +277,7 @@ function StonkDetail({
           <Text style={{ color: '#B1C39E', fontSize: 12, lineHeight: 20 }}>
             The other side of each memecoin’s main liquidity pool is a tokenized representation of {stock.name}.
           </Text>
-          <Text style={{ color: '#A5B397', fontSize: 10, lineHeight: 17, marginTop: 9 }}>
+          <Text style={{ color: '#A5B397', fontSize: 11, lineHeight: 17, marginTop: 9 }}>
             A pairing is not stock ownership, backing, or company endorsement.
           </Text>
         </View>
@@ -317,6 +320,7 @@ function StonkDetail({
               <Text style={[ui.label, s.column]}>LIQUIDITY</Text>
               <Text style={[ui.label, s.column]}>MEME MCAP</Text>
               <View style={{ width: 32 }} />
+              <View style={{ width: ROW_ACTIONS_WIDTH_WIDE - 18 }} />
             </>
           )}
         </View>
@@ -328,7 +332,6 @@ function StonkDetail({
               compact={compact}
               onGenerate={imageGenerator ? () => setTarget({ coinSlug: coin.coin.slug }) : undefined}
             />
-            <DexScreenerLink url={coin.dexscreenerUrl} source={coin.source} name={coin.coin.name} />
           </View>
         ))}
         {detail.coins.length === 0 ? (
@@ -352,7 +355,8 @@ function StonkDetail({
         <Icon name="info" size={14} />
         <Text style={{ color: colors.dim, fontSize: 11, lineHeight: 18, flex: 1 }}>
           Pairings come from main liquidity pools and are not verified listings. Tap a memecoin to open its CoinGecko
-          page.
+          page ↗; “DEX Screener” opens its pool.
+          {partial ? ' Totals cover only the coins with data in this snapshot.' : ''}
         </Text>
       </View>
       {imageGenerator && target && (
@@ -375,6 +379,29 @@ function MemeRow({
 }) {
   const [hovered, setHovered] = useState(false)
   const mint = mintOf(coin, coin.coin)
+  const lowLiquidity = coin.liquidity !== null && coin.liquidity < LOW_LIQUIDITY_USD
+  const actions = (
+    <RowActions compact={compact} width={ROW_ACTIONS_WIDTH_WIDE}>
+      <DexScreenerLink url={coin.dexscreenerUrl} source={coin.source} name={coin.coin.name} />
+      {onGenerate && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Generate an image for ${coin.coin.name}`}
+          onPress={onGenerate}
+          style={s.generate}
+        >
+          <Text style={s.generateLabel}>✦ Image</Text>
+        </Pressable>
+      )}
+      {mint && (
+        <BuyButton
+          secondary
+          label="Buy"
+          target={{ mint, symbol: coin.coin.symbol, name: coin.coin.name, liquidityUsd: coin.liquidity }}
+        />
+      )}
+    </RowActions>
+  )
   return (
     <View style={s.memeWrap}>
       <View style={ui.row}>
@@ -398,10 +425,13 @@ function MemeRow({
                   <Text numberOfLines={1} style={s.coinName}>
                     {coin.coin.name}
                   </Text>
-                  <Text numberOfLines={1} style={s.pairLabel}>
-                    {coin.coin.symbol}
-                    <Text style={{ color: colors.lime }}> / {stock.symbol}</Text>
-                  </Text>
+                  <View style={[ui.row, { gap: 8, flexWrap: 'wrap' }]}>
+                    <Text numberOfLines={1} style={s.pairLabel}>
+                      {coin.coin.symbol}
+                      <Text style={{ color: colors.lime }}> / {stock.symbol}</Text>
+                    </Text>
+                    {lowLiquidity && <Text style={s.lowLiquidity}>Low liquidity</Text>}
+                  </View>
                 </View>
               </View>
               <View style={[s.priceColumn, { alignItems: 'flex-end', gap: 6 }]}>
@@ -410,11 +440,13 @@ function MemeRow({
               </View>
               {!compact && (
                 <>
-                  <Text style={[s.number, s.column]}>{usd(coin.volume24h)}</Text>
-                  <Text style={[s.number, s.column]}>{usd(coin.liquidity)}</Text>
+                  <Text style={[s.number, s.column]}>{amount(coin.volume24h)}</Text>
+                  <Text style={[s.number, s.column]}>{amount(coin.liquidity)}</Text>
                   <View style={[s.column, { alignItems: 'flex-end', gap: 6 }]}>
-                    <Text style={s.number}>{usd(coin.marketCap)}</Text>
-                    <Text style={{ color: colors.dim, fontSize: 9 }}>{holdersLabel(coin.holders)}</Text>
+                    <Text style={s.number}>{amount(coin.marketCap)}</Text>
+                    {coin.holders !== null && (
+                      <Text style={{ color: colors.dim, fontSize: 11 }}>{holdersLabel(coin.holders)}</Text>
+                    )}
                   </View>
                   <View style={{ width: 32, alignItems: 'flex-end' }}>
                     {linkTarget(coin.coin.coingeckoUrl) && <Icon name="external" size={13} />}
@@ -425,43 +457,25 @@ function MemeRow({
             {compact && (
               <View style={s.mobileMetrics}>
                 <Text style={s.mobileMetricLabel}>
-                  MCAP <Text style={s.mobileMetricValue}>{usd(coin.marketCap)}</Text>
+                  MCAP <Text style={s.mobileMetricValue}>{amount(coin.marketCap)}</Text>
                 </Text>
                 <Text style={s.mobileMetricLabel}>
-                  LIQ <Text style={s.mobileMetricValue}>{usd(coin.liquidity)}</Text>
+                  LIQ <Text style={s.mobileMetricValue}>{amount(coin.liquidity)}</Text>
                 </Text>
-                <Text style={s.mobileMetricLabel}>{holdersLabel(coin.holders, true)}</Text>
+                {coin.holders !== null && <Text style={s.mobileMetricLabel}>{holdersLabel(coin.holders, true)}</Text>}
                 {linkTarget(coin.coin.coingeckoUrl) && <Icon name="external" size={12} />}
               </View>
             )}
           </ExternalLink>
         </View>
+        {!compact && actions}
       </View>
-      <View style={[ui.row, { justifyContent: 'flex-end', flexWrap: 'wrap' }]}>
-        {onGenerate && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Generate an image for ${coin.coin.name}`}
-            onPress={onGenerate}
-            style={[s.generate, { marginBottom: 14, marginHorizontal: 18 }]}
-          >
-            <Text style={s.generateLabel}>✦ Image</Text>
-          </Pressable>
-        )}
-        {mint && (
-          <BuyButton
-            row
-            label="Buy"
-            target={{ mint, symbol: coin.coin.symbol, name: coin.coin.name, liquidityUsd: coin.liquidity }}
-          />
-        )}
-      </View>
+      {compact && actions}
     </View>
   )
 }
 
-function holdersLabel(holders: number | null, short = false) {
-  if (holders === null) return `Holders ${UNAVAILABLE.toLowerCase()}`
+function holdersLabel(holders: number, short = false) {
   return short ? `${(holders / 1000).toFixed(1)}K holders` : `${holders.toLocaleString('en-US')} holders`
 }
 
@@ -507,7 +521,7 @@ const s = StyleSheet.create({
     borderRadius: 13,
     backgroundColor: '#202C19',
   },
-  diagramLabel: { fontSize: 10, color: '#CBDCBD' },
+  diagramLabel: { fontSize: 11, color: '#CBDCBD' },
   table: {
     borderWidth: 1,
     borderColor: colors.border,
@@ -527,7 +541,17 @@ const s = StyleSheet.create({
   memeWrap: { borderTopWidth: 1, borderTopColor: colors.border },
   memeRow: { paddingVertical: 20, paddingHorizontal: 18 },
   coinName: { color: colors.text, fontSize: 14, fontWeight: '600' },
-  pairLabel: { color: colors.muted, fontSize: 9, fontFamily: mono },
+  pairLabel: { color: colors.muted, fontSize: 11, fontFamily: mono },
+  lowLiquidity: {
+    color: colors.amber,
+    fontSize: 11,
+    borderWidth: 1,
+    borderColor: '#5B4D22',
+    borderRadius: 5,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    overflow: 'hidden',
+  },
   number: { color: colors.text, fontSize: 12, fontFamily: mono },
   mobileMetrics: {
     marginTop: 16,
@@ -538,6 +562,6 @@ const s = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 6,
   },
-  mobileMetricLabel: { color: colors.dim, fontSize: 9 },
-  mobileMetricValue: { color: colors.muted, fontFamily: mono, fontSize: 9 },
+  mobileMetricLabel: { color: colors.dim, fontSize: 11 },
+  mobileMetricValue: { color: colors.muted, fontFamily: mono, fontSize: 11 },
 })

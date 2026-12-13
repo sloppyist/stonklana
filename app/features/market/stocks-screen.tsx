@@ -3,12 +3,13 @@ import { WatchStar } from './watchlist'
 import { useMemo, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { isGain, matchesQuery, sortNullsLast } from '@/features/market/numbers'
-import { colors, mono, percent, ui, UNAVAILABLE, usd } from '@/constants/theme'
+import { colors, mono, percent, ui, UNAVAILABLE, usd, amount } from '@/constants/theme'
 import { useTokenizedStocks } from '@/features/snapshot/hooks'
 import { BUY_ROW_HEIGHT, BuyButton } from '@/features/swap/swap-host'
 import type { TokenizedStock } from '@/features/snapshot/types'
 import { AppFrame } from './app-frame'
 import { DexScreenerLink } from './data-sources'
+import { RowActions, ROW_ACTIONS_WIDTH } from './row-actions'
 import { AssetLogo } from './asset-logo'
 import { ExternalLink, linkTarget } from './external-link'
 import { EmptyState, ErrorState, Provenance, RefreshFailedStrip, SkeletonRows, useSnapshotView } from './snapshot-state'
@@ -17,17 +18,18 @@ import { Change, Chips, EmptyResults, Icon, Metric, SearchField, Sheet, SolanaMa
 import { useViewportWidth } from './use-viewport-width'
 
 /** Real rendered row heights (incl. the 1px top border), so skeletons do not reflow into data. */
-// Every wrapper row carries a Buy row when swaps are configured (BUY_ROW_HEIGHT is 0 otherwise).
-const TOKEN_ROW = 79 + BUY_ROW_HEIGHT
+// Compact rows carry an actions line when swaps are configured (BUY_ROW_HEIGHT is 0 otherwise);
+// wide rows hold their actions in a trailing column.
+const TOKEN_ROW = 79
 const TOKEN_ROW_COMPACT = 103 + BUY_ROW_HEIGHT
 
 /** Solana-scoped total; states how many wrappers contributed when the volume source is incomplete. */
-function volumeNote(coverage: { tokensWithData: number; tokensTotal: number } | undefined, partial: boolean) {
+function volumeNote(coverage: { tokensWithData: number; tokensTotal: number } | undefined) {
   const base = 'Solana pools'
   if (coverage && coverage.tokensWithData < coverage.tokensTotal) {
-    return `Partial total · ${base} · ${coverage.tokensWithData} of ${coverage.tokensTotal} tokens`
+    return `${base} · ${coverage.tokensWithData} of ${coverage.tokensTotal} tokens`
   }
-  return partial ? `Partial total · ${base}` : base
+  return base
 }
 
 export function StocksScreen() {
@@ -54,6 +56,8 @@ export function StocksScreen() {
       (activeIssuer === 'All issuers' || token.issuer === activeIssuer) &&
       matchesQuery(query, token.token.name, token.token.symbol),
   )
+  // No equity reference feed in this snapshot: hide premium / discount instead of "Unavailable" on every row (U-04).
+  const hasDeviation = all.some((token) => premiumPercent(token) !== null)
   const { spotlight, mover } = selectHighlights(all)
   const highlights = (
     <>
@@ -107,8 +111,8 @@ export function StocksScreen() {
           <View style={compact ? { width: '43%' } : { flex: 1 }}>
             <Metric
               label="MARKET CAP · ALL CHAINS"
-              value={usd(payload?.totals.marketCap)}
-              note={partial ? 'Partial total · All chains' : 'All chains'}
+              value={amount(payload?.totals.marketCap)}
+              note="All chains"
               loading={loading}
             />
           </View>
@@ -117,8 +121,8 @@ export function StocksScreen() {
           <View style={compact ? { width: '43%' } : { flex: 1 }}>
             <Metric
               label="24H VOLUME"
-              value={usd(payload?.totals.volume24h)}
-              note={volumeNote(payload?.totals.volumeCoverage, partial)}
+              value={amount(payload?.totals.volume24h)}
+              note={volumeNote(payload?.totals.volumeCoverage)}
               loading={loading}
             />
           </View>
@@ -208,20 +212,16 @@ export function StocksScreen() {
                 <>
                   <Text style={[ui.label, s.column]}>24H VOLUME</Text>
                   <Text style={[ui.label, s.column]}>MCAP · ALL CHAINS</Text>
-                  <Text style={[ui.label, s.deviationColumn]}>PREMIUM / DISCOUNT</Text>
+                  {hasDeviation && <Text style={[ui.label, s.deviationColumn]}>PREMIUM / DISCOUNT</Text>}
                   <Text style={[ui.label, { width: 120, textAlign: 'right' }]}>LAST 7 DAYS</Text>
                   <View style={{ width: 34 }} />
+                  <View style={{ width: ROW_ACTIONS_WIDTH - 18 }} />
                 </>
               )}
             </View>
             {visible.map((token) => (
               <View key={token.mint}>
-                <TokenRow token={token} compact={compact} />
-                <DexScreenerLink
-                  url={token.dexscreenerUrl}
-                  source={token.source}
-                  name={`${token.token.name} ${token.token.symbol}`}
-                />
+                <TokenRow token={token} compact={compact} showDeviation={hasDeviation} />
               </View>
             ))}
             {loading && <SkeletonRows rowHeight={compact ? TOKEN_ROW_COMPACT : TOKEN_ROW} compact={compact} />}
@@ -240,7 +240,7 @@ export function StocksScreen() {
         <Icon name="external" size={14} />
         <Text style={{ color: colors.dim, fontSize: 11, lineHeight: 18, flex: 1 }}>
           Rows with a CoinGecko page link out to it. Tokenized assets carry issuer-specific rights and risks; they are
-          not the underlying shares.
+          not the underlying shares.{partial ? ' Totals cover only the tokens with data in this snapshot.' : ''}
         </Text>
       </View>
       {showSort && (
@@ -290,7 +290,7 @@ function Spotlight({
       <View style={ui.between}>
         <View style={[ui.row, { gap: 7 }]}>
           <Icon name={mover ? 'chart' : 'stocks'} size={14} color={colors.lime} />
-          <Text style={[ui.label, { color: colors.lime, fontSize: 9 }]}>{label}</Text>
+          <Text style={[ui.label, { color: colors.lime }]}>{label}</Text>
         </View>
         {linkTarget(token.token.coingeckoUrl) && <Icon name="external" size={14} />}
       </View>
@@ -314,8 +314,35 @@ function Spotlight({
   )
 }
 
-function TokenRow({ token, compact }: { token: TokenizedStock; compact: boolean }) {
+function TokenRow({
+  token,
+  compact,
+  showDeviation,
+}: {
+  token: TokenizedStock
+  compact: boolean
+  showDeviation: boolean
+}) {
   const [hovered, setHovered] = useState(false)
+  const actions = (
+    <RowActions compact={compact}>
+      <DexScreenerLink
+        url={token.dexscreenerUrl}
+        source={token.source}
+        name={`${token.token.name} ${token.token.symbol}`}
+      />
+      <BuyButton
+        secondary
+        label="Buy"
+        target={{
+          wrapper: { issuer: token.issuer },
+          mint: token.mint,
+          symbol: token.token.symbol,
+          name: token.token.name,
+        }}
+      />
+    </RowActions>
+  )
   return (
     <View style={s.tokenWrap}>
       <View style={ui.row}>
@@ -347,15 +374,17 @@ function TokenRow({ token, compact }: { token: TokenizedStock; compact: boolean 
             <View style={[s.priceColumn, { alignItems: 'flex-end', gap: 6 }]}>
               <Text style={s.number}>{usd(token.price)}</Text>
               <Change value={token.change24h} small />
-              {compact && <Deviation token={token} align="flex-end" />}
+              {compact && showDeviation && <Deviation token={token} align="flex-end" />}
             </View>
             {!compact && (
               <>
-                <Text style={[s.number, s.column]}>{usd(token.volume24h)}</Text>
-                <Text style={[s.number, s.column]}>{usd(token.marketCap)}</Text>
-                <View style={s.deviationColumn}>
-                  <Deviation token={token} align="flex-end" />
-                </View>
+                <Text style={[s.number, s.column]}>{amount(token.volume24h)}</Text>
+                <Text style={[s.number, s.column]}>{amount(token.marketCap)}</Text>
+                {showDeviation && (
+                  <View style={s.deviationColumn}>
+                    <Deviation token={token} align="flex-end" />
+                  </View>
+                )}
                 <View style={{ width: 100, marginLeft: 20 }}>
                   <Sparkline data={token.sparkline7d} positive={isGain(token.change24h)} height={33} />
                 </View>
@@ -366,17 +395,9 @@ function TokenRow({ token, compact }: { token: TokenizedStock; compact: boolean 
             )}
           </ExternalLink>
         </View>
+        {!compact && actions}
       </View>
-      <BuyButton
-        row
-        label="Buy"
-        target={{
-          wrapper: { issuer: token.issuer },
-          mint: token.mint,
-          symbol: token.token.symbol,
-          name: token.token.name,
-        }}
-      />
+      {compact && actions}
     </View>
   )
 }
@@ -405,7 +426,7 @@ function Deviation({ token, align }: { token: TokenizedStock; align: 'flex-end' 
       <Text style={[s.number, deviation === null && { color: colors.dim }]}>
         {deviation === null ? UNAVAILABLE : percent(deviation)}
       </Text>
-      <Text style={{ color: colors.dim, fontSize: 9 }}>{sessionLabels[token.marketSession]}</Text>
+      <Text style={{ color: colors.dim, fontSize: 11 }}>{sessionLabels[token.marketSession]}</Text>
     </View>
   )
 }
@@ -421,7 +442,7 @@ const s = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: 8,
   },
-  networkLabel: { color: colors.muted, fontSize: 10, letterSpacing: 1 },
+  networkLabel: { color: colors.muted, fontSize: 11, letterSpacing: 1 },
   stats: {
     flexDirection: 'row',
     gap: 30,
@@ -473,9 +494,9 @@ const s = StyleSheet.create({
     paddingVertical: 18,
   },
   tokenName: { color: colors.text, fontSize: 14, fontWeight: '600' },
-  symbol: { color: colors.muted, fontSize: 10, fontFamily: mono },
+  symbol: { color: colors.muted, fontSize: 11, fontFamily: mono },
   issuer: {
-    fontSize: 9,
+    fontSize: 11,
     color: colors.muted,
     backgroundColor: colors.raised,
     borderRadius: 3,

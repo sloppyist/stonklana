@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { percent, usd } from '@/constants/theme'
+import { amount, percent, usd } from '@/constants/theme'
 import { isGain, matchesQuery, sortNullsLast, sumKnown } from '@/features/market/numbers'
 import { stockTokens, StockToken } from '@/features/market/sample-data'
 
@@ -23,7 +23,7 @@ describe('formatters', () => {
     expect(percent(Number.NaN)).toBe('—')
     expect(usd(0)).toBe('$0.00')
     expect(usd(0.00128)).toBe('$0.001280')
-    expect(percent(0)).toBe('+0.00%')
+    expect(percent(0)).toBe('0.00%')
   })
 
   it('renders a row whose every metric is missing without NaN', () => {
@@ -80,5 +80,20 @@ describe('other helpers', () => {
     expect(matchesQuery('nvda', emptyToken.name, null, undefined)).toBe(false)
     expect(matchesQuery('nvidia', emptyToken.name, null, undefined)).toBe(true)
     expect(matchesQuery('  ', null)).toBe(true)
+  })
+})
+
+describe('aggregate amounts and flat changes (UX audit U-07)', () => {
+  it('never shows a price-style figure for a volume, market cap or liquidity', () => {
+    expect(amount(0.001107)).toBe('<$1')
+    expect(amount(0)).toBe('$0')
+    expect(amount(null)).toBe('Unavailable')
+    expect(amount(213_800)).toBe('$213.8K')
+  })
+  it('shows a change that rounds to zero as an unsigned 0.00%', () => {
+    expect(percent(-0.001)).toBe('0.00%')
+    expect(percent(0.004)).toBe('0.00%')
+    expect(percent(-0.35)).toBe('-0.35%')
+    expect(percent(0.64)).toBe('+0.64%')
   })
 })

@@ -1,8 +1,18 @@
-import { PropsWithChildren, useId } from 'react'
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { PropsWithChildren, ReactNode, useId } from 'react'
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native'
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg'
 import { isGain } from '@/features/market/numbers'
-import { colors, mono, percent, UNAVAILABLE, ui } from '@/constants/theme'
+import { colors, isFlat, mono, percent, UNAVAILABLE, ui } from '@/constants/theme'
 
 const iconPaths = {
   arrow: 'M5 12h14m-5-5 5 5-5 5',
@@ -141,10 +151,11 @@ export function TokenMark({
 
 export function Change({ value, small = false }: { value: number | null | undefined; small?: boolean }) {
   const gain = isGain(value)
+  const flat = gain !== null && isFlat(value as number)
   return (
     <Text
       style={{
-        color: gain === null ? colors.dim : gain ? colors.green : colors.red,
+        color: gain === null ? colors.dim : flat ? colors.muted : gain ? colors.green : colors.red,
         fontFamily: mono,
         fontSize: small ? 11 : 13,
         fontWeight: '500',
@@ -158,7 +169,7 @@ export function Change({ value, small = false }: { value: number | null | undefi
 export function Pill({ children, accent = false }: PropsWithChildren<{ accent?: boolean }>) {
   return (
     <View style={[s.pill, accent && { backgroundColor: colors.limeDark, borderColor: '#3D4E2B' }]}>
-      <Text style={{ fontSize: 10, color: accent ? colors.lime : colors.muted, fontWeight: '600', letterSpacing: 0.4 }}>
+      <Text style={{ fontSize: 11, color: accent ? colors.lime : colors.muted, fontWeight: '600', letterSpacing: 0.4 }}>
         {children}
       </Text>
     </View>
@@ -294,15 +305,21 @@ export function EmptyResults({ onReset }: { onReset: () => void }) {
   )
 }
 
+/**
+ * A centred dialog. `footer` stays pinned below the scrolling body, so a primary action is never
+ * pushed under the on-screen keyboard (UX audit U-06): Android resizes the modal window for the
+ * keyboard, iOS needs the KeyboardAvoidingView.
+ */
 export function Sheet({
   title,
   kicker,
   children,
+  footer,
   onClose,
-}: PropsWithChildren<{ title: string; kicker: string; onClose: () => void }>) {
+}: PropsWithChildren<{ title: string; kicker: string; footer?: ReactNode; onClose: () => void }>) {
   return (
     <Modal transparent visible animationType="fade" onRequestClose={onClose}>
-      <View style={s.overlay}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.overlay}>
         <Pressable accessibilityLabel="Dismiss dialog" onPress={onClose} style={StyleSheet.absoluteFill} />
         <View accessibilityViewIsModal style={s.sheet}>
           <View style={ui.between}>
@@ -321,8 +338,9 @@ export function Sheet({
             </Text>
             {children}
           </ScrollView>
+          {footer != null && <View style={s.sheetFooter}>{footer}</View>}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   )
 }
@@ -407,6 +425,7 @@ const s = StyleSheet.create({
   },
   sheetBody: { flexGrow: 0, flexShrink: 1 },
   sheetBodyContent: { gap: 20 },
+  sheetFooter: { gap: 10 },
   close: {
     width: 44,
     height: 44,

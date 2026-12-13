@@ -123,7 +123,10 @@ describe('StonkDetailScreen over the snapshot contract', () => {
     payload.activity7d = null
     payload.coins = payload.coins.map((coin) => ({ ...coin, holders: null }))
     await renderScreen('spacex', payload)
-    await waitFor(() => expect(screen.getByText('Activity history unavailable')).toBeTruthy())
-    expect(screen.getAllByText(/Holders unavailable/).length).toBeGreaterThan(0)
+    // Missing history and holders are left out, not labelled on every row (U-04).
+    await waitFor(() => expect(screen.getAllByText(payload.coins[0].coin.name).length).toBeGreaterThan(0))
+    expect(screen.queryByText('Activity history unavailable')).toBeNull()
+    expect(screen.queryByText('PAIRED-MEME ACTIVITY')).toBeNull()
+    expect(screen.queryByText(/Holders unavailable/)).toBeNull()
   })
 })

@@ -80,16 +80,15 @@ export function AppFrame({ children, onRefresh, refreshing = false, sources }: A
           </Link>
           {!compact && navigation}
           <View style={[ui.row, { gap: 14 }]}>
-            {!compact && (
-              <Pressable
-                accessibilityLabel="About this data"
-                accessibilityRole="button"
-                onPress={() => setShowInfo(true)}
-                style={s.infoButton}
-              >
-                <Icon name="info" size={19} />
-              </Pressable>
-            )}
+            {/* Shown on phones too: the footer icon sits below every list (UX audit U-12). */}
+            <Pressable
+              accessibilityLabel="About this data"
+              accessibilityRole="button"
+              onPress={() => setShowInfo(true)}
+              style={s.infoButton}
+            >
+              <Icon name="info" size={19} />
+            </Pressable>
           </View>
         </View>
       </View>
@@ -156,17 +155,22 @@ export function AppFrame({ children, onRefresh, refreshing = false, sources }: A
       )}
       {showInfo && (
         <Sheet title="Stocks. Memes. One orbit." kicker="ABOUT THIS DATA" onClose={() => setShowInfo(false)}>
-          <Text style={ui.body}>
-            Stonklana connects three views: stocks ranked by paired-memecoin activity, their main-liquidity pairs, and
-            tokenized stocks on Solana.
-          </Text>
+          <View style={{ gap: 8 }}>
+            {ABOUT_POINTS.map((point) => (
+              <View key={point} style={[ui.row, { gap: 10, alignItems: 'flex-start' }]}>
+                <Text style={[ui.body, { color: colors.lime }]}>•</Text>
+                <Text style={[ui.body, { flex: 1 }]}>{point}</Text>
+              </View>
+            ))}
+          </View>
           <PushRecapToggle />
+          <Text style={[ui.label, { marginTop: 4 }]}>SOURCES AND FRESHNESS</Text>
           <Text style={ui.body}>
-            {marketDataSentence(used)} Prices and volumes refresh about every minute; which memecoins pair to which
-            stock is re-checked about every half hour.
+            {marketDataSentence(used)} Prices and volumes refresh regularly, and which memecoins pair to which stock is
+            re-checked less often.
             {' \u201cAs of\u201d'} shows the age of the oldest source reading behind a screen, not when your device last
-            loaded it, and a stale badge appears after two minutes. Data can be delayed, incomplete or wrong. It is
-            information, not financial advice.
+            loaded it, and a stale badge appears when a scheduled refresh has been missed. Data can be delayed,
+            incomplete or wrong. It is information, not financial advice.
           </Text>
           <Text style={ui.body}>{attributionSentence(used)}</Text>
           <View style={[ui.row, { gap: 10, flexWrap: 'wrap' }]}>
@@ -186,6 +190,7 @@ export function AppFrame({ children, onRefresh, refreshing = false, sources }: A
               </ExternalLink>
             )}
           </View>
+          <Text style={[ui.label, { marginTop: 4 }]}>WHAT A PAIRING MEANS</Text>
           <Text style={ui.body}>A liquidity pairing does not imply equity ownership or company endorsement.</Text>
           <Text style={ui.body}>{ownershipSentence(used)}</Text>
           <Text style={ui.body}>Follow Stonklana for updates and to tell us what to build next.</Text>
@@ -206,6 +211,13 @@ export function AppFrame({ children, onRefresh, refreshing = false, sources }: A
 type Used = ReturnType<typeof usedSources>
 
 /** Which suppliers the About sheet names follows what the snapshot says was used. */
+/** The three views in one line each, ahead of the sources and caveats (UX audit U-12). */
+const ABOUT_POINTS = [
+  'Stonks ranks stocks by the memecoins trading against their tokens.',
+  'Each stock’s page lists the memecoins in its orbit, from their main liquidity pools.',
+  'Tokenized stocks shows the stocks themselves as tokens on Solana.',
+]
+
 function marketDataSentence({ coingecko, dexscreener }: Used) {
   if (coingecko && dexscreener) {
     return 'Market data is provided by CoinGecko and on-chain pool data by GeckoTerminal, with gaps filled and extra pairs added from DEX Screener.'

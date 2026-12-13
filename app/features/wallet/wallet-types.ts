@@ -77,3 +77,19 @@ export interface WalletProviderProps {
   cluster: SolanaCluster
   identity: AppIdentity
 }
+
+/**
+ * Thrown by `connect()` when the browser has no wallet to connect to (web only), so callers can tell
+ * "install a wallet" apart from a failed connection without matching message text.
+ */
+export class NoWalletError extends Error {
+  readonly code = 'no-wallet'
+  constructor(message = 'No wallet-standard wallets detected in this browser. Install a Solana wallet extension.') {
+    super(message)
+    this.name = 'NoWalletError'
+  }
+}
+
+export function isNoWalletError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'no-wallet'
+}

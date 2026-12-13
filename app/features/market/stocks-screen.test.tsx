@@ -59,9 +59,19 @@ describe('StocksScreen over the snapshot contract', () => {
     await waitFor(() => expect(screen.getByText('Market open')).toBeTruthy())
     expect(screen.getByText('+0.28%')).toBeTruthy()
     expect(screen.getByText('Session unknown')).toBeTruthy()
-    // The second token has no reference price: its deviation is unavailable, not +0.00%.
+    // The second token has no reference price: its deviation is unavailable, not 0.00%.
     expect(screen.getByText('Unavailable')).toBeTruthy()
-    expect(screen.queryByText('+0.00%')).toBeNull()
+    expect(screen.queryByText('0.00%')).toBeNull()
+  })
+
+  it('hides premium / discount entirely when no token has a reference price (U-04)', async () => {
+    const payload = tokenizedStocksPayload(at)
+    payload.tokens = payload.tokens.map((token) => ({ ...token, underlyingPrice: null }))
+    await renderScreen(payload)
+    await waitFor(() => expect(screen.getAllByText(payload.tokens[0].token.name).length).toBeGreaterThan(0))
+    expect(screen.queryByText('Session unknown')).toBeNull()
+    expect(screen.queryByText('Market open')).toBeNull()
+    expect(screen.queryByText('PREMIUM / DISCOUNT')).toBeNull()
   })
 
   it('renders a payload too short for the second highlight card', async () => {

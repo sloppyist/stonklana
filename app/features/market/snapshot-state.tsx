@@ -6,15 +6,27 @@ import type { Coverage, Envelope } from '@/features/snapshot/types'
 import { Action, Icon } from './ui'
 
 /**
- * Spec §5.3 / §8.1: the "as of" line turns stale once the oldest source observation is older than
- * twice the proxy's published refresh interval (one missed refresh), or this fixed age when the
- * snapshot does not say how often it refreshes.
+ * Spec §5.3 / §8.1, revised by UX audit U-02. The stale badge shows when either
+ *  - a scheduled refresh was missed: `generatedAt` is older than twice the published refresh
+ *    interval (or this fixed age when the snapshot does not say), or
+ *  - a source stopped updating inside on-time builds: `observedFrom` is older than
+ *    `sourceStaleAfterMs` — a generous bound, because the oldest source reading is minutes old even
+ *    in a snapshot built on time, and badging that read as "broken" on every first load.
+ * Without `generatedAt` it falls back to `observedFrom` against `STALE_AFTER_MS`-style bounds.
  */
 export const STALE_AFTER_MS = 120_000
+
+/** Floor for the source-age bound: slow sources legitimately lag the build by a few minutes. */
+export const SOURCE_STALE_FLOOR_MS = 10 * 60_000
 
 /** The age past which a snapshot refreshed every `refreshIntervalMs` counts as stale. */
 export function staleAfterMs(refreshIntervalMs: number | undefined): number {
   return refreshIntervalMs !== undefined && refreshIntervalMs > 0 ? 2 * refreshIntervalMs : STALE_AFTER_MS
+}
+
+/** The oldest-source-reading age past which a source counts as stopped (see `STALE_AFTER_MS`). */
+export function sourceStaleAfterMs(refreshIntervalMs: number | undefined): number {
+  return Math.max((5 * staleAfterMs(refreshIntervalMs)) / 2, SOURCE_STALE_FLOOR_MS)
 }
 
 /** How often the provenance line re-evaluates age. Staleness is driven by this clock, never by fetches. */
@@ -140,16 +152,22 @@ export function useSnapshotView<T>(query: UseQueryResult<Envelope<T>>): {
  */
 export function ProvenanceLine({
   observedFrom,
+  generatedAt,
   staleAfter = STALE_AFTER_MS,
+  sourceStaleAfter = SOURCE_STALE_FLOOR_MS,
   now: injected,
 }: {
   observedFrom: string | null
+  /** When the snapshot was built; with it, staleness follows `STALE_AFTER_MS`'s two rules. */
+  generatedAt?: string | null
   staleAfter?: number
+  /** Bound on the oldest source reading's age when `generatedAt` is given. */
+  sourceStaleAfter?: number
   now?: number
 }) {
   const ticking = useNow()
   const now = injected ?? ticking
-  const state = now === null ? null : freshness(observedFrom, now, staleAfter)
+  const state = now === null ? null : provenanceState(observedFrom, generatedAt, now, staleAfter, sourceStaleAfter)
   return (
     <View style={[ui.row, s.provenance]} accessibilityLiveRegion="polite" testID="provenance">
       {state === null ? (
@@ -170,6 +188,22 @@ export function ProvenanceLine({
   )
 }
 
+/** Freshness for the provenance line: see `STALE_AFTER_MS` for the two rules. */
+export function provenanceState(
+  observedFrom: string | null,
+  generatedAt: string | null | undefined,
+  now: number,
+  staleAfter = STALE_AFTER_MS,
+  sourceStaleAfter = SOURCE_STALE_FLOOR_MS,
+): Freshness {
+  const observed = freshness(observedFrom, now, generatedAt ? sourceStaleAfter : staleAfter)
+  const built = generatedAt ? freshness(generatedAt, now, staleAfter) : null
+  if (observed.kind === 'unknown' || built === null || built.kind === 'unknown') return observed
+  if (observed.kind === 'stale') return observed // a source stopped: its own age is the honest one
+  if (built.kind === 'stale') return { ...observed, kind: 'stale', ageMs: built.ageMs }
+  return observed
+}
+
 function Badge({ label }: { label: string }) {
   return (
     <View style={s.badge} accessibilityLabel={label}>
@@ -179,8 +213,9 @@ function Badge({ label }: { label: string }) {
 }
 
 /**
- * Coverage summary, only when coverage is incomplete. One line by default; pressing it discloses
- * every note verbatim (spec §5.3 / §8).
+ * Coverage summary, only when coverage is incomplete. One neutral line by default (not a warning:
+ * partial coverage is the normal state, UX audit U-04); pressing it discloses every note verbatim
+ * (spec §5.3 / §8).
  */
 export function CoverageNotes({ coverage }: { coverage: Coverage }) {
   const [expanded, setExpanded] = useState(false)
@@ -200,12 +235,12 @@ export function CoverageNotes({ coverage }: { coverage: Coverage }) {
         onPress={() => setExpanded((value) => !value)}
         style={s.coverageHeader}
       >
-        <Icon name="info" size={14} color={colors.amber} />
+        <Icon name="info" size={14} color={colors.muted} />
         <Text style={s.coverageSummary} numberOfLines={1}>
           {summary}
         </Text>
         <View style={{ transform: [{ rotate: expanded ? '-90deg' : '90deg' }] }}>
-          <Icon name="chevron" size={14} color={colors.amber} />
+          <Icon name="chevron" size={14} color={colors.muted} />
         </View>
       </Pressable>
       {expanded && (
@@ -225,7 +260,12 @@ export function CoverageNotes({ coverage }: { coverage: Coverage }) {
 export function Provenance({ snapshot }: { snapshot: Envelope<unknown> }) {
   return (
     <View style={{ gap: 10 }}>
-      <ProvenanceLine observedFrom={snapshot.observedFrom} staleAfter={staleAfterMs(snapshot.refreshIntervalMs)} />
+      <ProvenanceLine
+        observedFrom={snapshot.observedFrom}
+        generatedAt={snapshot.generatedAt}
+        staleAfter={staleAfterMs(snapshot.refreshIntervalMs)}
+        sourceStaleAfter={sourceStaleAfterMs(snapshot.refreshIntervalMs)}
+      />
       <CoverageNotes coverage={snapshot.coverage} />
     </View>
   )
@@ -367,11 +407,11 @@ const s = StyleSheet.create({
     borderColor: '#5B4D22',
     backgroundColor: '#2A2412',
   },
-  badgeText: { color: colors.amber, fontSize: 9, fontWeight: '700', letterSpacing: 0.8 },
+  badgeText: { color: colors.amber, fontSize: 11, fontWeight: '700', letterSpacing: 0.8 },
   coverage: {
     borderWidth: 1,
-    borderColor: '#5B4D22',
-    backgroundColor: '#1D1A10',
+    borderColor: colors.border,
+    backgroundColor: 'transparent',
     borderRadius: 10,
   },
   coverageHeader: {
@@ -382,7 +422,7 @@ const s = StyleSheet.create({
     paddingVertical: 9,
     minHeight: 36,
   },
-  coverageSummary: { flex: 1, color: colors.amber, fontSize: 11, fontWeight: '600' },
+  coverageSummary: { flex: 1, color: colors.muted, fontSize: 12, fontWeight: '500' },
   coverageNotes: { gap: 6, paddingHorizontal: 12, paddingBottom: 12 },
   coverageNote: { color: colors.muted, fontSize: 11, lineHeight: 17 },
   strip: {

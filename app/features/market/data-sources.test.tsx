@@ -84,7 +84,7 @@ describe('attribution follows the sources the snapshot reports', () => {
   })
 })
 
-describe('View on DexScreener', () => {
+describe('DEX Screener row links', () => {
   it('appears on tokenized-stock rows DexScreener supplied, and only on those', async () => {
     const payload = tokenizedStocksPayload(at)
     payload.tokens[0] = { ...payload.tokens[0], source: 'dexscreener', dexscreenerUrl: DS_URL }
@@ -94,7 +94,7 @@ describe('View on DexScreener', () => {
         <StocksScreen />
       </SnapshotTransportProvider>,
     )
-    await waitFor(() => expect(screen.getAllByText('View on DexScreener')).toHaveLength(1))
+    await waitFor(() => expect(screen.getAllByLabelText(/ on DexScreener$/)).toHaveLength(1))
     expect(
       screen.getByLabelText(`View ${payload.tokens[0].token.name} ${payload.tokens[0].token.symbol} on DexScreener`),
     ).toBeTruthy()
@@ -110,7 +110,7 @@ describe('View on DexScreener', () => {
         <StonkDetailScreen slug="spacex" />
       </SnapshotTransportProvider>,
     )
-    await waitFor(() => expect(screen.getAllByText('View on DexScreener')).toHaveLength(2))
+    await waitFor(() => expect(screen.getAllByLabelText(/ on DexScreener$/)).toHaveLength(2))
     expect(screen.getByLabelText(`View ${payload.coins[0].coin.name} on DexScreener`)).toBeTruthy()
     expect(screen.queryByLabelText(`View ${payload.coins[1].coin.name} on DexScreener`)).toBeNull() // unsafe URL treated as absent
   })

@@ -4,6 +4,7 @@ import { colors, mono, ui } from '@/constants/theme'
 import { ExternalLink } from '@/features/market/external-link'
 import { Action, Sheet } from '@/features/market/ui'
 import { useWallet } from '@/features/wallet/use-wallet'
+import { isNoWalletError } from '@/features/wallet/wallet-types'
 import { formatUnits } from './amounts'
 import { swapConfig, type SwapConfig } from './config'
 import { createSwapApi, matchFeeLabel, type SwapApi } from './jupiter'
@@ -11,6 +12,12 @@ import { matchesWrapper, PAY_TOKENS, type PayToken, type SwapTarget } from './to
 import { useSwap } from './use-swap'
 
 const solscan = (signature: string) => `https://solscan.io/tx/${signature}`
+
+/** Install links for a browser with no wallet. Wallets whose own swaps add a fee are left out on purpose. */
+export const WALLET_INSTALL_LINKS = [
+  { name: 'Backpack', url: 'https://backpack.app/downloads' },
+  { name: 'Jupiter Wallet', url: 'https://jup.ag/wallet' },
+] as const
 
 /** Resolve the API once per config; `null` when the build has no swap backend. */
 export function useSwapApi(config: SwapConfig, override?: SwapApi): SwapApi | null {
@@ -51,7 +58,8 @@ function SwapBody({
 }) {
   const wallet = useWallet()
   const swap = useSwap({ target, api, config, wallet })
-  const [connectError, setConnectError] = useState<string | null>(null)
+  const [connectError, setConnectError] = useState<'no-wallet' | 'failed' | null>(null)
+  const [showDetails, setShowDetails] = useState(false)
   const { state, quote, gate, appFee } = swap
   const [pendingNotice, setPendingNotice] = useState('')
   const done = state.phase === 'confirmed' || state.phase === 'failed'
@@ -61,11 +69,91 @@ function SwapBody({
 
   useEffect(() => setConnectError(null), [wallet.account?.address])
 
+  const footer = (
+    <>
+      {quote && swap.outDecimals !== null && !done && (
+        <View style={ui.between} testID="footer-receive">
+          <Text style={s.small}>You receive (est.)</Text>
+          <Text style={s.footerValue}>
+            {formatUnits(quote.outAmount, swap.outDecimals)} {outSymbol}
+          </Text>
+        </View>
+      )}
+      {!done && !wallet.account && (
+        <>
+          <Action
+            onPress={() => {
+              setConnectError(null)
+              wallet.connect().catch((e: unknown) => {
+                // Wallet-library errors are Java/JS exception text; the user gets plain copy, the log gets the cause.
+                console.warn('[swap] wallet connect failed', e)
+                setConnectError(isNoWalletError(e) ? 'no-wallet' : 'failed')
+              })
+            }}
+          >
+            Connect wallet
+          </Action>
+          {connectError === 'failed' && (
+            <Text style={s.error}>Couldn't connect to your wallet. Open your wallet app and try again.</Text>
+          )}
+          {connectError === 'no-wallet' && (
+            <View style={s.notice} accessibilityRole="alert">
+              <Text style={s.noticeTitle}>No Solana wallet found in this browser</Text>
+              <Text style={s.noticeText}>Install one, then reload this page and connect.</Text>
+              <View style={[ui.row, { gap: 16, flexWrap: 'wrap' }]}>
+                {WALLET_INSTALL_LINKS.map((w) => (
+                  <ExternalLink key={w.name} url={w.url} label={`Install ${w.name}`} style={s.link}>
+                    <Text style={{ color: colors.lime, fontSize: 13, fontWeight: '600' }}>{w.name} ↗</Text>
+                  </ExternalLink>
+                ))}
+              </View>
+            </View>
+          )}
+          <Text style={s.small}>You can see live quotes without connecting. Connecting does not sign anything.</Text>
+        </>
+      )}
+      {!done && wallet.account && (
+        <ConfirmButton
+          disabled={!swap.ready || !quote || state.phase !== 'quoted' || gate?.level === 'block' || !swap.acknowledged}
+          label={
+            state.phase === 'quoted' && quote
+              ? `${swap.side === 'buy' ? 'Buy' : 'Sell'} ${target.symbol}`
+              : 'Enter an amount'
+          }
+          onPress={() => void swap.confirm()}
+        />
+      )}
+      {!done && wallet.account && (
+        <View style={s.walletRow}>
+          <Text style={s.small}>Wallet {shortAddress(wallet.account.address)}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Disconnect wallet"
+            accessibilityState={{ disabled: swap.busy }}
+            disabled={swap.busy}
+            hitSlop={8}
+            onPress={() => {
+              wallet.disconnect().catch((e: unknown) => console.warn('[swap] wallet disconnect failed', e))
+            }}
+          >
+            <Text style={[s.small, { color: colors.lime }, swap.busy && { opacity: 0.4 }]}>Disconnect</Text>
+          </Pressable>
+        </View>
+      )}
+      {done && !swap.pending && (
+        <Action quiet onPress={state.phase === 'failed' ? swap.retry : onClose}>
+          {state.phase === 'failed' ? 'Back to quote' : 'Done'}
+        </Action>
+      )}
+    </>
+  )
+
   return (
     <Sheet
       title={`${swap.side === 'buy' ? 'Buy' : 'Sell'} ${target.symbol}`}
       kicker="SWAP VIA JUPITER"
       onClose={swap.busy ? () => {} : onClose}
+      footer={footer}
     >
       <Text style={s.small}>{target.name}</Text>
       <Text style={s.small}>
@@ -104,25 +192,29 @@ function SwapBody({
         </View>
       )}
       <View style={s.chips}>
-        {(['buy', 'sell'] as const).map((side) => (
-          <Chip
-            key={side}
-            label={side === 'buy' ? 'Buy' : 'Sell'}
-            on={swap.side === side}
-            disabled={swap.busy || done}
-            onPress={() => swap.setSide(side)}
-          />
-        ))}
-        <View style={{ width: 14 }} />
-        {(['SOL', 'USDC'] as PayToken[]).map((token) => (
-          <Chip
-            key={token}
-            label={token}
-            on={swap.pay === token}
-            disabled={swap.busy || done}
-            onPress={() => swap.setPay(token)}
-          />
-        ))}
+        <View style={s.chipGroup}>
+          {(['buy', 'sell'] as const).map((side) => (
+            <Chip
+              key={side}
+              label={side === 'buy' ? 'Buy' : 'Sell'}
+              on={swap.side === side}
+              disabled={swap.busy || done}
+              onPress={() => swap.setSide(side)}
+            />
+          ))}
+        </View>
+        <View style={s.chipGroup}>
+          <Text style={s.chipLabel}>{swap.side === 'buy' ? 'Pay with' : 'Receive in'}</Text>
+          {(['SOL', 'USDC'] as PayToken[]).map((token) => (
+            <Chip
+              key={token}
+              label={token}
+              on={swap.pay === token}
+              disabled={swap.busy || done}
+              onPress={() => swap.setPay(token)}
+            />
+          ))}
+        </View>
       </View>
       <Text style={ui.label}>
         {swap.side === 'buy' ? `You pay (${payToken.symbol})` : `You sell (${target.symbol})`}
@@ -159,21 +251,9 @@ function SwapBody({
             strong
           />
           <Row
-            label="Minimum after slippage"
-            value={`${formatUnits(quote.minOutAmount, swap.outDecimals)} ${outSymbol}`}
-          />
-          <Row
             label="Price impact"
             value={quote.priceImpactPct === null ? 'Unavailable' : `${Math.abs(quote.priceImpactPct).toFixed(2)}%`}
             tone={gate?.level === 'block' ? 'bad' : gate?.level === 'warn' ? 'warn' : undefined}
-          />
-          <Row
-            label="Route"
-            value={quote.routeLabels.length ? quote.routeLabels.join(' → ') : (quote.router ?? 'Unavailable')}
-          />
-          <Row
-            label="Slippage"
-            value={quote.slippageBps ? `${(quote.slippageBps / 100).toFixed(2)}%` : 'Automatic (Jupiter estimate)'}
           />
           <FeeRows
             quote={quote}
@@ -183,6 +263,35 @@ function SwapBody({
             configured={config.feeMode === 'referral' && !!config.referralAccount}
             matchFee={config.feeMode === 'match' ? matchFeeLabel(quote.route) : null}
           />
+          {config.feeMode === 'match' && (
+            <Text style={s.small} testID="no-markup">
+              No markup: you get at least Jupiter’s own quote.
+            </Text>
+          )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showDetails }}
+            onPress={() => setShowDetails((v) => !v)}
+            style={s.detailsToggle}
+          >
+            <Text style={[s.small, { color: colors.lime }]}>{showDetails ? 'Hide details' : 'Details'}</Text>
+          </Pressable>
+          {showDetails && (
+            <>
+              <Row
+                label="Minimum after slippage"
+                value={`${formatUnits(quote.minOutAmount, swap.outDecimals)} ${outSymbol}`}
+              />
+              <Row
+                label="Route"
+                value={quote.routeLabels.length ? quote.routeLabels.join(' → ') : (quote.router ?? 'Unavailable')}
+              />
+              <Row
+                label="Slippage"
+                value={quote.slippageBps ? `${(quote.slippageBps / 100).toFixed(2)}%` : 'Automatic'}
+              />
+            </>
+          )}
           <Text style={s.small} testID="network-costs">
             Your wallet also charges a small Solana network fee and, if you don’t hold {outSymbol} yet, a one-time
             deposit to open its token account. It shows the exact total before you sign.
@@ -240,58 +349,6 @@ function SwapBody({
           )}
           {!swap.pending && state.signature && <Link signature={state.signature} />}
         </View>
-      )}
-
-      {!done && !wallet.account && (
-        <>
-          <Action
-            onPress={() => {
-              setConnectError(null)
-              wallet.connect().catch((e: unknown) => {
-                // Wallet-library errors are Java/JS exception text; the user gets plain copy, the log gets the cause.
-                console.warn('[swap] wallet connect failed', e)
-                setConnectError("Couldn't connect to your wallet. Open your wallet app and try again.")
-              })
-            }}
-          >
-            Connect wallet
-          </Action>
-          {connectError && <Text style={s.error}>{connectError}</Text>}
-          <Text style={s.small}>You can see live quotes without connecting. Connecting does not sign anything.</Text>
-        </>
-      )}
-      {!done && wallet.account && (
-        <ConfirmButton
-          disabled={!swap.ready || !quote || state.phase !== 'quoted' || gate?.level === 'block' || !swap.acknowledged}
-          label={
-            state.phase === 'quoted' && quote
-              ? `${swap.side === 'buy' ? 'Buy' : 'Sell'} ${target.symbol}`
-              : 'Enter an amount'
-          }
-          onPress={() => void swap.confirm()}
-        />
-      )}
-      {!done && wallet.account && (
-        <View style={s.walletRow}>
-          <Text style={s.small}>Wallet {shortAddress(wallet.account.address)}</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Disconnect wallet"
-            accessibilityState={{ disabled: swap.busy }}
-            disabled={swap.busy}
-            hitSlop={8}
-            onPress={() => {
-              wallet.disconnect().catch((e: unknown) => console.warn('[swap] wallet disconnect failed', e))
-            }}
-          >
-            <Text style={[s.small, { color: colors.lime }, swap.busy && { opacity: 0.4 }]}>Disconnect</Text>
-          </Pressable>
-        </View>
-      )}
-      {done && !swap.pending && (
-        <Action quiet onPress={state.phase === 'failed' ? swap.retry : onClose}>
-          {state.phase === 'failed' ? 'Back to quote' : 'Done'}
-        </Action>
       )}
 
       <Text style={s.fine}>
@@ -430,10 +487,14 @@ function Row({
 const s = StyleSheet.create({
   small: { color: colors.muted, fontSize: 12, lineHeight: 18 },
   walletRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  fine: { color: colors.dim, fontSize: 10, lineHeight: 16, marginTop: 6 },
+  fine: { color: colors.muted, fontSize: 11, lineHeight: 16, marginTop: 6 },
+  footerValue: { color: colors.text, fontFamily: mono, fontSize: 14, fontWeight: '700' },
+  chipGroup: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  chipLabel: { color: colors.muted, fontSize: 11, fontWeight: '600', letterSpacing: 1, textTransform: 'uppercase' },
+  detailsToggle: { minHeight: 36, justifyContent: 'center', alignSelf: 'flex-start' },
   error: { color: colors.red, fontSize: 12 },
   warn: { color: colors.amber, fontSize: 12 },
-  chips: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  chips: { flexDirection: 'row', alignItems: 'center', columnGap: 22, rowGap: 10, flexWrap: 'wrap' },
   chip: {
     minHeight: 36,
     paddingHorizontal: 14,

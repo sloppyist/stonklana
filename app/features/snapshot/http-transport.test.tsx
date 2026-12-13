@@ -158,7 +158,7 @@ describe('HTTP transport', () => {
 
   it('surfaces a proxy serving an old snapshot as staleness against its original observedFrom, not an error', async () => {
     // A failed upstream build: the proxy answers 200 with the last published snapshot, generated
-    // long ago. generatedAt is irrelevant to staleness; observedFrom is.
+    // long ago. An oldest source reading 45 minutes old is stale whatever generatedAt says (U-02).
     const observedFrom = new Date(Date.now() - 45 * 60_000).toISOString()
     await mount(fakeProxy({ kind: 'ok', observedFrom }))
     await waitFor(() => expect(screen.getAllByLabelText(/^STALE · 45M OLD$/).length).toBeGreaterThan(0))

@@ -89,12 +89,14 @@ describe('StonksScreen over the snapshot contract', () => {
     expect(screen.getByText('$10.0M')).toBeTruthy()
   })
 
-  it('shows unavailable, not a fake percentage, when the growth is null', async () => {
+  it('shows the top meme, not a fake percentage or an "unavailable", when the growth is null (U-08)', async () => {
     const payload = twoStocks()
     payload.stocks[1].volumeGrowth24h = null
     await renderScreen(payload)
-    await waitFor(() => expect(screen.getByText('Growth vs. previous 24h unavailable')).toBeTruthy())
+    const leader = payload.stocks[1]
+    await waitFor(() => expect(screen.getByText(`Top meme: ${leader.topMemes[0].name}`)).toBeTruthy())
     expect(screen.queryByText(/vs\. previous 24h$/)).toBeNull()
+    expect(screen.queryByText(/unavailable/)).toBeNull()
   })
 
   it('renders an empty payload without a linked leader card', async () => {

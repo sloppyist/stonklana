@@ -5,7 +5,7 @@ import { Link } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { isGain, matchesQuery, sortNullsLast, sumKnown } from '@/features/market/numbers'
-import { colors, mono, percent, ui, UNAVAILABLE, usd } from '@/constants/theme'
+import { amount, colors, mono, percent, ui, UNAVAILABLE } from '@/constants/theme'
 import { useStonks } from '@/features/snapshot/hooks'
 import type { StonksPayload } from '@/features/snapshot/types'
 import { AppFrame } from './app-frame'
@@ -71,6 +71,8 @@ export function StonksScreen({ watchlistFirst = false }: { watchlistFirst?: bool
   const volumeTotal = sumKnown(stocks.map((stock) => stock.volume24h))
   const pairTotal = sumKnown(stocks.map((stock) => stock.pairCount))
   const partial = snapshot ? !snapshot.coverage.complete : false
+  // A column whose source is off for the whole snapshot is hidden, not labelled on every row (U-04).
+  const hasTrend = stocks.some((stock) => !!stock.activity7d)
 
   // Cold error (§8.1): the error replaces the page content; the frame chrome stays navigable.
   if (view.phase === 'error') {
@@ -98,25 +100,29 @@ export function StonksScreen({ watchlistFirst = false }: { watchlistFirst?: bool
           <WatchlistRecap stocks={stocks} />
         </View>
       )}
-      <View style={[s.hero, compact && { flexDirection: 'column', gap: 28 }]}>
-        <View style={[s.heroIntro, compact && { gap: 18 }]}>
-          <View style={[ui.row, { gap: 10 }]}>
-            <View style={s.eyebrowLine} />
-            <Text style={ui.label}>WHERE STOCKS MEET CULTURE</Text>
-          </View>
-          <Text accessibilityRole="header" style={[s.headline, compact && { fontSize: 34, lineHeight: 38 }]}>
+      <View style={[s.hero, compact && { flexDirection: 'column', gap: 18 }]}>
+        <View style={[s.heroIntro, compact && { gap: 10 }]}>
+          {!compact && (
+            <View style={[ui.row, { gap: 10 }]}>
+              <View style={s.eyebrowLine} />
+              <Text style={ui.label}>WHERE STOCKS MEET CULTURE</Text>
+            </View>
+          )}
+          <Text accessibilityRole="header" style={[s.headline, compact && { fontSize: 28, lineHeight: 32 }]}>
             Wall Street.{'\n'}
             <Text style={{ color: colors.lime }}>Meet meme street.</Text>
           </Text>
-          <Text style={[ui.body, { maxWidth: 380, fontSize: 15 }]}>
+          <Text style={[ui.body, { maxWidth: 380, fontSize: compact ? 14 : 15 }]}>
             Follow the stocks pulling memecoins into their orbit. See the action. Find the pairings.
           </Text>
-          <View style={[ui.row, { gap: 8, marginTop: 5 }]}>
-            <SolanaMark />
-            <Text style={{ color: colors.muted, fontSize: 11 }}>Solana only</Text>
-            <Text style={{ color: colors.dim, marginHorizontal: 5 }}>·</Text>
-            <Text style={{ color: colors.muted, fontSize: 11 }}>No wallet needed</Text>
-          </View>
+          {!compact && (
+            <View style={[ui.row, { gap: 8, marginTop: 5 }]}>
+              <SolanaMark />
+              <Text style={{ color: colors.muted, fontSize: 11 }}>Solana only</Text>
+              <Text style={{ color: colors.dim, marginHorizontal: 5 }}>·</Text>
+              <Text style={{ color: colors.muted, fontSize: 11 }}>No wallet needed</Text>
+            </View>
+          )}
         </View>
         {leader ? (
           <LeaderCard leader={leader} compact={compact} showOrbit={width >= 360} />
@@ -125,13 +131,12 @@ export function StonksScreen({ watchlistFirst = false }: { watchlistFirst?: bool
         )}
       </View>
 
-      <View style={[s.summary, compact && { marginTop: 26, paddingVertical: 20, gap: 12 }]}>
+      <View style={[s.summary, compact && { marginTop: 18, paddingVertical: 14, gap: 12 }]}>
         {(loading || volumeTotal !== null) && (
           <>
             <Metric
               label={compact ? 'MEME VOLUME' : 'PAIRED-MEME VOLUME · 24H'}
-              value={usd(volumeTotal)}
-              note={partial ? 'Partial total' : undefined}
+              value={amount(volumeTotal)}
               loading={loading}
             />
             <View style={s.summaryDivider} />
@@ -139,12 +144,7 @@ export function StonksScreen({ watchlistFirst = false }: { watchlistFirst?: bool
         )}
         {(loading || pairTotal !== null) && (
           <>
-            <Metric
-              label="MEME PAIRS"
-              value={String(pairTotal ?? '—')}
-              note={partial ? 'Partial total' : undefined}
-              loading={loading}
-            />
+            <Metric label="MEME PAIRS" value={String(pairTotal ?? '—')} loading={loading} />
             <View style={s.summaryDivider} />
           </>
         )}
@@ -160,7 +160,7 @@ export function StonksScreen({ watchlistFirst = false }: { watchlistFirst?: bool
         </View>
       )}
 
-      {!showRecapFirst && <WatchlistRecap stocks={stocks} />}
+      {!showRecapFirst && !!stars?.length && <WatchlistRecap stocks={stocks} />}
       <View style={[ui.between, { marginTop: 32, marginBottom: 18, gap: 20 }]}>
         <View style={[ui.row, { gap: 10 }]}>
           <Text accessibilityRole="header" style={ui.title}>
@@ -181,7 +181,7 @@ export function StonksScreen({ watchlistFirst = false }: { watchlistFirst?: bool
       )}
       <View style={[ui.between, { gap: 12, marginBottom: 14 }]}>
         <Chips options={['24h volume', 'Meme market cap', 'Liquidity']} value={sort} onChange={setSort} />
-        {!compact && <Text style={[ui.label, { fontSize: 9 }]}>HIGH TO LOW</Text>}
+        {!compact && <Text style={ui.label}>HIGH TO LOW</Text>}
       </View>
       <View style={s.board}>
         {snapshot && stocks.length === 0 ? (
@@ -200,11 +200,11 @@ export function StonksScreen({ watchlistFirst = false }: { watchlistFirst?: bool
                   <Text style={[ui.label, { width: 132 }]}>TOP MEMES</Text>
                   <Text style={[ui.label, s.dataColumn]}>24H VOLUME</Text>
                   <Text style={[ui.label, s.dataColumn]}>MEME MCAP</Text>
-                  <Text style={[ui.label, { width: 98, textAlign: 'right' }]}>ACTIVITY · 7D</Text>
+                  {hasTrend && <Text style={[ui.label, { width: 98, textAlign: 'right' }]}>ACTIVITY · 7D</Text>}
                   <View style={{ width: 35 }} />
                 </>
               )}
-              {compact && <Text style={[ui.label, { textAlign: 'right', fontSize: 9 }]}>{sort.toUpperCase()}</Text>}
+              {compact && <Text style={[ui.label, { textAlign: 'right' }]}>{sort.toUpperCase()}</Text>}
             </View>
             {visible.map((stock) => (
               <StockRow
@@ -213,6 +213,7 @@ export function StonksScreen({ watchlistFirst = false }: { watchlistFirst?: bool
                 rank={ranked.indexOf(stock) + 1}
                 compact={compact}
                 value={primary(stock)}
+                showTrend={hasTrend}
               />
             ))}
             {loading && <SkeletonRows rowHeight={compact ? STONK_ROW_COMPACT : STONK_ROW} compact={compact} />}
@@ -232,8 +233,11 @@ export function StonksScreen({ watchlistFirst = false }: { watchlistFirst?: bool
         <Text style={{ flex: 1, color: colors.dim, fontSize: 11, lineHeight: 18 }}>
           Meme action is based on coins whose main liquidity pairs with a tokenized stock. Pairing is not backing or
           company endorsement. All figures are drawn from the current snapshot.
+          {partial ? ' Totals cover only the coins with data in this snapshot.' : ''}
         </Text>
       </View>
+      {/* With no stars yet, the recap is only a hint: it goes below the board, not above it (U-10). */}
+      {!stars?.length && <WatchlistRecap stocks={stocks} />}
       <CommunityCard />
     </AppFrame>
   )
@@ -246,7 +250,7 @@ function LeaderCard({ leader, compact, showOrbit }: { leader: StockEntry; compac
       <Pressable
         accessibilityRole="link"
         accessibilityLabel={`Explore ${stock.name} pairings`}
-        style={StyleSheet.flatten([s.leaderCard, compact && { width: '100%', minHeight: 230 }])}
+        style={StyleSheet.flatten([s.leaderCard, compact && { width: '100%', minHeight: 0, padding: 20 }])}
       >
         {showOrbit && (
           <View style={s.orbit}>
@@ -268,14 +272,10 @@ function LeaderCard({ leader, compact, showOrbit }: { leader: StockEntry; compac
         </View>
         <View style={{ marginTop: 25, gap: 5 }}>
           <Text style={s.leaderLabel}>PAIRED-MEME VOLUME · 24H</Text>
-          <Text style={s.leaderValue}>{usd(leader.volume24h)}</Text>
+          <Text style={s.leaderValue}>{amount(leader.volume24h)}</Text>
         </View>
         <View style={[ui.between, { marginTop: 16 }]}>
-          <Text style={s.leaderGrowth}>
-            {leader.volumeGrowth24h === null
-              ? 'Growth vs. previous 24h unavailable'
-              : `${percent(leader.volumeGrowth24h)} vs. previous 24h`}
-          </Text>
+          <Text style={s.leaderGrowth}>{leaderFootnote(leader)}</Text>
           <View style={s.leaderArrow}>
             <Icon name="arrow" color={colors.lime} size={18} />
           </View>
@@ -285,11 +285,22 @@ function LeaderCard({ leader, compact, showOrbit }: { leader: StockEntry; compac
   )
 }
 
+/**
+ * The leader card's last line (U-08): growth when it is known and not a collapse, otherwise the top
+ * paired meme, so the biggest element on the screen never ends on a gap or a -95%.
+ */
+export function leaderFootnote(leader: StockEntry): string {
+  const growth = leader.volumeGrowth24h
+  if (growth !== null && growth > -50) return `${percent(growth)} vs. previous 24h`
+  const top = leader.topMemes[0]
+  return top ? `Top meme: ${top.name}` : ''
+}
+
 /** Shown when the payload has no stocks: nothing to link to, so nothing is claimed. */
 function LeaderEmpty({ compact, phase }: { compact: boolean; phase: 'loading' | 'ready' }) {
   if (phase !== 'ready') {
     return (
-      <View style={StyleSheet.flatten([s.leaderCard, compact && { width: '100%', minHeight: 230 }])}>
+      <View style={StyleSheet.flatten([s.leaderCard, compact && { width: '100%', minHeight: 0, padding: 20 }])}>
         <View style={[ui.row, { gap: 7 }]}>
           <View style={s.leaderDot} />
           <Text style={s.leaderLabel}>MOST MEME ACTION</Text>
@@ -303,7 +314,7 @@ function LeaderEmpty({ compact, phase }: { compact: boolean; phase: 'loading' | 
     )
   }
   return (
-    <View style={StyleSheet.flatten([s.leaderCard, compact && { width: '100%', minHeight: 230 }])}>
+    <View style={StyleSheet.flatten([s.leaderCard, compact && { width: '100%', minHeight: 0, padding: 20 }])}>
       <View style={[ui.row, { gap: 7 }]}>
         <View style={s.leaderDot} />
         <Text style={s.leaderLabel}>MOST MEME ACTION</Text>
@@ -319,11 +330,13 @@ function StockRow({
   rank,
   compact,
   value,
+  showTrend,
 }: {
   stock: StockEntry
   rank: number
   compact: boolean
   value: number | null
+  showTrend: boolean
 }) {
   const [hovered, setHovered] = useState(false)
   return (
@@ -377,22 +390,24 @@ function StockRow({
                     </View>
                   )
                 })}
-                <Text style={{ color: colors.dim, fontSize: 10, marginLeft: 5 }}>
+                <Text style={{ color: colors.dim, fontSize: 11, marginLeft: 5 }}>
                   +{Math.max(stock.pairCount - 3, 0)}
                 </Text>
               </View>
               <View style={[s.dataColumn, { gap: 6 }]}>
-                <Text style={s.dataText}>{usd(stock.volume24h)}</Text>
+                <Text style={s.dataText}>{amount(stock.volume24h)}</Text>
                 <Change small value={stock.change24h} />
               </View>
-              <Text style={[s.dataText, s.dataColumn]}>{usd(stock.memeMarketCap)}</Text>
-              <View style={{ width: 82, marginLeft: 16 }}>
-                {stock.activity7d ? (
-                  <Sparkline data={stock.activity7d} positive={isGain(stock.change24h)} height={32} />
-                ) : (
-                  <Text style={{ color: colors.dim, fontSize: 9, textAlign: 'right' }}>No trend</Text>
-                )}
-              </View>
+              <Text style={[s.dataText, s.dataColumn]}>{amount(stock.memeMarketCap)}</Text>
+              {showTrend && (
+                <View style={{ width: 82, marginLeft: 16 }}>
+                  {stock.activity7d ? (
+                    <Sparkline data={stock.activity7d} positive={isGain(stock.change24h)} height={32} />
+                  ) : (
+                    <Text style={{ color: colors.dim, fontSize: 11, textAlign: 'right' }}>—</Text>
+                  )}
+                </View>
+              )}
               <View style={{ width: 35, alignItems: 'flex-end' }}>
                 <Icon name="chevron" size={15} />
               </View>
@@ -400,7 +415,7 @@ function StockRow({
           )}
           {compact && (
             <View style={{ alignItems: 'flex-end', gap: 7, paddingLeft: 8 }}>
-              <Text style={s.dataText}>{usd(value)}</Text>
+              <Text style={s.dataText}>{amount(value)}</Text>
               <Change small value={stock.change24h} />
             </View>
           )}
@@ -425,11 +440,11 @@ const s = StyleSheet.create({
   },
   orbit: { position: 'absolute', right: -15, top: 25, width: '57%', height: 210, opacity: 0.88 },
   leaderDot: { width: 5, height: 5, borderRadius: 5, backgroundColor: colors.ink },
-  leaderLabel: { color: '#4A5C32', fontSize: 9, fontWeight: '700', letterSpacing: 1.4 },
+  leaderLabel: { color: '#4A5C32', fontSize: 11, fontWeight: '700', letterSpacing: 1.4 },
   leaderName: { color: colors.ink, fontSize: 27, fontWeight: '700', letterSpacing: -1 },
-  leaderSymbol: { color: '#4A5C32', fontSize: 10, marginTop: 4 },
+  leaderSymbol: { color: '#4A5C32', fontSize: 12, marginTop: 4 },
   leaderValue: { color: colors.ink, fontSize: 39, fontWeight: '600', letterSpacing: -1.5 },
-  leaderGrowth: { color: '#405529', fontSize: 10, fontWeight: '500' },
+  leaderGrowth: { color: '#405529', fontSize: 12, fontWeight: '500' },
   leaderArrow: {
     backgroundColor: colors.ink,
     borderRadius: 28,
@@ -478,7 +493,7 @@ const s = StyleSheet.create({
   },
   rank: { color: colors.dim, fontSize: 11, fontFamily: mono },
   stockName: { color: colors.text, fontSize: 14, fontWeight: '600' },
-  stockSymbol: { color: colors.muted, fontSize: 10, fontFamily: mono },
+  stockSymbol: { color: colors.muted, fontSize: 11, fontFamily: mono },
   dataColumn: { width: 120, textAlign: 'right', alignItems: 'flex-end' },
   dataText: { color: colors.text, fontSize: 12, fontFamily: mono },
 })

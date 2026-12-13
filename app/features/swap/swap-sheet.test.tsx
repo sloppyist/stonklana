@@ -6,6 +6,7 @@ import metis from './fixtures/order-sol-bonk-metis.json'
 import { parseOrder, type ExecuteResult, type Order, type SwapApi } from './jupiter'
 import { SwapSheet } from './swap-sheet'
 import type { SwapConfig } from './config'
+import { NoWalletError } from '@/features/wallet/wallet-types'
 
 const BONK = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'
 const REF = 'GsbwXfJraMomNxBcjK9jJ3YuPBQTd7pTvbwEfJvvZoP1'
@@ -75,6 +76,16 @@ describe('SwapSheet without a wallet', () => {
     )
     expect(screen.queryByText(/ConnectionFailedException/)).toBeNull()
   })
+  it('tells a browser with no wallet what to install instead of "open your wallet app" (U-03)', async () => {
+    const w = makeWallet(false)
+    w.connect.mockRejectedValueOnce(new NoWalletError())
+    await open(makeApi())
+    fireEvent.press(screen.getByText('Connect wallet'))
+    await waitFor(() => expect(screen.getByText('No Solana wallet found in this browser')).toBeTruthy(), TIMEOUT)
+    expect(screen.getByLabelText('Install Backpack')).toBeTruthy()
+    expect(screen.getByLabelText('Install Jupiter Wallet')).toBeTruthy()
+    expect(screen.queryByText(/Open your wallet app/)).toBeNull()
+  })
   it('distinguishes tokens by mint and rejects a mismatched stock wrapper', async () => {
     const api = makeApi()
     const view = await render(<SwapSheet target={target} onClose={() => {}} config={cfg} api={api} />)
@@ -124,6 +135,7 @@ describe('SwapSheet without a wallet', () => {
     expect(screen.getByText('Fee')).toBeTruthy()
     expect(screen.getByText('0.10% (same as Jupiter; Stonklana keeps it)')).toBeTruthy()
     expect(screen.queryByText('Stonklana fee')).toBeNull()
+    expect(screen.getByTestId('no-markup')).toHaveTextContent('No markup: you get at least Jupiter’s own quote.')
     // The wallet's total can exceed "You pay": say why before the user meets the difference there.
     expect(screen.getByTestId('network-costs')).toHaveTextContent(
       /network fee.*one-time\s+deposit to open its token account/,

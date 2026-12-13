@@ -33,6 +33,7 @@ import type {
   WalletSignInInput,
   WalletSignInOutput,
 } from './wallet-types'
+import { NoWalletError } from './wallet-types'
 
 // The web implementation of the seam: the same contract the native side fills
 // with Mobile Wallet Adapter, backed here by wallet-standard browser wallets.
@@ -243,7 +244,7 @@ function WebWalletBridge({
       return toWalletAccount(account)
     }
     if (wallets.length === 0) {
-      throw new Error('No wallet-standard wallets detected in this browser. Install a Solana wallet extension.')
+      throw new NoWalletError()
     }
     // Concurrent connect() calls share the open attempt's deferred.
     const pending = pendingConnect.current ?? {

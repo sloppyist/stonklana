@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mintMap } from './mint-map'
+import { mintMap, resolveStonkSlug } from './mint-map'
 
 const BASE58_MINT = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
@@ -59,5 +59,26 @@ describe('mint map', () => {
     const preIpo = mintMap.stocks.filter((stock) => stock.wrappers.every((wrapper) => wrapper.issuer === 'PreStocks'))
     expect(preIpo.length).toBeGreaterThan(0)
     for (const stock of preIpo) expect(stock.equitySymbol, stock.slug).toBeNull()
+  })
+})
+
+describe('resolveStonkSlug (UX audit U-09)', () => {
+  it('maps slugs, tickers and wrapper symbols in any case to the canonical slug', () => {
+    expect(resolveStonkSlug('nvidia')).toBe('nvidia')
+    expect(resolveStonkSlug('nvda')).toBe('nvidia')
+    expect(resolveStonkSlug('TSLA')).toBe('tesla')
+    expect(resolveStonkSlug('gme')).toBe('gamestop')
+    expect(resolveStonkSlug('NVDAx')).toBe('nvidia')
+  })
+  it('leaves unknown values unresolved', () => {
+    expect(resolveStonkSlug('zzzz')).toBeUndefined()
+    expect(resolveStonkSlug(undefined)).toBeUndefined()
+  })
+  it('never lets a ticker shadow another stock’s slug', () => {
+    const slugs = new Set(mintMap.stocks.map((stock) => stock.slug))
+    for (const stock of mintMap.stocks) {
+      const ticker = stock.ticker.toLowerCase()
+      if (slugs.has(ticker)) expect(ticker).toBe(stock.slug)
+    }
   })
 })

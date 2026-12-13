@@ -28,10 +28,13 @@ export function BuyButton({
   target,
   label,
   row = false,
+  secondary = false,
 }: {
   target: SwapTarget | null
   label?: string
   row?: boolean
+  /** List rows use the outline style: one lime primary per screen, not one per row (UX audit U-05). */
+  secondary?: boolean
 }) {
   const open = useContext(OpenSwapContext)
   if (!open || !target || !isMint(target.mint)) return null
@@ -40,9 +43,9 @@ export function BuyButton({
       accessibilityRole="button"
       accessibilityLabel={`Buy ${target.name}`}
       onPress={() => open(target)}
-      style={s.button}
+      style={[s.button, secondary && s.secondary]}
     >
-      <Text style={s.text}>{label ?? 'Buy'}</Text>
+      <Text style={[s.text, secondary && { color: colors.lime }]}>{label ?? 'Buy'}</Text>
     </Pressable>
   )
   return row ? <View style={s.row}>{button}</View> : button
@@ -59,5 +62,6 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  secondary: { backgroundColor: 'transparent', borderWidth: 1, borderColor: '#5E7A3A', minHeight: 40 },
   text: { color: colors.ink, fontWeight: '700', fontSize: 12 },
 })

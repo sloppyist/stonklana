@@ -19,7 +19,7 @@ export function usedSources(sources: readonly DataSource[] | undefined): { coing
 export const suppliedByDexScreener = (source: RowSource | undefined) => source === 'dexscreener' || source === 'mixed'
 
 /**
- * "View on DexScreener" for a row that DexScreener supplied (and only then). A sibling of the row,
+ * "DEX Screener ↗" for a row that DexScreener supplied (and only then). A sibling of the row,
  * never nested in it, because the row itself may already be a CoinGecko link.
  */
 export function DexScreenerLink({
@@ -34,7 +34,7 @@ export function DexScreenerLink({
   if (!suppliedByDexScreener(source) || !linkTarget(url)) return null
   return (
     <ExternalLink url={url} label={`View ${name} on DexScreener`} style={s.link}>
-      <Text style={s.text}>View on DexScreener</Text>
+      <Text style={s.text}>DEX Screener</Text>
       <Icon name="external" size={12} />
     </ExternalLink>
   )
@@ -47,7 +47,6 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-end',
     gap: 6,
-    paddingHorizontal: 18,
   },
-  text: { color: colors.muted, fontSize: 11, textDecorationLine: 'underline' },
+  text: { color: colors.muted, fontSize: 12, textDecorationLine: 'underline' },
 })

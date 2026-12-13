@@ -41,6 +41,48 @@ describe('freshness', () => {
   })
 })
 
+describe('ProvenanceLine staleness runs from generatedAt (U-02)', () => {
+  it('does not badge an on-time snapshot whose oldest source reading is minutes old', async () => {
+    const now = observed + 10 * 60_000
+    await render(
+      <ProvenanceLine
+        observedFrom={iso(now - 4 * 60_000)}
+        generatedAt={iso(now - 30_000)}
+        staleAfter={240_000}
+        now={now}
+      />,
+    )
+    expect(screen.queryByLabelText(/^STALE/)).toBeNull()
+  })
+
+  it('still badges a source that stopped updating inside on-time builds', async () => {
+    const now = observed + 60 * 60_000
+    await render(
+      <ProvenanceLine
+        observedFrom={iso(now - 12 * 60_000)}
+        generatedAt={iso(now - 30_000)}
+        staleAfter={240_000}
+        sourceStaleAfter={600_000}
+        now={now}
+      />,
+    )
+    expect(screen.getByLabelText('STALE · 12M OLD')).toBeTruthy()
+  })
+
+  it('badges a snapshot whose refresh was missed, with the age since it was built', async () => {
+    const now = observed + 10 * 60_000
+    await render(
+      <ProvenanceLine
+        observedFrom={iso(now - 9 * 60_000)}
+        generatedAt={iso(now - 5 * 60_000)}
+        staleAfter={240_000}
+        now={now}
+      />,
+    )
+    expect(screen.getByLabelText('STALE · 5M OLD')).toBeTruthy()
+  })
+})
+
 describe('ProvenanceLine on a fake clock', () => {
   it('goes stale by itself as time passes, and clears when fresher data arrives', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
@@ -217,7 +259,8 @@ describe('screens show provenance', () => {
     expect(screen.queryByText(partialCoverage.notes[0])).toBeNull()
     await fireEvent.press(screen.getByRole('button', { name: /Partial coverage/ }))
     expect(screen.getByText(partialCoverage.notes[0])).toBeTruthy()
-    expect(screen.getAllByText('Partial total').length).toBeGreaterThan(0)
+    expect(screen.getByText(/Totals cover only the coins with data in this snapshot/)).toBeTruthy()
+    expect(screen.queryByText('Partial total')).toBeNull() // said once in the footnote, not under every metric (U-04)
     await stonks.unmount()
 
     await renderWithProviders(
@@ -234,7 +277,7 @@ describe('screens show provenance', () => {
     expect(screen.queryByText(partialCoverage.notes[0])).toBeNull()
     await fireEvent.press(screen.getByRole('button', { name: /Partial coverage/ }))
     expect(screen.getByText(partialCoverage.notes[0])).toBeTruthy()
-    expect(screen.getAllByText(/Partial total · /).length).toBeGreaterThan(0)
+    expect(screen.getByText(/Totals cover only the tokens with data in this snapshot/)).toBeTruthy()
   })
 
   it('shows no coverage block and no partial labels for complete coverage', async () => {
@@ -246,6 +289,7 @@ describe('screens show provenance', () => {
     await waitFor(() => expect(screen.getByText(asOf)).toBeTruthy())
     expect(screen.queryByTestId('coverage-notes')).toBeNull()
     expect(screen.queryByText('Partial total')).toBeNull()
+    expect(screen.queryByText(/Totals cover only/)).toBeNull()
   })
 
   it('omits totals that have no valid inputs rather than showing zero', async () => {
