@@ -11,6 +11,8 @@ type Notice = { kind: 'error' | 'denied' | 'info'; text: string } | null
 const DENIED_TEXT =
   'Android did not allow notifications. Turn them on in Android Settings, then come back and switch recaps on.'
 
+const UNAVAILABLE_TEXT = 'Recaps are not available right now.'
+
 function projectId(): string | null {
   const publicId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID
   if (typeof publicId === 'string' && publicId.length > 0) return publicId
@@ -78,13 +80,18 @@ export function PushRecapToggle({
   }, [])
 
   if (Platform.OS !== 'android') return null
+  // A build that cannot register for push offers no switch at all, rather than one that fails with
+  // a build-internal message (UX audit U-01). Someone already opted in still sees it, to switch off:
+  // unregistering needs neither the project id nor a new token.
+  const available = !!configuredBaseUrl && projectId() !== null
+  if (!available && !(loaded && enabled)) return null
 
   async function enableRecaps() {
     setBusy(true)
     setNotice(null)
     try {
       const baseUrl = configuredBaseUrl
-      if (!baseUrl) throw new Error('This build is not connected to the Stonklana service, so recaps are unavailable.')
+      if (!baseUrl) throw new Error(UNAVAILABLE_TEXT)
       const Notifications = injectedNotifications ?? loadNotifications()
       let permission = await Notifications.getPermissionsAsync()
       if (!permission.granted) permission = await Notifications.requestPermissionsAsync({ android: {} })
@@ -93,7 +100,7 @@ export function PushRecapToggle({
         return
       }
       const id = projectId()
-      if (!id) throw new Error('This build does not have an Expo project id yet, so recaps are unavailable.')
+      if (!id) throw new Error(UNAVAILABLE_TEXT)
       await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
         name: 'Stonk recaps',
         importance: Notifications.AndroidImportance.DEFAULT,

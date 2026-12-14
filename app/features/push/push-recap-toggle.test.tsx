@@ -40,6 +40,27 @@ describe('PushRecapToggle', () => {
     vi.clearAllMocks()
   })
 
+  it('renders nothing when the build cannot register for push (U-01)', async () => {
+    vi.stubEnv('EXPO_PUBLIC_EAS_PROJECT_ID', '')
+    await render(<PushRecapToggle baseUrl={BASE_URL} notifications={notifications} />)
+    await waitFor(() => expect(screen.queryByLabelText('Get stonk recaps')).toBeNull())
+    await render(<PushRecapToggle baseUrl={null} notifications={notifications} />)
+    expect(screen.queryByLabelText('Get stonk recaps')).toBeNull()
+    expect(screen.queryByText(/Expo|project id/i)).toBeNull()
+  })
+
+  it('still lets someone already opted in switch recaps off when push is unavailable', async () => {
+    mockFetch()
+    await render(<PushRecapToggle baseUrl={BASE_URL} notifications={notifications} />)
+    ;(notifications.getPermissionsAsync as ReturnType<typeof vi.fn>).mockResolvedValue(granted)
+    ;(notifications.getExpoPushTokenAsync as ReturnType<typeof vi.fn>).mockResolvedValue({ data: TOKEN })
+    await flip(true)
+    await waitFor(() => expect(screen.getByText(/Recaps are on/)).toBeTruthy())
+    vi.stubEnv('EXPO_PUBLIC_EAS_PROJECT_ID', '')
+    await render(<PushRecapToggle baseUrl={BASE_URL} notifications={notifications} />)
+    await waitFor(() => expect(screen.getByLabelText('Get stonk recaps')).toBeTruthy())
+  })
+
   it('does not request notification permission when it renders', async () => {
     vi.mocked(notifications.getPermissionsAsync).mockResolvedValue(undetermined as never)
     mockFetch()
