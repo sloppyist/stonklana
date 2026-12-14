@@ -176,7 +176,7 @@ export function StonksScreen({ watchlistFirst = false }: { watchlistFirst?: bool
       </View>
       <Text style={[ui.body, { fontSize: 13, marginBottom: 14 }]}>
         Real stocks ranked by how much memecoin trading is paired with them on Solana. Open one to see its coins. For
-        tokens that track a stock&apos;s price, see Tokenized stocks.
+        tokens that track a stock&apos;s price, see the Tokenized stocks tab.
       </Text>
       {compact && (
         <View style={{ marginBottom: 12 }}>

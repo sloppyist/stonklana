@@ -44,7 +44,7 @@ export function AppFrame({ children, onRefresh, refreshing = false, sources }: A
     <View style={[s.tabs, compact && s.mobileTabs]}>
       {(
         [
-          { href: '/', label: 'Stonks', id: 'stonks', icon: 'chart' },
+          { href: '/', label: 'Meme pairs', id: 'stonks', icon: 'chart' },
           { href: '/stocks', label: 'Tokenized stocks', id: 'stocks', icon: 'layers' },
         ] as const
       ).map((item) => (
