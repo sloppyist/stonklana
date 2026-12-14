@@ -72,3 +72,20 @@ index 0000000000000000000000000000000000000000..55ee7d6219798b15df9ca6b1b847a61d
 +        return null;
 +    }
 +}
+diff --git a/android/src/main/java/cl/json/social/TwitterShare.java b/android/src/main/java/cl/json/social/TwitterShare.java
+index 78d7ff4c6ac2c71fa72587c9631ff6bd8735d014..26cd445ff2f202593bdc5a212f0f33e23ac2c291 100644
+--- a/android/src/main/java/cl/json/social/TwitterShare.java
++++ b/android/src/main/java/cl/json/social/TwitterShare.java
+@@ -22,6 +22,12 @@ public class TwitterShare extends SingleShareIntent {
+         //  extra params here
+         this.openIntentChooser();
+     }
++    // Go straight to the post composer. Package-only lets X offer its Direct Message target too.
++    @Override
++    protected String getComponentClass() {
++        return "com.twitter.composer.ComposerActivity";
++    }
++
+     @Override
+     protected String getPackage() {
+         return PACKAGE;

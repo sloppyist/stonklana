@@ -74,7 +74,7 @@ export function ShareActions({ capture, caption }: Props) {
     setNotice('Preparing image…')
     try {
       const png = await capture()
-      const text = action === 'x' ? [caption.trim(), 'via @stonklana'].filter(Boolean).join(' ') : caption.trim()
+      const text = caption.trim()
       if (action !== 'save' && !web) {
         const outcome = await shareNative(action, png, text).catch(() => 'unavailable')
         if (outcome === 'cancelled') {

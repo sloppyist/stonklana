@@ -98,11 +98,11 @@ describe('ShareActions on Android', () => {
     expect(single).toHaveBeenCalledWith({
       url: uri,
       type: 'image/png',
-      message: caption + ' via @stonklana',
+      message: caption,
       failOnCancel: false,
       social: 'twitter',
     })
-    expect(copy).toHaveBeenCalledWith(caption + ' via @stonklana')
+    expect(copy).toHaveBeenCalledWith(caption)
     expect(save).not.toHaveBeenCalled()
     expect(open).not.toHaveBeenCalled()
     expect(screen.getByText(/Opened X.*Caption copied/)).toBeTruthy()
@@ -136,9 +136,7 @@ describe('ShareActions on Android', () => {
   it('falls back to the saved image and a prefilled draft when the share fails', async () => {
     await press('Share on X')
     expect(save).toHaveBeenCalledWith(uri)
-    expect(open).toHaveBeenCalledWith(
-      'https://x.com/intent/tweet?text=' + encodeURIComponent(caption + ' via @stonklana'),
-    )
+    expect(open).toHaveBeenCalledWith('https://x.com/intent/tweet?text=' + encodeURIComponent(caption))
     expect(screen.getByText(/Attach the saved image before posting/)).toBeTruthy()
   })
 })
@@ -154,7 +152,7 @@ describe('ShareActions manual draft flow', () => {
   })
 
   it.each([
-    ['Share on X', 'https://x.com/intent/tweet?text=', caption + ' via @stonklana'],
+    ['Share on X', 'https://x.com/intent/tweet?text=', caption],
     ['Share to Reddit', 'https://www.reddit.com/r/stonklana/submit?title=', caption],
   ])('saves, copies and opens an encoded draft for %s', async (action, prefix, text) => {
     await press(action)
@@ -165,10 +163,10 @@ describe('ShareActions manual draft flow', () => {
     expect(screen.getByText(/Attach the saved image before posting/)).toBeTruthy()
   })
 
-  it('keeps the X credit for an empty caption and lets members retry a failed link', async () => {
+  it('copies nothing for an empty caption and lets members retry a failed link', async () => {
     open.mockRejectedValueOnce(Error('No browser'))
     await press('Share on X', '')
-    expect(copy).toHaveBeenCalledWith('via @stonklana')
+    expect(copy).not.toHaveBeenCalled()
     expect(screen.getByLabelText('Open composer')).toBeTruthy()
   })
 
@@ -201,9 +199,9 @@ describe('ShareActions manual draft flow', () => {
       await press('Post on X')
       expect(link.click).toHaveBeenCalled()
       expect(link.download).toBe('stonklana.png')
-      expect(copy).toHaveBeenCalledWith(caption + ' via @stonklana')
+      expect(copy).toHaveBeenCalledWith(caption)
       expect(screen.getByLabelText('Open composer').props.href).toBe(
-        'https://x.com/intent/tweet?text=' + encodeURIComponent(caption + ' via @stonklana'),
+        'https://x.com/intent/tweet?text=' + encodeURIComponent(caption),
       )
       expect(save).not.toHaveBeenCalled()
     } finally {
