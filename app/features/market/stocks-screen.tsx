@@ -167,8 +167,9 @@ export function StocksScreen() {
             The stock collection
           </Text>
           <Text style={[ui.body, { fontSize: 11, marginTop: 4 }]}>
-            Token prices, not underlying share prices. Premium / discount compares the Solana token price with the
-            equity reference price.
+            Tokenized stocks are tokens on Solana made to track a real stock&apos;s price, not the shares themselves.
+            These are token prices, not underlying share prices. Premium / discount compares the Solana token price with
+            the equity reference price.
           </Text>
         </View>
         {!compact && (
