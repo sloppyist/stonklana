@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Stonklana · Where the trenches meet stonks.</title>
+    <meta
+      name="description"
+      content="Follow tokenized stocks and their paired memecoins on Solana. Make memes, support the companies you love and catch up on the week."
+    />
+    <meta name="theme-color" content="#101310" />
+    <meta property="og:title" content="Stonklana · Where the trenches meet stonks." />
+    <meta
+      property="og:description"
+      content="Follow tokenized stocks and their paired memecoins on Solana. Make memes, support the companies you love and catch up on the week."
+    />
+    <meta property="og:image" content="https://stonklana.com/icon.png" />
+    <meta property="og:url" content="https://stonklana.com/" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:site" content="@stonklana" />
+    <link rel="icon" href="/favicon.png" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        background: #101310;
+        color: #f3f5eb;
+        margin: 0;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      body > header,
+      body > main,
+      body > footer {
+        width: min(1120px, 90%);
+        margin: auto;
+      }
+      header,
+      nav,
+      a,
+      .hero,
+      .top {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      .top {
+        justify-content: space-between;
+      }
+      header {
+        padding: 22px 0;
+        border-bottom: 1px solid #343a30;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+        font-weight: 750;
+      }
+      .logo {
+        font-size: 24px;
+        letter-spacing: -1.2px;
+      }
+      span,
+      .tag {
+        color: #d4f88a;
+      }
+      nav {
+        gap: 10px;
+      }
+      nav a,
+      .open {
+        border: 1px solid #596252;
+        border-radius: 40px;
+        padding: 11px 19px;
+        min-height: 44px;
+        gap: 9px;
+        font-size: 14px;
+      }
+      nav a:hover {
+        border-color: #d4f88a;
+        color: #d4f88a;
+      }
+      a:focus-visible {
+        outline: 3px solid #cfbafa;
+        outline-offset: 4px;
+      }
+      .hero {
+        padding: clamp(56px, 7vw, 104px) 0;
+        justify-content: space-between;
+      }
+      .intro {
+        width: 57%;
+      }
+      .tag,
+      .top,
+      small {
+        font: 700 12px/1.5 monospace;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+      }
+      h1 {
+        font-size: clamp(48px, 6.6vw, 82px);
+        line-height: 1;
+        letter-spacing: -0.065em;
+        margin: 21px 0 25px;
+      }
+      .lede {
+        font-size: clamp(18px, 1.65vw, 23px);
+        font-weight: 680;
+        letter-spacing: -0.035em;
+        margin: 0;
+      }
+      p {
+        color: #bdc5b6;
+        max-width: 465px;
+        margin: 12px 0 0;
+      }
+      .open {
+        background: #d4f88a;
+        color: #17200f;
+        width: fit-content;
+        font-size: 17px;
+        padding: 15px 25px;
+        margin: 28px 0 15px;
+        border: none;
+      }
+      .open:hover {
+        background: #e4ffb0;
+      }
+      .credit,
+      footer p {
+        font-size: 13px;
+        color: #adb6a5;
+      }
+      .example a,
+      .credit a {
+        display: inline;
+        text-decoration: underline;
+      }
+      figure {
+        width: 36%;
+        margin: 0 2% 0 0;
+        transform: rotate(3deg);
+        background: #cbb6fe;
+        color: #17141d;
+        border-radius: 20px;
+        padding: clamp(18px, 2.2vw, 31px);
+        box-shadow:
+          -9px 10px #101310,
+          -11px 12px #d4f88a;
+      }
+      .top {
+        border-bottom: 2px solid;
+        padding-bottom: 14px;
+      }
+      .top b {
+        background: #17141d;
+        color: #fff;
+        padding: 4px 9px;
+        border-radius: 6px;
+      }
+      .scene {
+        display: block;
+        width: 100%;
+        aspect-ratio: 404/240;
+        margin: 14px 0;
+        background: white;
+        border-radius: 9px;
+        overflow: hidden;
+      }
+      .scene svg {
+        display: block;
+        width: 100%;
+      }
+      .moves {
+        display: flex;
+        justify-content: space-between;
+        gap: 4px;
+        flex-wrap: wrap;
+        border-block: 2px solid;
+        padding: 10px 0;
+        margin: 8px 0;
+        font-weight: 850;
+        letter-spacing: -0.04em;
+        font-size: clamp(15px, 1.4vw, 18px);
+      }
+      figure small a {
+        display: inline;
+        text-decoration: underline;
+      }
+      .dialogue {
+        font-size: clamp(22px, 2.1vw, 30px);
+        font-weight: 850;
+        line-height: 1.09;
+        letter-spacing: -0.045em;
+      }
+      .setup {
+        display: block;
+        margin-top: 16px;
+      }
+      .joke {
+        display: block;
+        margin: 13px 0 14px;
+        font-size: 1.14em;
+      }
+      small {
+        font-size: 10px;
+        letter-spacing: 0.4px;
+        display: block;
+      }
+      section,
+      footer {
+        border-top: 1px solid #343a30;
+        padding: 36px 0 48px;
+      }
+      .week {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        margin-top: 30px;
+      }
+      article {
+        padding-right: 24px;
+      }
+      article:last-child {
+        padding-right: 0;
+      }
+      article:before {
+        content: "";
+        display: block;
+        height: 14px;
+        background:
+          radial-gradient(circle at 7px 7px, #d4f88a 6px, transparent 7px),
+          linear-gradient(#596252, #596252) center/100% 1px no-repeat;
+        margin: 0 -24px 20px 0;
+      }
+      article:last-child:before {
+        background: radial-gradient(circle at 7px 7px, #d4f88a 6px, transparent 7px);
+        margin-right: 0;
+      }
+      section > h2 {
+        font-size: clamp(30px, 4vw, 48px);
+        line-height: 1.1;
+      }
+      h3 {
+        font-size: 22px;
+        margin: 10px 0;
+        letter-spacing: -0.04em;
+      }
+      .example {
+        color: #cbb6fe;
+        font-weight: 650;
+      }
+
+      h2 {
+        font-size: 23px;
+        letter-spacing: -0.04em;
+        margin: 10px 0;
+      }
+      footer p {
+        max-width: 850px;
+      }
+      @media (max-width: 760px) {
+        header {
+          padding: 13px 0;
+        }
+        .logo {
+          font-size: 20px;
+        }
+        nav {
+          gap: 5px;
+        }
+        nav a {
+          font-size: 13px;
+          padding: 9px 12px;
+        }
+        .hero {
+          display: block;
+          padding: 36px 0 48px;
+        }
+        .intro {
+          width: 100%;
+        }
+        h1 {
+          font-size: clamp(36px, 10.85vw, 72px);
+          margin: 15px 0 20px;
+        }
+        .lede {
+          max-width: 18em;
+          font-size: 20px;
+        }
+        .open {
+          margin: 21px 0 12px;
+        }
+        figure {
+          width: min(90%, 380px);
+          margin: 44px auto 0;
+          padding: 24px;
+        }
+        .week {
+          display: block;
+        }
+        article {
+          position: relative;
+          padding: 0 0 32px 22px;
+          border-left: 1px solid #596252;
+        }
+        article:last-child {
+          border-color: transparent;
+          padding-bottom: 0;
+        }
+        article:before,
+        article:last-child:before {
+          position: absolute;
+          top: 2px;
+          left: -8px;
+          width: 14px;
+        }
+      }
+      @media (max-width: 420px) {
+        header {
+          flex-direction: column;
+          gap: 9px;
+        }
+        nav {
+          width: 100%;
+          gap: 9px;
+        }
+        nav a {
+          flex: 1;
+          justify-content: center;
+        }
+      }
+      .features {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        margin: 32px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      .features li {
+        background: #191d18;
+        border: 1px solid #343a30;
+        border-radius: 18px;
+        padding: 24px;
+      }
+      .features svg {
+        display: block;
+        width: 30px;
+        height: 30px;
+        fill: none;
+        stroke: #d4f88a;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        margin-bottom: 18px;
+      }
+      .features p {
+        font-size: 15px;
+        max-width: none;
+      }
+      .features a {
+        display: inline;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        color: #d4f88a;
+      }
+      @media (max-width: 920px) {
+        .features {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 560px) {
+        .features {
+          grid-template-columns: 1fr;
+          gap: 12px;
+        }
+        .features li {
+          padding: 20px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="logo" href="/">stonklana<span>.</span></a>
+      <nav aria-label="Community">
+        <a href="https://x.com/stonklana" aria-label="Follow @stonklana on X">Follow on X ↗</a>
+        <a href="https://www.reddit.com/r/stonklana" aria-label="Join r/stonklana on Reddit">Join Reddit ↗</a>
+      </nav>
+    </header>
+    <main>
+      <div class="hero">
+        <div class="intro">
+          <div class="tag">Solana · Web preview</div>
+          <h1>Where the<br />trenches meet<br /><span>stonks.</span></h1>
+          <div class="lede">Your watchlist. Your memes. Your weekly recap.</div>
+          <p>
+            Follow tokenized stocks and their memes on Solana. Turn a wild stat into a joke, rally friends
+            around a company you love, and see how the week played out.
+          </p>
+          <a class="open" href="https://app.stonklana.com">Open Stonklana →</a>
+          <div class="credit">
+            Market data from <a href="https://www.coingecko.com/en/api">CoinGecko</a> · Meme maker in testing
+          </div>
+        </div>
+        <figure>
+          <div class="top">stonklana. <b>NVDAx · 7 days</b></div>
+          <div class="dialogue">
+            <b class="setup">“Are you investing in AI?”</b>
+            <object
+              class="scene"
+              data="https://i.imgflip.com/7oj9a7.png"
+              type="image/png"
+              aria-label="Dad peeks into his son’s room while he sits at his computer"
+            >
+              <svg viewBox="0 0 404 240" aria-hidden="true">
+                <g fill="none" stroke="black" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M8 229V9h139v219M9 9l61 27v202L9 229M58 127v4" />
+                  <ellipse cx="105" cy="68" rx="22" ry="24" />
+                  <path d="M81 57l50-13M91 53l-6-19 26-6 9 19" stroke-width="5" />
+                  <path
+                    d="M108 64v3m11-5v3m-14 11q8 8 17-2l15 4m-35 14-4 70-18 66m18-66 28 67m-26-116-40 16m40-16 25 33"
+                  />
+                  <path
+                    d="M194 237v-113h15l9 51h64v62M210 193h66m18 42v-96h110M327 137l-13-65h12l14 65m-24 0h41"
+                  />
+                  <ellipse cx="247" cy="87" rx="29" ry="28" />
+                  <path
+                    d="M228 66l-8-16 17 9 6-14 9 14 21-7-6 16M260 83v3m10-2v3m-12 13 10-2m-24 18-9 54 47 1 9 58h-15m-34-95 28 8 39-8M230 232h23m-11 0v-37"
+                  />
+                </g>
+              </svg>
+            </object>
+            <b class="joke">“Technically.”</b>
+          </div>
+          <figcaption>
+            <small>Memecoins paired with NVIDIA’s stock token</small>
+            <div class="moves"><b>EMMA −40.0%</b><b>JENSEN −55.5%</b></div>
+            <small
+              >USD price change · Dec 3–9, 2026 UTC<br />Powered by
+              <a href="https://www.coingecko.com/en/api">CoinGecko</a> / GeckoTerminal ·
+              <a href="https://imgflip.com/memetemplate/464472511/Are-ya-winning-son-Blank"
+                >Template</a
+              ></small
+            >
+          </figcaption>
+        </figure>
+      </div>
+      <section aria-labelledby="story">
+        <div class="tag">Community stories · February 2021</div>
+        <h2 id="story">GameStop gives back.</h2>
+        <p class="credit">
+          One investor’s story, reported by
+          <a
+            href="https://abcnews.com/US/20-year-renegade-gamestop-investor-donates-part-windfall/story?id=75633085"
+            >ABC News ↗</a
+          >
+        </p>
+        <div class="week">
+          <article>
+            <div class="tag">01 / Spot the story</div>
+            <h3>GME made headlines.</h3>
+            <p>
+              When GameStop shares surged, Minnesota student Hunter Kahn had a choice. He’d always wanted a
+              Corvette. He also had an idea for a gift.
+            </p>
+            <p class="example">
+              This week, pick a stock on your watchlist. What’s happening beyond the chart?
+            </p>
+          </article>
+          <article>
+            <div class="tag">02 / Get involved</div>
+            <h3>He went back to GameStop.</h3>
+            <p>
+              Kahn spent part of his gains at GameStop on Nintendo Switch Lite consoles and games for kids at
+              Children’s Minnesota.
+            </p>
+            <p class="example">
+              Make a meme to spread the word about a local cause, or ask what’s on its wish list.
+            </p>
+          </article>
+          <article>
+            <div class="tag">03 / Weekly recap</div>
+            <h3>The kids got game time.</h3>
+            <p>
+              Hospital staff told ABC News the surprise delivery had already brought smiles to kids in their
+              care.
+            </p>
+            <p class="example">
+              Check your weekly numbers in Stonklana. Then tell
+              <a href="https://www.reddit.com/r/stonklana">r/stonklana</a> what fans did and who it helped.
+            </p>
+          </article>
+        </div>
+      </section>
+      <section aria-labelledby="today">
+        <div class="tag">What’s live today</div>
+        <h2 id="today">The tools are here. The community starts with you.</h2>
+        <ul class="features">
+          <li>
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M3 20h18M5 16v-4m6 4V9m6 7v-5M3 8l6-5 5 3 7-4" />
+            </svg>
+            <h3>Discover stonks</h3>
+            <p>
+              See which stocks are getting the most memecoin action on Solana. Explore their paired memes,
+              trading volume and liquidity.
+            </p>
+          </li>
+          <li>
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M12 2l3 6.4 7 .9-5 5 1.2 7-6.2-3.4-6.2 3.4 1.2-7-5-5 7-.9Z" />
+            </svg>
+            <h3>Build your watchlist</h3>
+            <p>
+              Star your favorite stocks, tokenized stocks and memecoins. Keep tabs on what matters to you.
+            </p>
+          </li>
+          <li>
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M7 17l3-3 3 2 4-4" />
+            </svg>
+            <h3>Get your weekly recap</h3>
+            <p>
+              Catch up on price movements and trading activity across your watchlist, powered by CoinGecko
+              data.
+            </p>
+          </li>
+          <li>
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M3 3h18v18H3zM3 17l5-5 4 4 4-6 5 6M10 8a2 2 0 1 1-4 0 2 2 0 1 1 4 0" />
+            </svg>
+            <h3>Make memes with real data</h3>
+            <p>
+              Pick a market statistic, upload an image, add your caption and share your creation with the
+              world.
+            </p>
+          </li>
+          <li>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h18l-4-4m4 14H3l4 4" /></svg>
+            <h3>Trade on Solana</h3>
+            <p>
+              Swap tokenized stocks and memecoins against SOL or USDC through Jupiter, directly from your
+              wallet.
+            </p>
+          </li>
+          <li>
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M3 3h14v12H9l-5 4v-4H3zM20 8h2v11h-2v3l-5-3h-4M7 8h6m-6 3h3" />
+            </svg>
+            <h3>Join the community</h3>
+            <p>
+              Share your memes on <a href="https://www.reddit.com/r/stonklana">Reddit</a>, follow us on
+              <a href="https://x.com/stonklana">X</a> and help shape what Stonklana becomes.
+            </p>
+          </li>
+        </ul>
+        <a class="open" href="https://app.stonklana.com">Open Stonklana →</a>
+        <p class="credit">Available on the web. Android for Solana Seeker in testing.</p>
+      </section>
+    </main>
+    <footer>
+      <p>
+        Stonklana is information, not financial advice. Market data can be delayed, incomplete or wrong.
+        Holding a tokenized stock is not owning the share, and a memecoin pairing does not imply any company's
+        endorsement.
+      </p>
+      <p>
+        Stonklana never holds your funds or keys. Stonklana is independent and not affiliated with the
+        companies, issuers or data providers it shows.
+      </p>
+    </footer>
+  </body>
+</html>
