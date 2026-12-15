@@ -4,6 +4,7 @@ import type { Logger } from './log.ts'
 import { silentLogger } from './log.ts'
 import type { MintMap } from './mint-map.ts'
 import type { Publisher } from './publish.ts'
+import type { OtaHandler } from './ota.ts'
 import type { PushHandler } from './push.ts'
 import type { Scheduler } from './scheduler.ts'
 import type { SwapHandler } from './swap.ts'
@@ -17,6 +18,8 @@ export type ServerDeps = {
   swap?: SwapHandler
   /** Push token registration (`/v1/push/*`); absent = those routes are 404. */
   push?: PushHandler
+  /** Self-hosted Expo Updates (`/ota/*`); absent = those routes are 404. */
+  ota?: OtaHandler
   flags?: typeof defaultFlags
   log?: Logger
 }
@@ -78,6 +81,16 @@ export function createApp(deps: ServerDeps): Server {
     if (deps.push && path.startsWith('/v1/push/')) {
       const result = await deps.push.handle(req, path)
       return send(res, result.status, result.body, result.headers)
+    }
+    if (deps.ota && path.startsWith('/ota/')) {
+      const result = await deps.ota.handle(req, path)
+      res.writeHead(result.status, {
+        'content-length': String(result.body.length),
+        'x-content-type-options': 'nosniff',
+        ...CORS,
+        ...result.headers,
+      })
+      return res.end(req.method === 'HEAD' ? undefined : result.body)
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return sendError(res, 405, 'method not allowed', { allow: 'GET, OPTIONS' })
 

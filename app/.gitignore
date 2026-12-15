@@ -32,6 +32,8 @@ yarn-error.*
 # macOS
 .DS_Store
 *.pem
+# The OTA code-signing certificate is public (the private key is in AWS KMS).
+!certs/ota-certificate.pem
 
 # local env files
 .env*.local

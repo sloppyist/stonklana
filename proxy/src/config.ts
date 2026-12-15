@@ -39,6 +39,11 @@ export type Config = {
   underlyingFeed: 'none' | 'yahoo'
   maxQuoteAgeMs: number
   priceDivergenceMax: number
+  ota: {
+    /** Root of the published OTA tree (manifests/<channel>/<runtime>/<platform>/ + assets/). */
+    dir: string
+    enabled: boolean
+  }
   push: {
     tokensPath: string
     subscribePerMinute: number
@@ -136,6 +141,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, cwd = process.c
     underlyingFeed: feed,
     maxQuoteAgeMs: int(env, 'MAX_QUOTE_AGE_MS', 60 * 60_000),
     priceDivergenceMax: int(env, 'PRICE_DIVERGENCE_MAX', 0.05),
+    ota: {
+      dir: resolve(cwd, env.OTA_DIR?.trim() || 'data/ota'),
+      enabled: bool(env, 'OTA_ENABLED', true),
+    },
     push: {
       tokensPath: resolve(cwd, env.PUSH_TOKENS_PATH?.trim() || 'data/push-tokens.json'),
       subscribePerMinute: int(env, 'PUSH_SUBSCRIBE_PER_MINUTE', 20),

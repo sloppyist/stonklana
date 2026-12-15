@@ -8,6 +8,7 @@ import { refreshTokenizedStocks } from './jobs/tokenized-stocks.ts'
 import { consoleLogger, errorMessage } from './log.ts'
 import { loadMintMap, wrapperRows } from './mint-map.ts'
 import { createExpoPushClient } from './expo-push.ts'
+import { createOtaHandler } from './ota.ts'
 import { Publisher } from './publish.ts'
 import { createPushHandler } from './push.ts'
 import { PushTokenStore } from './push-tokens.ts'
@@ -180,6 +181,7 @@ const server = createApp({
   scheduler,
   swap: createSwapHandler(swapConfig, { log }),
   push: createPushHandler({ store: pushTokens, config: config.push, now: Date.now }),
+  ota: config.ota.enabled ? createOtaHandler({ dir: config.ota.dir, log }) : undefined,
   log,
 })
 server.listen(config.port, config.host, () => {
@@ -191,6 +193,7 @@ server.listen(config.port, config.host, () => {
     dataSources: config.dataSources,
     swapKeyed: swapConfig.apiKey !== null,
     underlyingFeed: config.underlyingFeed,
+    otaEnabled: config.ota.enabled,
     tokenizedIntervalMs: config.tokenizedIntervalMs,
   })
 })
