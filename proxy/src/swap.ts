@@ -174,6 +174,9 @@ export function parseTransactionBody(raw: string, field: 'transaction' | 'signed
   return { tx }
 }
 
+/** Cap on tracked fixed windows; beyond it, expired then oldest-started windows are evicted. */
+const MAX_RATE_LIMIT_WINDOWS = 10_000
+
 /** Fixed-window counter per key; small and good enough for a single process. */
 export class RateLimiter {
   private windows = new Map<string, { start: number; count: number }>()
@@ -182,12 +185,29 @@ export class RateLimiter {
     private readonly windowMs = 60_000,
     private readonly now: () => number = Date.now,
   ) {}
+  /**
+   * Drop expired windows first; if still over the cap, drop the oldest-started ones.
+   * Entries stay in start order (a reset deletes before re-inserting), so the first
+   * entry is the oldest-started. Live counters are never cleared wholesale.
+   */
+  private evict(t: number): void {
+    for (const [key, w] of this.windows) {
+      if (this.windows.size <= MAX_RATE_LIMIT_WINDOWS) break
+      if (t - w.start >= this.windowMs) this.windows.delete(key)
+    }
+    while (this.windows.size > MAX_RATE_LIMIT_WINDOWS) {
+      const oldest = this.windows.keys().next().value
+      if (oldest === undefined) break
+      this.windows.delete(oldest)
+    }
+  }
   /** Seconds to wait when over the limit, else 0. */
   hit(key: string): number {
     const t = this.now()
     const w = this.windows.get(key)
     if (!w || t - w.start >= this.windowMs) {
-      if (this.windows.size > 10_000) this.windows.clear()
+      if (this.windows.size > MAX_RATE_LIMIT_WINDOWS) this.evict(t)
+      this.windows.delete(key)
       this.windows.set(key, { start: t, count: 1 })
       return 0
     }

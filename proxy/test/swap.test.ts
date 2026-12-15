@@ -54,6 +54,34 @@ describe('swap order params', () => {
     t = 1500
     expect(rl.hit('a')).toBe(0)
   })
+  it('rate limiter keeps a live counter at the limit when a new key triggers eviction over the cap', () => {
+    const rl = new RateLimiter(2, 60_000, () => 0)
+    for (let i = 0; i < 10_000; i++) rl.hit(`fill-${i}`)
+    expect(rl.hit('active')).toBe(0)
+    expect(rl.hit('active')).toBe(0) // at the limit, window live
+    expect(rl.hit('trigger')).toBe(0) // 10,001st key: over the cap, evicts fill-0 only
+    expect(rl.hit('active')).toBe(60) // counter survived: 3rd hit over limit 2
+  })
+  it('rate limiter evicts only the single oldest window at the cap, not all of them', () => {
+    const rl = new RateLimiter(1, 60_000, () => 0)
+    for (let i = 0; i < 10_000; i++) rl.hit(`fill-${i}`)
+    expect(rl.hit('newest')).toBe(0)
+    expect(rl.hit('trigger')).toBe(0) // over the cap → fill-0 evicted
+    expect(rl.hit('newest')).toBe(60) // survived
+    expect(rl.hit('fill-1')).toBe(60) // second-oldest survived too
+    expect(rl.hit('fill-0')).toBe(0) // only the oldest was dropped
+  })
+  it('rate limiter evicts expired windows before live ones', () => {
+    let t = 0
+    const rl = new RateLimiter(1, 10_000, () => t)
+    for (let i = 0; i < 10_000; i++) rl.hit(`fill-${i}`)
+    t = 5_000
+    expect(rl.hit('mid')).toBe(0) // 10,001st key, not over the cap yet
+    t = 10_000 // fill-* expired; 'mid' has 5s left
+    expect(rl.hit('mid')).toBe(5)
+    expect(rl.hit('trigger')).toBe(0) // over the cap → expired fill-0 goes, not 'mid'
+    expect(rl.hit('mid')).toBe(5) // same window
+  })
 })
 
 describe('swap passthrough over HTTP', () => {
