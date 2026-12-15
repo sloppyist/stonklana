@@ -8,6 +8,7 @@
   },
   "packageManager": "pnpm@10.17.1",
   "scripts": {
+    "push:review": "tsx src/push-review.ts",
     "recap": "tsx src/recap/cli.ts",
     "dev": "tsx watch src/main.ts",
     "start": "tsx src/main.ts",

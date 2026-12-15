@@ -43,6 +43,7 @@ export type Config = {
     tokensPath: string
     subscribePerMinute: number
     trustForwardedFor: boolean
+    reviewPersonalized: boolean
     recapEnabled: boolean
     recapIntervalMs: number
     expoAccessToken: string | null
@@ -139,6 +140,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, cwd = process.c
       tokensPath: resolve(cwd, env.PUSH_TOKENS_PATH?.trim() || 'data/push-tokens.json'),
       subscribePerMinute: int(env, 'PUSH_SUBSCRIBE_PER_MINUTE', 20),
       trustForwardedFor: bool(env, 'PUSH_TRUST_FORWARDED_FOR', false),
+      reviewPersonalized: bool(env, 'PUSH_PERSONALIZED_REVIEW', true),
       recapEnabled: pushRecapEnabled,
       recapIntervalMs: pushRecapIntervalMs,
       expoAccessToken: env.EXPO_PUSH_ACCESS_TOKEN?.trim() || null,

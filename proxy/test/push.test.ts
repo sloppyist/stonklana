@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net'
 import { describe, expect, it, vi } from 'vitest'
 import type { StonksPayload } from '../src/contract.ts'
 import { createExpoPushClient, type ExpoPushClient, type ExpoPushMessage, type ExpoPushTicket } from '../src/expo-push.ts'
-import { buildStonkRecap, PUSH_RECEIPT_DELAY_MS, runPushRecap } from '../src/jobs/push-recap.ts'
+import { buildStonkRecap, PUSH_RECEIPT_DELAY_MS, runPushRecap, sendApprovedRecaps } from '../src/jobs/push-recap.ts'
 import { loadConfig } from '../src/config.ts'
 import { memoryLogger } from '../src/log.ts'
 import { Publisher } from '../src/publish.ts'
@@ -59,6 +59,8 @@ describe('Expo push token validation and config', () => {
   it('is off by default and refuses an enabled cadence faster than daily', () => {
     const off = loadConfig({}, '/w')
     expect(off.push.recapEnabled).toBe(false)
+    expect(off.push.reviewPersonalized).toBe(true)
+    expect(loadConfig({ PUSH_PERSONALIZED_REVIEW: '0' }).push.reviewPersonalized).toBe(false)
     expect(off.push.recapIntervalMs).toBe(DAY)
     expect(off.push.tokensPath).toBe('/w/data/push-tokens.json')
     const on = loadConfig({ PUSH_RECAPS_ENABLED: '1', PUSH_RECAP_INTERVAL_MS: String(2 * DAY) }, '/w')
@@ -266,6 +268,75 @@ describe('push recap sending', () => {
     return { dir, publisher, store, log }
   }
 
+  async function reviewEnv() {
+    const e = await env([])
+    await e.store.upsert(TOKEN_A, ['stock/nvidia'])
+    const client = {
+      send: vi.fn(async (messages: readonly ExpoPushMessage[]) => messages.map(() => ({ status: 'ok' as const }))),
+      getReceipts: async () => ({}),
+    }
+    return { ...e, client, intervalMs: DAY, now: () => NOW }
+  }
+
+  it('holds only personalized messages and delivers the exact reviewed copy once across restarts', async () => {
+    const e = await reviewEnv()
+    await e.store.upsert(TOKEN_B)
+    expect(await runPushRecap(e)).toMatchObject({ queued: 1, accepted: 1 })
+    expect(e.client.send.mock.calls[0]![0]).toMatchObject([{ to: TOKEN_B, title: 'Stonk recap' }])
+    expect(e.store.get(TOKEN_A)?.lastSentAt).toBeUndefined()
+    await sendApprovedRecaps(e)
+    expect(e.client.send).toHaveBeenCalledTimes(1)
+    const operator = new PushTokenStore(e.store.path, () => NOW)
+    const draft = operator.reviews()[0]!
+    expect(draft).toMatchObject({ title: 'Your weekly watchlist', body: 'NVDA $152K paired volume 24h', state: 'pending' })
+    expect(JSON.stringify(draft)).not.toContain(TOKEN_A)
+    await publishedBoard(e.publisher, [stock({ volume24h: 100 })])
+    await runPushRecap(e)
+    expect(operator.reviews()).toEqual([draft])
+    expect(operator.decideReview(String(draft.id), 'approved')).toBe(true)
+    expect(operator.decideReview(String(draft.id), 'approved')).toBe(false)
+    await sendApprovedRecaps(e)
+    await sendApprovedRecaps(e)
+    expect(e.client.send).toHaveBeenCalledTimes(2)
+    expect(e.client.send.mock.calls[1]![0]).toMatchObject([
+      { to: TOKEN_A, title: draft.title, body: draft.body, data: { watchlist: true } },
+    ])
+    expect(e.store.get(TOKEN_A)?.lastSentAt).toBe(NOW.toISOString())
+    expect(operator.reviews()).toEqual([])
+    expect((await runPushRecap(e)).status).toBe('skipped')
+  })
+
+  it.each(['reject', 'unsubscribe', 'edit', 'expire', 'disable', 'sent'])('blocks delivery after %s', async (action) => {
+    const e = await reviewEnv()
+    expect((await runPushRecap(e)).status).toBe('queued')
+    const id = String(e.store.reviews()[0]!.id)
+    expect(e.store.decideReview(id, action === 'reject' ? 'rejected' : 'approved')).toBe(true)
+    if (action === 'unsubscribe') {
+      await e.store.remove(TOKEN_A)
+      await e.store.upsert(TOKEN_A, ['stock/nvidia'])
+    }
+    if (action === 'edit') await e.store.upsert(TOKEN_A, ['stock/other'])
+    if (action === 'expire') e.now = () => new Date(NOW.getTime() + DAY)
+    if (action === 'disable') e.store.clearReviews()
+    if (action === 'sent') await e.store.markSent([TOKEN_A], NOW)
+    await sendApprovedRecaps(e)
+    expect(e.client.send).not.toHaveBeenCalled()
+    expect(e.store.decideReview(id, 'approved')).toBe(false)
+    if (action === 'reject') expect((await runPushRecap(e)).status).toBe('skipped')
+    else expect(e.store.reviews()).toEqual([])
+  })
+
+  it('does not retry a consumed approval after an ambiguous Expo failure', async () => {
+    const e = await reviewEnv()
+    await runPushRecap(e)
+    e.store.decideReview(String(e.store.reviews()[0]!.id), 'approved')
+    e.client.send.mockRejectedValueOnce(new Error('timeout'))
+    await expect(sendApprovedRecaps(e)).rejects.toThrow('timeout')
+    await sendApprovedRecaps(e)
+    expect(e.client.send).toHaveBeenCalledTimes(1)
+    expect(e.store.get(TOKEN_A)?.lastSentAt).toBeUndefined()
+  })
+
   it('sends separate seven-day summaries, skipping missing history and recently notified lists', async () => {
     const e = await env([])
     await publishedBoard(e.publisher, [stock({ activity7d: [1, 2, 3, 4, 5, 6, 7] })])
@@ -294,7 +365,7 @@ describe('push recap sending', () => {
       },
       getReceipts: async () => ({}),
     }
-    const run = () => runPushRecap({ ...e, client, intervalMs: DAY, now: () => NOW })
+    const run = () => runPushRecap({ ...e, client, reviewPersonalized: false, intervalMs: DAY, now: () => NOW })
     await run()
     expect(sent).toMatchObject([
       { to: TOKEN_A, body: 'NVDA ≈$28 paired volume 7d · ACME ≈+50.0% 7d · CAT/NVDA +9.0% 24h', data: { watchlist: true } },

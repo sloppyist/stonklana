@@ -1,4 +1,5 @@
 import { validWatchlist } from '../shared/watchlist.ts'
+import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync, closeSync, openSync, readFileSync, unlinkSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -62,10 +63,18 @@ export class PushTokenStore {
     const file = this.path + '.sqlite'
     closeSync(openSync(file, 'a', 0o600))
     const db = new DatabaseSync(file)
-    db.exec(`CREATE TABLE IF NOT EXISTS registrations (
+    db.exec(`PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS registrations (
       token TEXT PRIMARY KEY, owner TEXT, record TEXT NOT NULL, updated INTEGER NOT NULL
     ); CREATE INDEX IF NOT EXISTS expiry ON registrations(updated);
-    CREATE TABLE IF NOT EXISTS migration (done INTEGER PRIMARY KEY)`)
+    CREATE TABLE IF NOT EXISTS migration (done INTEGER PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS push_reviews (
+      id TEXT PRIMARY KEY, token TEXT UNIQUE NOT NULL REFERENCES registrations(token) ON DELETE CASCADE,
+      title TEXT NOT NULL, body TEXT NOT NULL, expires INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'pending'
+    );
+    CREATE TRIGGER IF NOT EXISTS invalidate_review AFTER UPDATE OF record ON registrations
+    WHEN json_extract(NEW.record,'$.watchlist') IS NOT json_extract(OLD.record,'$.watchlist')
+      OR json_extract(NEW.record,'$.lastSentAt') IS NOT json_extract(OLD.record,'$.lastSentAt')
+    BEGIN DELETE FROM push_reviews WHERE token=NEW.token; END`)
     // A restart between commit and unlink must never resurrect an opt-out.
     try {
       const raw = readFileSync(this.path, 'utf8')
@@ -103,6 +112,56 @@ export class PushTokenStore {
   get(token: string): StoredPushToken | null {
     const row = this.db.prepare('SELECT record FROM registrations WHERE token=?').get(token)
     return row ? JSON.parse(String(row.record)) : null
+  }
+
+  clearReviews() {
+    this.db.exec('DELETE FROM push_reviews')
+  }
+
+  queueReviews(drafts: { record: StoredPushToken; title: string; body: string }[], at: Date) {
+    // Snapshot reads are asynchronous. Only enqueue if the subscription is still current.
+    const insert = this.db.prepare(`INSERT OR IGNORE INTO push_reviews(id,token,title,body,expires)
+      SELECT ?,token,?,?,? FROM registrations WHERE token=? AND record=?`)
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      this.expireReviews(at)
+      let count = 0
+      for (const { record, title, body } of drafts) {
+        count += Number(insert.run(randomUUID(), title, body, at.getTime() + 86400000, record.token, JSON.stringify(record)).changes)
+      }
+      this.db.exec('COMMIT')
+      return count
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
+  }
+
+  private expireReviews(at: Date) {
+    this.db.prepare('DELETE FROM push_reviews WHERE expires<=?').run(at.getTime())
+  }
+
+  reviews() {
+    this.expireReviews(this.now())
+    return this.db.prepare('SELECT id,title,body,expires,state FROM push_reviews ORDER BY rowid').all()
+  }
+
+  decideReview(id: string, state: 'approved' | 'rejected') {
+    return this.db.prepare("UPDATE push_reviews SET state=? WHERE id=? AND state='pending' AND expires>?")
+      .run(state, id, this.now().getTime()).changes === 1
+  }
+
+  claimApproved(at: Date, intervalMs: number) {
+    this.prune()
+    this.expireReviews(at)
+    // Consume approval before contacting Expo. An ambiguous network failure must not replay it.
+    return this.db.prepare(`UPDATE push_reviews SET state='claimed' WHERE id IN (
+      SELECT q.id FROM push_reviews q JOIN registrations r USING(token)
+      WHERE q.state='approved' AND json_array_length(r.record,'$.watchlist')>0
+        AND (json_extract(r.record,'$.lastSentAt') IS NULL OR json_extract(r.record,'$.lastSentAt')<=?)
+      ORDER BY q.rowid LIMIT 100
+    ) RETURNING token,title,body`).all(new Date(at.getTime() - Math.max(intervalMs, 7 * 86400000)).toISOString())
+      .map(row => ({ token: String(row.token), title: String(row.title), body: String(row.body), data: { watchlist: true } }))
   }
 
   private authorize(token: string, owner: string | undefined, deleting: boolean) {

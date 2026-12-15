@@ -1,7 +1,7 @@
 import { loadConfig } from './config.ts'
 import { MembershipStore, runMembership } from './jobs/pairing.ts'
 import { defaultHistoryOptions, HistoryStore } from './jobs/pairing-history.ts'
-import { runPushRecap } from './jobs/push-recap.ts'
+import { runPushRecap, sendApprovedRecaps } from './jobs/push-recap.ts'
 import { refreshStonks } from './jobs/stonks.ts'
 import { discoverSharedPools, SharedPoolStore } from './jobs/shared-pools.ts'
 import { refreshTokenizedStocks } from './jobs/tokenized-stocks.ts'
@@ -128,20 +128,30 @@ scheduler.add({
     await runMembership({ map, gt: geckoTerminal, coingecko, store: membership, config: pairingConfig, log })
   },
 })
+if (!config.push.recapEnabled || !config.push.reviewPersonalized) pushTokens.clearReviews()
 if (config.push.recapEnabled) {
+  const delivery = {
+    store: pushTokens,
+    client: createExpoPushClient({ accessToken: config.push.expoAccessToken }),
+    intervalMs: config.push.recapIntervalMs,
+    log,
+  }
   scheduler.add({
     name: 'push-recap',
-    intervalMs: config.push.recapIntervalMs,
+    intervalMs: delivery.intervalMs,
     run: async () => {
-      await runPushRecap({
-        publisher,
-        store: pushTokens,
-        client: createExpoPushClient({ accessToken: config.push.expoAccessToken }),
-        intervalMs: config.push.recapIntervalMs,
-        log,
-      })
+      await runPushRecap({ ...delivery, publisher, reviewPersonalized: config.push.reviewPersonalized })
     },
   })
+  if (config.push.reviewPersonalized) {
+    scheduler.add({
+      name: 'push-approved',
+      intervalMs: 60_000,
+      run: async () => {
+        await sendApprovedRecaps(delivery)
+      },
+    })
+  }
 }
 scheduler.add({
   name: 'stonks',

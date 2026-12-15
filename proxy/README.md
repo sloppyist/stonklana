@@ -247,3 +247,36 @@ at least seven days after the last accepted push. It uses rolling snapshot figur
 of the public calendar-week archive and social drafts. The push shows up to three available
 highlights in watchlist order. A labeled 24h figure fills gaps in seven-day history. When no
 star has a usable figure, delivery waits for a later run.
+
+### Review personalized pushes before delivery
+
+`PUSH_PERSONALIZED_REVIEW=1` is the default. The master switch
+`PUSH_RECAPS_ENABLED` still defaults to off. With both on, each due personalized
+notification waits for individual approval in the private push database.
+**Generic recaps for empty watchlists go straight to Expo.**
+
+On the proxy host, use the service account and the same working directory and
+`PUSH_TOKENS_PATH` as the service. The commands below assume the default database
+path. Replace ID with the UUID of a pending row and choose one decision per row.
+
+```sh
+cd /opt/stonklana/proxy
+sudo -u stonklana ./node_modules/.bin/tsx src/push-review.ts list
+sudo -u stonklana ./node_modules/.bin/tsx src/push-review.ts approve ID
+sudo -u stonklana ./node_modules/.bin/tsx src/push-review.ts reject ID
+```
+
+From a development checkout the equivalent command is `pnpm push:review list`.
+Keep previews private. They show the exact title and body, including starred symbols,
+alongside the review ID, state and UTC expiry. They omit device tokens.
+
+- Approval authorizes a **real send**. The proxy checks every minute and claims
+  up to 100 approved messages per check. Only Expo acceptance advances the weekly clock.
+  A claimed message is never automatically retried after an uncertain delivery.
+- Drafts expire 24 hours after generation, even if approved. Rejection blocks that
+  draft. A later scheduled run can create a fresh draft after expiry. Changing stars
+  or unregistering invalidates the queued message. An in-flight send cannot be recalled.
+- To automate after QA, set `PUSH_PERSONALIZED_REVIEW=0` and restart the proxy.
+  This clears the queue and the startup run can immediately send newly generated
+  recaps to eligible users, including those whose drafts were rejected. To stop
+  all sends and discard reviews, disable `PUSH_RECAPS_ENABLED` and restart.

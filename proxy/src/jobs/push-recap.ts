@@ -66,7 +66,8 @@ export function deviceNotRegistered(details: unknown): boolean {
 }
 
 export type PushRecapResult = {
-  status: 'sent' | 'skipped'
+  status: 'sent' | 'skipped' | 'queued'
+  queued?: number
   reason?: string
   recipients: number
   accepted: number
@@ -94,17 +95,7 @@ function dueTokens(tokens: readonly StoredPushToken[], now: Date, intervalMs: nu
   })
 }
 
-export async function runPushRecap({
-  publisher,
-  store,
-  client,
-  intervalMs,
-  now = () => new Date(),
-  log = silentLogger,
-  scheduleReceiptCheck,
-  receiptDelayMs = PUSH_RECEIPT_DELAY_MS,
-}: {
-  publisher: Publisher
+type DeliveryOptions = {
   store: PushTokenStore
   client: ExpoPushClient
   intervalMs: number
@@ -112,7 +103,14 @@ export async function runPushRecap({
   log?: Logger
   scheduleReceiptCheck?: ReceiptScheduler
   receiptDelayMs?: number
+}
+type Recipient = { token: string; title: string; body: string; data: Record<string, unknown> }
+
+export async function runPushRecap(options: DeliveryOptions & {
+  publisher: Publisher
+  reviewPersonalized?: boolean
 }): Promise<PushRecapResult> {
+  const { publisher, store, intervalMs, now = () => new Date(), log = silentLogger, reviewPersonalized = true } = options
   const at = now()
   const snapshot = await publisher.readEnvelope<StonksPayload>(STONKS_SNAPSHOT)
   const plan = buildStonkRecap(snapshot, at)
@@ -124,17 +122,43 @@ export async function runPushRecap({
   const due = dueTokens(store.list(), at, intervalMs)
   const keys = new Set(due.flatMap((record) => record.watchlist ?? []))
   const highlights = await weeklyHighlights(publisher, snapshot!.data, keys, at)
-  const recipients = due.flatMap<{ token: string; body: string; data: Record<string, unknown> }>((record) => {
-    if (!record.watchlist?.length)
-      return [{ token: record.token, body: plan.recap.body, data: { url: plan.recap.url, slug: plan.recap.slug } }]
+  const drafts = []
+  const recipients: Recipient[] = []
+  for (const record of due) {
+    if (!record.watchlist?.length) {
+      const { title, body, url, slug } = plan.recap
+      recipients.push({ token: record.token, title, body, data: { url, slug } })
+      continue
+    }
     const body = watchlistBody(record.watchlist, highlights)
-    return body ? [{ token: record.token, body, data: { watchlist: true } }] : []
-  })
-  if (recipients.length === 0) {
-    log.info('push_recap.skipped', { reason: 'no-due-tokens' })
-    return { status: 'skipped', reason: 'no-due-tokens', recipients: 0, accepted: 0, unregistered: 0, failed: 0 }
+    if (!body) continue
+    const title = 'Your weekly watchlist'
+    if (reviewPersonalized) drafts.push({ record, title, body })
+    else recipients.push({ token: record.token, title, body, data: { watchlist: true } })
   }
+  const queued = drafts.length ? store.queueReviews(drafts, at) : 0
+  if (queued) log.info('push_recap.queued', { queued })
+  if (!recipients.length) {
+    const empty = { recipients: 0, accepted: 0, unregistered: 0, failed: 0 }
+    if (queued) return { status: 'queued', queued, ...empty }
+    log.info('push_recap.skipped', { reason: 'no-due-tokens' })
+    return { status: 'skipped', reason: 'no-due-tokens', ...empty }
+  }
+  const result = await deliver(options, recipients, at)
+  return queued ? { ...result, queued } : result
+}
 
+export async function sendApprovedRecaps(options: DeliveryOptions) {
+  const at = options.now?.() ?? new Date()
+  const batch = options.store.claimApproved(at, options.intervalMs)
+  if (batch.length) return deliver(options, batch, at)
+}
+
+async function deliver(
+  { store, client, log = silentLogger, scheduleReceiptCheck, receiptDelayMs = PUSH_RECEIPT_DELAY_MS }: DeliveryOptions,
+  recipients: Recipient[],
+  at: Date,
+): Promise<PushRecapResult> {
   const schedule = scheduleReceiptCheck ?? defaultReceiptScheduler(log)
   const scheduleReceipts = (receiptTokens: Map<string, string>) => {
     if (receiptTokens.size === 0) return
@@ -162,7 +186,7 @@ export async function runPushRecap({
     const batch = recipients.slice(offset, offset + 100)
     const messages: ExpoPushMessage[] = batch.map((record) => ({
       to: record.token,
-      title: record.data.watchlist ? 'Your weekly watchlist' : plan.recap.title,
+      title: record.title,
       body: record.body,
       data: record.data,
       channelId: PUSH_RECAP_CHANNEL,
@@ -193,6 +217,6 @@ export async function runPushRecap({
     scheduleReceipts(receiptTokens)
   }
 
-  log.info('push_recap.sent', { recipients: recipients.length, accepted, unregistered, failed, slug: plan.recap.slug })
+  log.info('push_recap.sent', { recipients: recipients.length, accepted, unregistered, failed })
   return { status: 'sent', recipients: recipients.length, accepted, unregistered, failed }
 }
