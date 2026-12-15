@@ -140,9 +140,11 @@ describe('CoverageNotes', () => {
     unverifiedPairings: 4,
   }
 
-  it('is a collapsed one-line summary by default', async () => {
+  it('is a collapsed quiet link by default without alarming wording', async () => {
     await render(<CoverageNotes coverage={partial} />)
-    expect(screen.getByText('Partial coverage · 2 notes · 4 unverified')).toBeTruthy()
+    expect(screen.getByText('Data notes')).toBeTruthy()
+    expect(screen.queryByText(/Partial coverage/i)).toBeNull()
+    expect(screen.queryByText(/unverified/i)).toBeNull()
     const toggle = screen.getByRole('button')
     expect(toggle.props.accessibilityState).toMatchObject({ expanded: false })
     for (const note of partial.notes) expect(screen.queryByText(note)).toBeNull()
@@ -157,9 +159,9 @@ describe('CoverageNotes', () => {
     for (const note of partial.notes) expect(screen.queryByText(note)).toBeNull()
   })
 
-  it('omits the pairings count when zero', async () => {
+  it('renders the same quiet toggle when unverifiedPairings is zero', async () => {
     await render(<CoverageNotes coverage={{ ...partial, unverifiedPairings: 0 }} />)
-    expect(screen.getByText('Partial coverage · 2 notes')).toBeTruthy()
+    expect(screen.getByText('Data notes')).toBeTruthy()
   })
 
   it('renders nothing when coverage is complete', async () => {
@@ -257,7 +259,7 @@ describe('screens show provenance', () => {
     )
     await waitFor(() => expect(screen.getByTestId('coverage-notes')).toBeTruthy())
     expect(screen.queryByText(partialCoverage.notes[0])).toBeNull()
-    await fireEvent.press(screen.getByRole('button', { name: /Partial coverage/ }))
+    await fireEvent.press(screen.getByRole('button', { name: /Data notes/ }))
     expect(screen.getByText(partialCoverage.notes[0])).toBeTruthy()
     expect(screen.getByText(/Totals cover only the coins with data in this snapshot/)).toBeTruthy()
     expect(screen.queryByText('Partial total')).toBeNull() // said once in the footnote, not under every metric (U-04)
@@ -275,7 +277,7 @@ describe('screens show provenance', () => {
     )
     await waitFor(() => expect(screen.getByTestId('coverage-notes')).toBeTruthy())
     expect(screen.queryByText(partialCoverage.notes[0])).toBeNull()
-    await fireEvent.press(screen.getByRole('button', { name: /Partial coverage/ }))
+    await fireEvent.press(screen.getByRole('button', { name: /Data notes/ }))
     expect(screen.getByText(partialCoverage.notes[0])).toBeTruthy()
     expect(screen.getByText(/Totals cover only the tokens with data in this snapshot/)).toBeTruthy()
   })

@@ -213,10 +213,9 @@ cd proxy && pnpm typecheck && pnpm test
 
 ## Screenshots
 
-![Home board — most meme action](screenshots/01-home-board.png)
-![Stock detail with paired memes and a CoinGecko link](screenshots/02-stock-detail.png)
-![Tokenized stocks on Solana](screenshots/03-tokenized-stocks.png)
+![Weekly recap push notification on Solana Seeker](screenshots/01-weekly-recap-push.png)
+![Data-backed meme generator with live CoinGecko volume](screenshots/02-meme-generator.png)
+![Stock detail with paired memes and a CoinGecko link](screenshots/03-stock-detail.png)
 ![Jupiter swap quote for a tokenized stock](screenshots/04-swap-quote.png)
 
-_Release APK on a Solana Seeker, 2026-12-15. Numbers are from the CoinGecko
-Demo-budget preview, so coverage is partial and labelled as such in-app._
+_Release APK (with latest OTA update) on a Solana Seeker, 2026-12-15._

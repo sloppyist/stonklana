@@ -142,7 +142,6 @@ export async function buildStonks(deps: StonksDeps): Promise<BuiltStonks | null>
   const suspectPools = paired.filter((p) => p.suspect).length
   let growthCompared = 0
   let growthJoined = 0
-  let growthAnyNull = false
   let activityMissing = 0
   const observations: number[] = [observedAt.getTime()]
   const reserveOf = (mint: string) => member.wrapperReserves[mint] ?? 0
@@ -240,7 +239,6 @@ export async function buildStonks(deps: StonksDeps): Promise<BuiltStonks | null>
     const growth = deps.history.growth(poolList, liveVolumes, now)
     growthCompared += growth.compared
     growthJoined += growth.joined
-    if (mine.length > 0 && growth.percent === null) growthAnyNull = true
     const activity7d = mine.length > 0 && okPools.length === mine.length ? deps.history.activity7d(poolList, liveVolumes, now) : null
     if (mine.length > 0 && activity7d === null) activityMissing += 1
 
@@ -320,16 +318,18 @@ export async function buildStonks(deps: StonksDeps): Promise<BuiltStonks | null>
       `24h price change is unavailable for ${changeUnavailable.n} paired memecoins whose main pool lists the wrapper as the base token.`,
     )
   }
-  if (growthAnyNull) {
+  if (!deps.history.hasComparisonSnapshot(now)) {
     notes.push('24h volume growth needs a stored snapshot about 24 hours old, so it is unavailable until the proxy has run that long.')
   } else if (growthJoined > 0) {
     notes.push(`24h volume growth compares ${plural(growthCompared, 'pool')} present in both windows; ${plural(growthJoined, 'newly paired pool')} left out.`)
   }
   if (member.entries.length > 0) {
     notes.push(
-      activityMissing > 0
-        ? `7d activity is filling in (${plural(activityMissing, 'stock')} still waiting for pool history). It shows the 7-day volume of today's paired pools, not of pairs as they were then.`
-        : "7d activity shows the 7-day volume of today's paired pools, not of pairs as they were then.",
+      activityMissing > 0 && wanted.length > 0
+        ? `7d activity is filling in (${plural(activityMissing, 'stock')} still loading pool history). It shows the 7-day volume of today's paired pools, not of pairs as they were then.`
+        : activityMissing > 0
+          ? "7d activity is shown where paired pools have complete 7-day hourly history. It reflects the 7-day volume of today's paired pools, not historical pairings."
+          : "7d activity shows the 7-day volume of today's paired pools, not of pairs as they were then.",
     )
   }
   notes.push(

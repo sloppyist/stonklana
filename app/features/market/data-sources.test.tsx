@@ -117,7 +117,7 @@ describe('DEX Screener row links', () => {
 })
 
 describe('social links', () => {
-  it('links Stonklana on X and Reddit from the footer and the About sheet', async () => {
+  it('links Stonklana on X and Reddit from the header, footer and the About sheet', async () => {
     await renderWithProviders(
       <SnapshotTransportProvider transport={transportFor(() => tokenizedStocksPayload(at))}>
         <StocksScreen />
@@ -125,7 +125,7 @@ describe('social links', () => {
     )
     await openAbout()
     for (const label of ['Stonklana on X', 'Stonklana on Reddit'])
-      expect(screen.getAllByLabelText(label)).toHaveLength(2) // footer and sheet
+      expect(screen.getAllByLabelText(label)).toHaveLength(3) // header, footer and sheet
     expect(screen.getByText('@stonklana on X')).toBeTruthy()
     expect(screen.getByText('r/stonklana')).toBeTruthy()
   })

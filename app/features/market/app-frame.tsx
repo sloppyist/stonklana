@@ -7,7 +7,7 @@ import type { DataSource } from '@/features/snapshot/types'
 import { PushRecapToggle } from '@/features/push/push-recap-toggle'
 import { DEXSCREENER_URL, usedSources } from './data-sources'
 import { ExternalLink } from './external-link'
-import { Action, BrandMark, Icon, Sheet, SolanaMark } from './ui'
+import { Action, BrandMark, Icon, RedditMark, Sheet, SolanaMark, XMark } from './ui'
 import { useViewportWidth } from './use-viewport-width'
 
 const COINGECKO_API_URL = 'https://www.coingecko.com/en/api?utm_source=stonklana&utm_medium=referral'
@@ -79,7 +79,12 @@ export function AppFrame({ children, onRefresh, refreshing = false, sources }: A
             </Pressable>
           </Link>
           {!compact && navigation}
-          <View style={[ui.row, { gap: 14 }]}>
+          <View style={[ui.row, { gap: 8 }]}>
+            {SOCIAL_LINKS.map((link) => (
+              <ExternalLink key={link.id} url={link.url} label={link.label} style={s.socialButton}>
+                {link.id === 'x' ? <XMark size={16} color={colors.text} /> : <RedditMark size={18} color={colors.text} />}
+              </ExternalLink>
+            ))}
             {/* Shown on phones too: the footer icon sits below every list (UX audit U-12). */}
             <Pressable
               accessibilityLabel="About this data"
@@ -302,7 +307,17 @@ const s = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 10,
   },
-  infoButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  socialButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.panel,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  infoButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   content: {
     width: '100%',
     maxWidth: 1160,

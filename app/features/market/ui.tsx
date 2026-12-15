@@ -68,6 +68,41 @@ export function SolanaMark() {
   )
 }
 
+export function XMark({ size = 16, color = colors.text }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"
+        fill={color}
+      />
+    </Svg>
+  )
+}
+
+export function RedditMark({ size = 17, color = colors.text }: { size?: number; color?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10Z"
+        stroke={color}
+        strokeWidth={1.6}
+      />
+      <Path
+        d="M17.4 12.1c.6 0 1.1.5 1.1 1.1 0 .5-.3.9-.7 1.05.03.18.05.36.05.55 0 2.32-2.62 4.2-5.85 4.2s-5.85-1.88-5.85-4.2c0-.19.02-.37.05-.55a1.1 1.1 0 0 1-.7-1.05c0-.6.5-1.1 1.1-1.1.3 0 .58.12.78.32 1.02-.7 2.4-1.14 3.92-1.2l.84-3.78a.35.35 0 0 1 .42-.27l2.63.56a.85.85 0 1 1-.16.71l-2.25-.48-.68 3.12c1.46.08 2.78.52 3.76 1.2.2-.2.48-.32.78-.32Z"
+        fill={color}
+      />
+      <Circle cx={9.8} cy={13.7} r={0.95} fill={colors.bg} />
+      <Circle cx={14.2} cy={13.7} r={0.95} fill={colors.bg} />
+      <Path
+        d="M9.6 16.2c.65.5 1.5.75 2.4.75s1.75-.25 2.4-.75"
+        stroke={colors.bg}
+        strokeWidth={1.2}
+        strokeLinecap="round"
+      />
+    </Svg>
+  )
+}
+
 export function Sparkline({
   data,
   positive = true,

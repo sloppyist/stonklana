@@ -133,6 +133,11 @@ export class HistoryStore {
     return best
   }
 
+  /** Whether a stored snapshot exists within the 24h comparison window. */
+  hasComparisonSnapshot(now: Date): boolean {
+    return this.comparisonSnapshot(now) !== null
+  }
+
   /** `(Σ now / Σ then - 1) * 100` over pools in both windows; null when there is no window or `then` sums to zero. */
   growth(pools: readonly string[], current: ReadonlyMap<string, number>, now: Date): GrowthResult {
     const earlier = this.comparisonSnapshot(now)

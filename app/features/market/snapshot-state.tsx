@@ -213,34 +213,28 @@ function Badge({ label }: { label: string }) {
 }
 
 /**
- * Coverage summary, only when coverage is incomplete. One neutral line by default (not a warning:
- * partial coverage is the normal state, UX audit U-04); pressing it discloses every note verbatim
- * (spec §5.3 / §8).
+ * Methodology and coverage notes, only when coverage is incomplete. Quiet inline disclosure by
+ * default (no alarming banner wording); pressing it discloses every note verbatim (spec §5.3 / §8).
  */
 export function CoverageNotes({ coverage }: { coverage: Coverage }) {
   const [expanded, setExpanded] = useState(false)
   if (coverage.complete) return null
-  const count = coverage.notes.length
-  const summary = [
-    'Partial coverage',
-    ...(count > 0 ? [`${count} ${count === 1 ? 'note' : 'notes'}`] : []),
-    ...(coverage.unverifiedPairings > 0 ? [`${coverage.unverifiedPairings} unverified`] : []),
-  ].join(' · ')
+  const summary = 'Data notes'
   return (
-    <View style={s.coverage} testID="coverage-notes">
+    <View style={[s.coverage, expanded && s.coverageExpanded]} testID="coverage-notes">
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${summary}. ${expanded ? 'Hide' : 'Show'} coverage notes`}
+        accessibilityLabel={`${summary}. ${expanded ? 'Hide' : 'Show'} data notes`}
         accessibilityState={{ expanded }}
         onPress={() => setExpanded((value) => !value)}
         style={s.coverageHeader}
       >
-        <Icon name="info" size={14} color={colors.muted} />
+        <Icon name="info" size={13} color={colors.muted} />
         <Text style={s.coverageSummary} numberOfLines={1}>
           {summary}
         </Text>
         <View style={{ transform: [{ rotate: expanded ? '-90deg' : '90deg' }] }}>
-          <Icon name="chevron" size={14} color={colors.muted} />
+          <Icon name="chevron" size={12} color={colors.muted} />
         </View>
       </Pressable>
       {expanded && (
@@ -407,21 +401,26 @@ const s = StyleSheet.create({
   },
   badgeText: { color: colors.amber, fontSize: 11, fontWeight: '700', letterSpacing: 0.8 },
   coverage: {
+    alignSelf: 'flex-start',
+  },
+  coverageExpanded: {
+    alignSelf: 'stretch',
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: 'transparent',
+    backgroundColor: colors.panel,
     borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingBottom: 12,
   },
   coverageHeader: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 6,
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    minHeight: 36,
+    paddingVertical: 6,
+    minHeight: 32,
   },
-  coverageSummary: { flex: 1, color: colors.muted, fontSize: 12, fontWeight: '500' },
-  coverageNotes: { gap: 6, paddingHorizontal: 12, paddingBottom: 12 },
+  coverageSummary: { color: colors.muted, fontSize: 11, fontWeight: '500' },
+  coverageNotes: { gap: 6, paddingTop: 4 },
   coverageNote: { color: colors.muted, fontSize: 11, lineHeight: 17 },
   strip: {
     flexDirection: 'row',
