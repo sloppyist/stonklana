@@ -7,7 +7,7 @@
  *    Jupiter's default fee, so it usually costs the user more than jup.ag.
  *  - `none`: Jupiter's normal route, no Stonklana fee.
  *
- * Swap configuration (spec: docs/superpowers/specs/2026-11-04-stonklana-swaps-design.md).
+ * Swap configuration.
  *
  * Jupiter requires an integrator fee of 50..255 bps; the app caps it lower so a typo in an env var
  * cannot silently charge users several percent. No referral account => swaps work with NO app fee.

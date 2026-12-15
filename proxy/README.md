@@ -8,7 +8,7 @@ are built here. `/v1/stonks` and `/v1/stonks/{slug}` return `503 {"error":"not b
 first pairing membership has been computed (minutes to tens of minutes on a cold keyless start).
 
 **Do not deploy or expose this publicly yet.** Public exposure needs (1) a paid CoinGecko plan,
-(2) the D4 items: CoinGecko's written answer on a public derived snapshot (`research/spike-d4-attribution.md`),
+(2) the D4 items: CoinGecko's written answer on a public derived snapshot,
 "Data provided by CoinGecko" attribution in the app, and (3) the underlying-equity feed replaced by a
 licensed one (see `UNDERLYING_FEED` below). The server binds to `127.0.0.1` by default for that reason.
 
@@ -73,7 +73,7 @@ To point the app at it: `cd app && EXPO_PUBLIC_SNAPSHOT_BASE_URL=http://localhos
 | `SWAP_GLOBAL_PER_MINUTE` | `300` | Global ceiling, across all clients, on client-triggered upstream calls per minute: each Jupiter `/order`, `/build` and `/execute` call and each Solana RPC call (`simulate`, `send`, `status`, and the uncached part of `mint` decimals) counts once. Exceeding it returns `429` with `Retry-After` without reaching the upstream. Cached quote and mint-decimals responses do not count. |
 | `UNDERLYING_FEED` | `none` | `none`: `underlyingPrice: null`, `marketSession: 'unknown'`. `yahoo`: Yahoo chart price + Pyth Hermes keyless market hours. |
 | `OTA_DIR` | `data/ota` | Root of the published OTA tree: `manifests/<channel>/<runtimeVersion>/android/current.multipart` (pointer symlink → versioned pre-signed file) plus flat immutable `assets/<md5key>.<ext>`. Written only by `deploy/publish-ota.sh`; deploy rsync excludes `data/`, so deploys never wipe published updates. |
-| `OTA_ENABLED` | `true` | Serves `/ota/manifest` + `/ota/assets/*` (self-hosted Expo Updates, spec `specs/tickets/ota-updates.md`). `false` 404s both. |
+| `OTA_ENABLED` | `true` | Serves `/ota/manifest` + `/ota/assets/*` (self-hosted Expo Updates). `false` 404s both. |
 
 ### `UNDERLYING_FEED=yahoo` is for private testing only
 
@@ -95,7 +95,7 @@ plan can fund:
 | Basic (100k credits/month) | about 90-120 s |
 | Analyst (500k credits/month) | 60 s |
 
-The pairing job (60 s target for the Stonks screens) has a much larger budget; see `research/spike-d1-d2-pairing.md`.
+The pairing job (60 s target for the Stonks screens) has a much larger budget.
 **Deploying requires a paid CoinGecko plan plus the D4 items above**; keyless GeckoTerminal from a
 hosted IP is not dependable.
 
@@ -111,7 +111,7 @@ hosted IP is not dependable.
 
 ## The pairing job (Stonks snapshots)
 
-D1 was negative (no API exposes `/en/stonks`), so this is the D2 fallback from `research/spike-d1-d2-pairing.md`,
+D1 was negative (no API exposes `/en/stonks`), so this is the D2 fallback,
 as two scheduler jobs that each have their own overlap guard:
 
 **Slow loop, `pairing-membership` (default every 30 min; `src/jobs/pairing.ts`).** Persists the membership to
@@ -294,8 +294,7 @@ Approval covers the exact payload and generated files. Even a failed rebuild inv
 
 **Deployment blocked on owner.** Keep `data/recaps/` private. Before public use confirm the week
 convention, paid plan, written permission for derived data, archives and social images, attribution
-(including standalone PNGs, which cannot hold live hyperlinks), licensed underlying feed, and
-[release checks](../docs/legal/community-release.md). The SVG preview and HTML have live links.
+(including standalone PNGs, which cannot hold live hyperlinks), licensed underlying feed, and the release checks. The SVG preview and HTML have live links.
 After clearance the site operator can overlay only the `week/` and `weeks/` trees from
 `data/recaps/publish/` on the static site root, retaining earlier weeks on each deployment.
 The host's directory indexes serve /week/<id> and /weeks without a site build. Keep those trees
@@ -379,4 +378,4 @@ deploy/publish-ota.sh --rollback-to <updateId>  # re-point at an earlier publish
 deploy/publish-ota.sh --rollback-to embedded    # signed rollBackToEmbedded directive
 ```
 
-Design, decisions and the storage layout: `specs/tickets/ota-updates.md`.
+The storage layout is described in the env table above (`OTA_DIR`).

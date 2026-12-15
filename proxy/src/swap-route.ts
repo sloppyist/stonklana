@@ -1,5 +1,5 @@
 /**
- * Fee mode "match" (spec: docs/superpowers/specs/2026-11-04-stonklana-swaps-design.md).
+ * Fee mode "match".
  *
  * The proxy quotes Jupiter's normal route (`/order`, path A) and, when it can, the same swap through
  * Swap V2 `/build` with OUR platform fee set to exactly the fee Jupiter would charge (path B). B is

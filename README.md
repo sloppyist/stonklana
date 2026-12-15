@@ -7,14 +7,7 @@ tokenized stocks trading on Solana — with optional in-app swaps via Jupiter.
 
 - Landing page: https://stonklana.com
 - Web app: https://app.stonklana.com
-- Status snapshot: [`STATUS.md`](STATUS.md) · App deep-dive: [`app/README.md`](app/README.md) · Proxy deep-dive: [`proxy/README.md`](proxy/README.md)
-
-![Home board — most meme action](docs/hackathon/screenshots/01-home-board.png)
-![Stock detail with paired memes and a CoinGecko link](docs/hackathon/screenshots/02-stock-detail.png)
-![Tokenized stocks on Solana](docs/hackathon/screenshots/03-tokenized-stocks.png)
-![Jupiter swap quote for a tokenized stock](docs/hackathon/screenshots/04-swap-quote.png)
-
-_Screenshots: release APK on a Solana Seeker, 2026-12-11 (`specs/evidence/release-apk-qa-2026-12-11/`). Numbers are from the CoinGecko Demo-budget preview, so coverage is partial and labelled as such in-app._
+- App deep-dive: [`app/README.md`](app/README.md) · Proxy deep-dive: [`proxy/README.md`](proxy/README.md) · Screenshots: [below](#screenshots)
 
 ## What it does
 
@@ -94,15 +87,14 @@ Stonklana is built on Solana Mobile's Expo template
   signature so a timeout is never mistaken for failure.
 - **Seeker-first builds:** release APKs are arm64-v8a only, signed with the
   release key, and shrunk with R8. Device QA evidence (including Phantom
-  connect/sign flows) is kept under `specs/evidence/`. A Solana dApp Store
+  connect/sign flows) were tested on device. A Solana dApp Store
   submission is prepared for but not yet filed.
 
 ## What was built from 1 Dec onwards
 
-Stonklana existed as research and an MVP before December (see `research/` and
-`docs/superpowers/specs/`). Everything below landed **8–15 Dec 2026** (32
-commits on this branch; nothing was committed 1–7 Dec) and took it from a
-local demo to a deployed preview:
+Stonklana existed as research and an MVP before December. Everything below
+landed **8–15 Dec 2026** (32 commits on this branch; nothing was committed
+1–7 Dec) and took it from a local demo to a deployed preview:
 
 - **8 Dec** — CI fixed to install app deps for the proxy job; research spike
   on licensed US stock-price feeds (preview ships with `UNDERLYING_FEED=none`).
@@ -209,8 +201,7 @@ cd proxy && pnpm typecheck && pnpm test
 - `site/` — static landing page (Cloudflare Pages), including
   `.well-known/assetlinks.json`.
 - `deploy/` — deploy scripts, CoinGecko budget profiles, release-env guardrails.
-- `specs/evidence/` — device-QA evidence (Seeker screenshots/reports).
-- `research/`, `docs/superpowers/specs/` — spikes and design specs behind the build.
+- `screenshots/` — Seeker screenshots (also shown at the end of this README).
 
 ## Status & limitations (preview)
 
@@ -221,7 +212,17 @@ cd proxy && pnpm typecheck && pnpm test
   premium/discount reads "Unavailable" rather than showing unlicensed data.
 - CoinGecko runs on the **Demo budget** for the preview — partial coverage,
   hourly-ish snapshots, always labelled in-app.
-- Terms of Use / Privacy Policy drafts exist (`docs/legal/`) but are not yet
-  published; required before a public release.
+- Terms of Use / Privacy Policy drafts are prepared but not yet published;
+  required before a public release.
 - Not financial advice. Tokenized stocks and memecoins are volatile; nothing
   here is a recommendation.
+
+## Screenshots
+
+![Home board — most meme action](screenshots/01-home-board.png)
+![Stock detail with paired memes and a CoinGecko link](screenshots/02-stock-detail.png)
+![Tokenized stocks on Solana](screenshots/03-tokenized-stocks.png)
+![Jupiter swap quote for a tokenized stock](screenshots/04-swap-quote.png)
+
+_Release APK on a Solana Seeker, 2026-12-11. Numbers are from the CoinGecko
+Demo-budget preview, so coverage is partial and labelled as such in-app._

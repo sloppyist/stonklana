@@ -1,7 +1,7 @@
 {
  "version": 1,
  "updatedAt": "2026-10-22T00:00:00Z",
- "notes": "TEST FIXTURE built from research/samples/d3; not the production mint map",
+ "notes": "TEST FIXTURE; not the production mint map",
  "stocks": [
   {
    "slug": "nvidia",

@@ -53,7 +53,7 @@ before clearing an unresolved signature. Do not repeat a swap on the assumption 
 | `EXPO_PUBLIC_JUP_REFERRAL_ACCOUNT` | `referral` mode only: Jupiter referral account that receives the integrator fee. Unset: no Stonklana fee is requested or shown.                                                                                          |
 | `EXPO_PUBLIC_JUP_FEE_BPS`          | Fee in basis points, default `50` (0.5%). Clamped to 50..100 in code. Ignored outside `referral` mode.                                                                                                                   |
 
-The Jupiter API key lives only in the proxy (`JUPITER_API_KEY`, see `proxy/README.md`). Design and owner setup steps: `docs/superpowers/specs/2026-11-04-stonklana-swaps-design.md`.
+The Jupiter API key lives only in the proxy (`JUPITER_API_KEY`, see `proxy/README.md`).
 
 The transport is chosen once, in `features/snapshot/default-transport.ts`: a base URL means HTTP; otherwise an explicit, valid fixture mode means fixtures; otherwise every request fails with a "No snapshot source configured" error and the screens show their error state. A build never falls back to sample data silently.
 
@@ -73,11 +73,11 @@ The fixture transport (`fixture-transport.ts`, `fixtures.ts`) is test material. 
 
 ## Local image generator
 
-Start the local proxy with `IMAGE_GENERATOR_ENABLED=true` to test the image editor. The app caches `GET /v1/flags` in memory and checks it each minute on a focused screen. Missing, failed or expired flags hide both the stock and coin controls. Rebuild the native client after installing the picker and gallery packages. Public rollout remains blocked on the licensing and device checks in the [community plan](../specs/tickets/community-recaps-and-image-generator.md).
+Start the local proxy with `IMAGE_GENERATOR_ENABLED=true` to test the image editor. The app caches `GET /v1/flags` in memory and checks it each minute on a focused screen. Missing, failed or expired flags hide both the stock and coin controls. Rebuild the native client after installing the picker and gallery packages. Public rollout remains blocked on licensing and device checks.
 
 Choose a stat on the detail screen. The stock editor matches its priced wrapper by mint for all-chain market cap and Solana 24h volume. Stock week move stays hidden because the wrapper sparkline has no timestamps to verify coverage. Board rank follows the board’s paired-volume sort. Volume vs usual compares paired volume over the last 24 hours to the mean of the preceding six daily windows. The coin editor uses the token’s cap, its pool’s 24h volume, and the coin’s 24h change minus the wrapper’s change in percentage points. Its week move needs 169 consecutive completed hourly closes. Older proxy caches with zero-filled gaps need to refresh before history-based stats return.
 
-The card exports a 1200 × 1000 PNG. The [system picker](https://docs.expo.dev/versions/v57.0.0/sdk/imagepicker/) selects a local photo. Keep copyrighted candidates, starting with Stonks, outside the bundle until cleared. Record each cleared asset and its source in `features/generator/templates.ts`. See [sharing checks](../docs/community-sharing.md) for the save and manual attachment flow.
+The card exports a 1200 × 1000 PNG. The [system picker](https://docs.expo.dev/versions/v57.0.0/sdk/imagepicker/) selects a local photo. Keep copyrighted candidates, starting with Stonks, outside the bundle until cleared. Record each cleared asset and its source in `features/generator/templates.ts`. Use the system share sheet for the save and manual attachment flow.
 
 ## Checks
 

@@ -1,7 +1,5 @@
 # Root ignores. Complements app/.gitignore and proxy/.gitignore.
-# NOTE: patterns here only affect untracked files. Already-tracked files
-# (e.g. older specs/evidence QA captures, .lavish/*.html) stay tracked
-# until removed with `git rm --cached` on the branch meant for submission.
+# NOTE: patterns here only affect untracked files.
 
 # --- Local environment & secrets (examples stay committable) ---
 .env
@@ -36,21 +34,19 @@ dist/
 
 # --- Working scratch that is not part of the product or the submission ---
 # Marketing renders/drafts (incl. ~571 MB of hackathon-video output) and
-# idea dumps live outside the repo; keep only curated assets under docs/.
+# idea dumps live outside the repo.
 marketing/
 ideas/
 .lavish/
-docs/user-research-*.md
-
-# Bulk device-QA captures stay local. The four screenshots the README
-# needs were copied to docs/hackathon/screenshots/; the rest is evidence
-# bulk (tens of MB per run) that should not bloat a submission clone.
-specs/evidence/release-apk-qa-2026-12-11/
-specs/evidence/release-apk-no-quick-crypto-qa-2026-12-12/
 
 # --- Removed from the index with `git rm --cached` for the hackathon
 # submission (files kept on disk, ignored here so they stay out of git status).
 # Add a path back deliberately with `git add -f <path>` if ever needed.
+# The four README screenshots live in screenshots/ (tracked).
+/research/
+/specs/
+/docs/
+/STATUS.md
 specs/evidence/
 .claude/
 .agents/
