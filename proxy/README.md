@@ -72,6 +72,8 @@ To point the app at it: `cd app && EXPO_PUBLIC_SNAPSHOT_BASE_URL=http://localhos
 | `SWAP_STATUS_PER_MINUTE` | `90` | Per-client limit on `GET /v1/swap/status` (the app polls it while a `/build` swap confirms). |
 | `SWAP_GLOBAL_PER_MINUTE` | `300` | Global ceiling, across all clients, on client-triggered upstream calls per minute: each Jupiter `/order`, `/build` and `/execute` call and each Solana RPC call (`simulate`, `send`, `status`, and the uncached part of `mint` decimals) counts once. Exceeding it returns `429` with `Retry-After` without reaching the upstream. Cached quote and mint-decimals responses do not count. |
 | `UNDERLYING_FEED` | `none` | `none`: `underlyingPrice: null`, `marketSession: 'unknown'`. `yahoo`: Yahoo chart price + Pyth Hermes keyless market hours. |
+| `OTA_DIR` | `data/ota` | Root of the published OTA tree: `manifests/<channel>/<runtimeVersion>/android/current.multipart` (pointer symlink → versioned pre-signed file) plus flat immutable `assets/<md5key>.<ext>`. Written only by `deploy/publish-ota.sh`; deploy rsync excludes `data/`, so deploys never wipe published updates. |
+| `OTA_ENABLED` | `true` | Serves `/ota/manifest` + `/ota/assets/*` (self-hosted Expo Updates, spec `specs/tickets/ota-updates.md`). `false` 404s both. |
 
 ### `UNDERLYING_FEED=yahoo` is for private testing only
 
@@ -359,3 +361,22 @@ alongside the review ID, state and UTC expiry. They omit device tokens.
   This clears the queue and the startup run can immediately send newly generated
   recaps to eligible users, including those whose drafts were rejected. To stop
   all sends and discard reviews, disable `PUSH_RECAPS_ENABLED` and restart.
+
+## OTA updates (Expo Updates, self-hosted)
+
+`GET /ota/manifest` serves the complete pre-signed multipart file the request headers
+name (`expo-channel-name` default `production`, `expo-runtime-version`,
+`expo-platform`); nothing published for that triple is a `204`, a directive refused to a
+JSON-only client is a `406`. `GET /ota/assets/<md5key>.<ext>` serves immutable,
+content-addressed assets. The server reads fresh from `OTA_DIR` per request, so a
+publish needs no restart.
+
+Publishing runs only from the operator machine (AWS KMS signs, the VPS holds no key):
+
+```
+deploy/publish-ota.sh "what changed"            # export, KMS-sign, upload, flip pointer
+deploy/publish-ota.sh --rollback-to <updateId>  # re-point at an earlier published update
+deploy/publish-ota.sh --rollback-to embedded    # signed rollBackToEmbedded directive
+```
+
+Design, decisions and the storage layout: `specs/tickets/ota-updates.md`.
