@@ -86,12 +86,17 @@ function defaultReceiptScheduler(log: Logger): ReceiptScheduler {
   }
 }
 
+/** Timer ticks drift and a run can start late behind another job: without slack, a run that starts a
+ * little earlier after the interval than the previous one did would find every token "not due" and
+ * skip a whole day. */
+export const DUE_SLACK_MS = 10 * 60_000
+
 function dueTokens(tokens: readonly StoredPushToken[], now: Date, intervalMs: number): StoredPushToken[] {
   return tokens.filter((record) => {
     if (!record.lastSentAt) return true
     const sentAt = Date.parse(record.lastSentAt)
     const cadence = record.watchlist?.length ? Math.max(intervalMs, 7 * 86_400_000) : intervalMs
-    return Number.isNaN(sentAt) || now.getTime() - sentAt >= cadence
+    return Number.isNaN(sentAt) || now.getTime() - sentAt >= cadence - DUE_SLACK_MS
   })
 }
 
