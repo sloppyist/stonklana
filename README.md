@@ -105,8 +105,8 @@ notifications, signed Seeker builds, and OTA updates) — was built **8–15 Dec
 - **10–11 Dec — Live deployment & Seeker push foundation:** Deployed the VPS
   proxy (Caddy/Cloudflare, per-plan CoinGecko budgets, hardened Jupiter relay),
   web app (`app.stonklana.com`), and landing page (`stonklana.com` +
-  `assetlinks.json`). Shipped the first signed arm64 Seeker APK (shrunk
-  56 MB → 35.5 MB, Phantom signing fixed on device) and added the phone-only
+  `assetlinks.json`). Shipped the first signed arm64 Seeker APK (Phantom
+  signing fixed on device) and added the phone-only
   opt-in push recap pipeline (Expo over FCM).
 - **12–13 Dec — Media track & watchlists:** Built coverage-checked weekly Solana
   recaps (private drafts + reviewed static archive), persistent watchlists tied
@@ -129,7 +129,7 @@ A CoinGecko key is optional (keyless works, slowly); a Jupiter key is
 optional (keyless swap quotes are rate-limited). No wallet is needed to browse.
 
 ```sh
-git clone https://github.com/sloppyist/stonklana.git   # private repo
+git clone https://github.com/sloppyist/stonklana.git
 cd stonklana
 
 # 1. Environment — placeholders only, no real keys:
