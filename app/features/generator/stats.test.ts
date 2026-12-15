@@ -51,6 +51,7 @@ describe('image stats', () => {
     detail.data.change24h = -6
     Object.assign(coin, { weekMove: -31, change24h: -31, volume24h: 0, source: 'dexscreener' })
     expect(imageStats(input).map((s) => s.value)).toEqual(['-31.00%', '-25.00 pp', '$0.00'])
+    expect(imageStats(input)[0].source).toBe('GeckoTerminal') // Week move is pool OHLCV, not CoinGecko
     expect(imageStats(input).at(-1)?.source).toBe('DexScreener')
     detail.data.priceWrapper = null
     expect(imageStats(input).some((s) => s.label.includes('gap'))).toBe(false)
@@ -73,6 +74,7 @@ describe('image stats', () => {
     const caption = 'W'.repeat(84)
     expect(captionLines(caption)).toHaveLength(4)
     expect(captionLines(caption).join('')).toBe(caption)
-    expect(templates.every((t) => t.licence === 'cleared' && t.source.length > 0)).toBe(true)
+    expect(templates.map((t) => t.name)).toEqual(['Are Ya Winning, Son?', 'Stonks', 'Two Buttons', 'Expanding Brain'])
+    expect(templates.every((t) => t.source.length > 0)).toBe(true)
   })
 })

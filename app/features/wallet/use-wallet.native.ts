@@ -49,6 +49,17 @@ export function useWallet(): UseWalletReturn {
     sendTransactions: wallet.sendTransactions,
     signIn: wallet.signIn,
     signMessages: wallet.signMessages,
+    signAndSendWire: async (bytes) => {
+      const transaction = getTransactionDecoder().decode(bytes)
+      if (
+        !wallet.account ||
+        transaction.signatures[wallet.account.address] !== null ||
+        Object.keys(transaction.signatures).length !== 1
+      )
+        throw new Error('Wallet changed')
+      // A disconnect after approval can lose the response. Do not retry.
+      return Uint8Array.from(await wallet.signAndSendTransactions(transaction, 0n))
+    },
     signTransaction: async (bytes) => {
       const transaction = getTransactionDecoder().decode(bytes)
       let signed: Transaction

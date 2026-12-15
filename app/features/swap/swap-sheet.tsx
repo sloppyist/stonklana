@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import { colors, mono, ui } from '@/constants/theme'
 import { ExternalLink } from '@/features/market/external-link'
@@ -67,10 +67,13 @@ function SwapBody({
   const outSymbol = swap.side === 'buy' ? target.symbol : payToken.symbol
   const inSymbol = swap.side === 'buy' ? payToken.symbol : target.symbol
 
-  useEffect(() => setConnectError(null), [wallet.account?.address])
-
   const footer = (
     <>
+      {state.phase === 'quoted' && state.notice && (
+        <Text accessibilityRole="alert" style={s.warn}>
+          {state.notice}
+        </Text>
+      )}
       {quote && swap.outDecimals !== null && !done && (
         <View style={ui.between} testID="footer-receive">
           <Text style={s.small}>You receive (est.)</Text>
@@ -93,7 +96,9 @@ function SwapBody({
           >
             Connect wallet
           </Action>
-          {connectError === 'failed' && <Text style={s.error}>Couldn't connect. Open your wallet app and retry.</Text>}
+          {connectError === 'failed' && (
+            <Text style={s.error}>Couldn&apos;t connect. Open your wallet app and retry.</Text>
+          )}
           {connectError === 'no-wallet' && (
             <View style={s.notice} accessibilityRole="alert">
               <Text style={s.noticeTitle}>No Solana wallet found in this browser</Text>
@@ -116,7 +121,13 @@ function SwapBody({
           label={
             state.phase === 'quoted' && quote
               ? `${swap.side === 'buy' ? 'Buy' : 'Sell'} ${target.symbol}`
-              : 'Enter an amount'
+              : state.phase === 'building'
+                ? 'Preparing swap…'
+                : state.phase === 'signing'
+                  ? 'Review in wallet'
+                  : state.phase === 'submitting'
+                    ? 'Submitting…'
+                    : 'Enter an amount'
           }
           onPress={() => void swap.confirm()}
         />
@@ -131,6 +142,7 @@ function SwapBody({
             disabled={swap.busy}
             hitSlop={8}
             onPress={() => {
+              setConnectError(null)
               wallet.disconnect().catch((e: unknown) => console.warn('[swap] wallet disconnect failed', e))
             }}
           >
@@ -166,18 +178,22 @@ function SwapBody({
       {swap.pending && !swap.busy && (
         <View style={s.notice}>
           <Text style={s.noticeText}>A previous swap is still unverified. Check your wallet before trading again.</Text>
-          <Link signature={swap.pending} />
-          <Action
-            onPress={() => {
-              setPendingNotice('Checking…')
-              void swap
-                .resolvePending()
-                .then(() => setPendingNotice('Still waiting for confirmation.'))
-                .catch(() => setPendingNotice('Status unavailable.'))
-            }}
-          >
-            Check status
-          </Action>
+          {!swap.awaitingWallet && (
+            <>
+              <Link signature={swap.pending} />
+              <Action
+                onPress={() => {
+                  setPendingNotice('Checking…')
+                  void swap
+                    .resolvePending()
+                    .then(() => setPendingNotice('Still waiting for confirmation.'))
+                    .catch(() => setPendingNotice('Status unavailable.'))
+                }}
+              >
+                Check status
+              </Action>
+            </>
+          )}
           <Action
             quiet
             onPress={() => void swap.resolvePending(true).catch(() => setPendingNotice('Could not clear this record.'))}
@@ -289,8 +305,8 @@ function SwapBody({
             </>
           )}
           <Text style={s.small} testID="network-costs">
-            Your wallet charges a small Solana network fee — plus a one-time token-account deposit if you don’t hold{' '}
-            {outSymbol} yet. Exact total shown before signing.
+            Your wallet shows the network fee before signing. A one-time token-account deposit may apply for each new
+            account, including USDC on a multi-hop route.
           </Text>
         </View>
       )}
@@ -315,8 +331,6 @@ function SwapBody({
           )}
         </View>
       )}
-
-      {state.phase === 'quoted' && state.notice && <Text style={s.warn}>{state.notice}</Text>}
 
       {state.phase === 'building' && <Progress text="Preparing your swap…" />}
       {state.phase === 'signing' && (

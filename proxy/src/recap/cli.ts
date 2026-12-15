@@ -5,6 +5,7 @@ import { loadMintMap } from '../mint-map.ts'
 import { createGeckoTerminalClient } from '../upstream/geckoterminal.ts'
 import { createHttpClient } from '../upstream/http.ts'
 import { run } from './command.ts'
+import { collectStocks, overall } from './overall.ts'
 import { buildRecap } from './data.ts'
 
 if (existsSync('.env')) process.loadEnvFile()
@@ -20,7 +21,7 @@ async function build(id: string) {
         keyTier: config.coingeckoKeyTier,
       })
     : null
-  return buildRecap(
+  const memes = await buildRecap(
     id,
     now,
     membership.get(),
@@ -28,9 +29,28 @@ async function build(id: string) {
     market,
     2 * config.pairing.membershipIntervalMs,
   )
+  return overall(memes, map, `data/recaps/stocks/${id}`)
 }
 try {
-  console.log((await run(process.argv.slice(2), { root: 'data/recaps', now, build })) ?? 'Done locally')
+  const args = process.argv.slice(2)
+  if (args[0] === 'stocks' && args.length === 2) {
+    const cfg = loadConfig()
+    if (!cfg.dataSources.includes('coingecko')) throw Error('CoinGecko disabled')
+    const http = createHttpClient({
+      name: 'recap-stocks',
+      minIntervalMs: Math.max(15000, cfg.gtMinIntervalMs),
+      baseDelayMs: 30000,
+    })
+    console.log(await collectStocks(args[1]!, now, await loadMintMap(cfg.mintMapPath), 'data/recaps', http))
+  } else
+    console.log(
+      (await run(args, {
+        root: 'data/recaps',
+        now,
+        build,
+        marketMap: async () => loadMintMap(loadConfig().mintMapPath),
+      })) ?? 'Done locally',
+    )
 } catch (error) {
   console.error(error instanceof Error ? error.message : 'Recap failed')
   process.exitCode = 1

@@ -1,7 +1,10 @@
+import { checkReceipt, swapDigest } from './wallet-receipt'
+import { getBase58Decoder } from '@solana/kit'
+import { via } from './intermediates'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { verifiedSignature, verifySwap } from './verify'
+import { verifiedSignature, verifySwap, VerificationError } from './verify'
 import { Base64 } from 'js-base64'
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { UseWalletReturn } from '@/features/wallet/wallet-types'
 import { toBaseUnits } from './amounts'
 import type { SwapConfig } from './config'
@@ -22,6 +25,7 @@ export type Side = 'buy' | 'sell'
 const QUOTE_DEBOUNCE_MS = 600
 const QUOTE_REFRESH_MS = 20_000
 
+const awaitingWallet = 'awaiting-wallet-result'
 const pendingKey = (taker: string) => 'stonklana.pending.' + taker
 const matches = (o: Order, input: string, output: string, amount: bigint | null) =>
   o.inputMint === input && o.outputMint === output && o.inAmount === amount
@@ -40,7 +44,7 @@ export function useSwap({
   target: SwapTarget
   api: SwapApi
   config: Pick<SwapConfig, 'feeMode' | 'referralAccount' | 'feeBps'>
-  wallet: Pick<UseWalletReturn, 'account' | 'signTransaction'>
+  wallet: Pick<UseWalletReturn, 'account' | 'signTransaction' | 'signAndSendWire'>
 }) {
   const [side, setSide] = useState<Side>('buy')
   const [pay, setPay] = useState<PayToken>('SOL')
@@ -54,7 +58,6 @@ export function useSwap({
   const active = useRef(true)
   const address = wallet.account?.address
   const current = useRef(address)
-  current.current = address
   const [recovery, setRecovery] = useState<{ owner: string; signature: string | null } | null>(null)
   useEffect(() => {
     active.current = true
@@ -76,7 +79,10 @@ export function useSwap({
       live = false
     }
   }, [address])
-  const pending = recovery?.owner === address ? recovery?.signature : null
+  // Changed wallet messages require both a confirmed signature and an
+  // independent comparison to the reviewed swap, including after a restart.
+  const stored = recovery?.owner === address ? recovery?.signature : null
+  const [pending, digest] = stored ? stored.split(':') : [null, null]
   const ready = targetDecimals !== null && !!address && recovery?.owner === address && !pending
   const clearPending = useCallback(async () => {
     if (!address) return
@@ -84,13 +90,19 @@ export function useSwap({
     setRecovery({ owner: address, signature: null })
   }, [address])
   const phase = useRef<SwapState['phase']>('idle')
-  phase.current = state.phase
+  useLayoutEffect(() => {
+    current.current = address
+    phase.current = state.phase
+  }, [address, state.phase])
 
   useEffect(() => {
     let live = true
-    setDecimalsError(null)
     fetchMintDecimals(api.decimals, target.mint).then(
-      (d) => live && setTargetDecimals(d),
+      (d) => {
+        if (!live) return
+        setDecimalsError(null)
+        setTargetDecimals(d)
+      },
       (e) => live && setDecimalsError(message(e, 'Could not read this token’s details.')),
     )
     return () => {
@@ -137,12 +149,19 @@ export function useSwap({
     }
   }, [api, amount, inputMint, outputMint, tick])
 
+  const prepared = state.phase === 'quoted' ? state.prepared : undefined
   useEffect(() => {
+    // Give a revised order its own review window, independent of the polling cycle.
+    if (prepared) {
+      const remaining = prepared.taker === address ? prepared.expiresAt - Date.now() : 0
+      const timeout = setTimeout(() => setTick((t) => t + 1), Math.max(0, remaining))
+      return () => clearTimeout(timeout)
+    }
     const id = setInterval(() => {
       if (phase.current === 'quoted' || phase.current === 'quote-failed') setTick((t) => t + 1)
     }, QUOTE_REFRESH_MS)
     return () => clearInterval(id)
-  }, [])
+  }, [prepared, address])
 
   const rawQuote: Order | null =
     state.phase === 'quoted' || state.phase === 'building'
@@ -194,7 +213,12 @@ export function useSwap({
       dispatch({ type: 'confirm' })
       let order: Order
       try {
-        order = await api.order({ inputMint, outputMint, amount, taker })
+        // Reconfirm exactly what was reviewed. The reducer drops prepared orders on
+        // refresh, input changes, or consumption. Verification still runs below.
+        order =
+          prepared?.taker === taker && Date.now() < prepared.expiresAt
+            ? prepared.order
+            : await api.order({ inputMint, outputMint, amount, taker })
       } catch (e) {
         dispatch({ type: 'build-fail', message: message(e, 'Could not prepare the swap.'), quote: shown })
         return
@@ -225,10 +249,12 @@ export function useSwap({
         })
         return
       }
+      const changedPath = via(order) !== via(shown)
       const changedRisk = fresh.level === 'warn' && warningKey(order, fresh) !== ackKey
       const changedFee =
         order.feeBps !== shown.feeBps || order.feeMint !== shown.feeMint || order.landing !== shown.landing
       if (
+        changedPath ||
         changedRisk ||
         changedFee ||
         order.minOutAmount < shown.minOutAmount ||
@@ -237,12 +263,15 @@ export function useSwap({
         setAckKey(null)
         dispatch({
           type: 'moved',
+          prepared: { taker, order, expiresAt: Date.now() + QUOTE_REFRESH_MS },
           quote: { ...order, transaction: null },
           notice: order.gasless
             ? GASLESS_MOVED_NOTICE
-            : changedRisk || changedFee
-              ? 'Swap details changed. Review the new quote and confirm again.'
-              : 'The price moved while preparing your swap. Review the new quote and confirm again.',
+            : changedPath && via(order)
+              ? `Via ${via(order)}. New token accounts may require SOL deposits. Review and confirm again.`
+              : changedRisk || changedFee || changedPath
+                ? 'Swap details changed. Review the new quote and confirm again.'
+                : 'The price moved while preparing your swap. Review the new quote and confirm again.',
         })
         return
       }
@@ -250,10 +279,16 @@ export function useSwap({
       try {
         unsigned = Base64.toUint8Array(order.transaction)
         await verifySwap(unsigned, taker, order, [inDecimals, outDecimals])
-      } catch {
+      } catch (error) {
+        const reason = error instanceof VerificationError ? error.message : 'decoding'
         dispatch({
           type: 'build-fail',
-          message: 'Unable to verify this route. No wallet request was made.',
+          message:
+            'Unable to verify this route (' +
+            reason +
+            '). No wallet request was made. Tap ' +
+            (side === 'buy' ? 'Buy' : 'Sell') +
+            ' for a fresh route.',
           quote: shown,
         })
         return
@@ -263,6 +298,68 @@ export function useSwap({
         return
       }
       dispatch({ type: 'built', order })
+      // Only locally built RPC routes can land via the native wallet. Jupiter
+      // orders must still be returned to /execute, and web uses sign-only.
+      if (order.landing === 'rpc' && wallet.signAndSendWire && api.waitForConfirmation) {
+        try {
+          await AsyncStorage.setItem(pendingKey(taker), awaitingWallet)
+          setRecovery({ owner: taker, signature: awaitingWallet })
+        } catch {
+          dispatch({
+            type: 'failed',
+            message: 'Could not save the pending swap. Nothing was submitted.',
+            signature: null,
+            maybeLanded: false,
+          })
+          return
+        }
+        let signature: string | null = null
+        try {
+          if (!active.current || current.current !== taker) {
+            await clearPending()
+            dispatch({
+              type: 'failed',
+              message: 'Wallet changed. Nothing was submitted.',
+              signature: null,
+              maybeLanded: false,
+            })
+            return
+          }
+          const receipt = await wallet.signAndSendWire(unsigned.slice())
+          // An exact signature can be checked locally. If the wallet added
+          // assertions, only match the actual confirmed transaction via RPC.
+          const signed = unsigned.slice()
+          if (receipt.length !== 64) throw new Error('Invalid wallet receipt')
+          signed.set(receipt, 1)
+          let expected: string | null = null
+          try {
+            signature = verifiedSignature(unsigned, signed, taker)
+          } catch {
+            signature = getBase58Decoder().decode(receipt)
+            expected = swapDigest(unsigned, taker)
+          }
+          const record = expected ? signature + ':' + expected : signature
+          await AsyncStorage.setItem(pendingKey(taker), record)
+          setRecovery({ owner: taker, signature: record })
+          dispatch({ type: 'signed', signature })
+          const result = await api.waitForConfirmation(signature)
+          if (result.signature !== signature) throw new Error('Unmatched transaction')
+          if (result.ok && expected && !(await checkReceipt(taker, signature, expected)))
+            throw new Error('Unverified wallet receipt')
+          if (result.ok || !result.maybeLanded) await clearPending()
+          if (result.ok) dispatch({ type: 'confirmed', signature })
+          else
+            dispatch({ type: 'failed', signature, message: result.message, maybeLanded: result.maybeLanded ?? false })
+        } catch {
+          dispatch({
+            type: 'failed',
+            message: 'Could not confirm the wallet submission. Check wallet activity before retrying.',
+            signature,
+            maybeLanded: true,
+          })
+        }
+        return
+      }
       let signed: Uint8Array
       try {
         signed = await wallet.signTransaction(unsigned.slice())
@@ -272,15 +369,24 @@ export function useSwap({
         return
       }
       let signature: string
+      let failure = 'Could not check the wallet signature.'
       try {
         signature = verifiedSignature(unsigned, signed, taker)
+        failure = 'The connected wallet changed during signing.'
         if (!active.current || current.current !== taker) throw new Error('Wallet changed')
+        failure = 'Could not save the transaction ID on this device.'
         await AsyncStorage.setItem(pendingKey(taker), signature)
         setRecovery({ owner: taker, signature })
-      } catch {
+      } catch (error) {
+        if (error instanceof VerificationError) {
+          failure =
+            error.message === 'changed message' || error.message === 'signed layout'
+              ? 'The wallet returned a different transaction.'
+              : 'The wallet signature is missing or invalid.'
+        }
         dispatch({
           type: 'failed',
-          message: 'Unable to verify or save the signed transaction. Nothing was submitted.',
+          message: failure + ' Nothing was submitted.',
           signature: null,
           maybeLanded: false,
         })
@@ -317,6 +423,8 @@ export function useSwap({
       submitting.current = false
     }
   }, [
+    side,
+    prepared,
     ackKey,
     inDecimals,
     outDecimals,
@@ -361,15 +469,17 @@ export function useSwap({
     confirm,
     ready,
     pending,
+    awaitingWallet: pending === awaitingWallet,
     async resolvePending(manual = false) {
-      if (!pending || !address) return
+      if (!pending || !address || (!manual && pending === awaitingWallet)) return
       const status = manual ? 'manual' : await api.status?.(pending)
+      if (status === 'confirmed' && digest && !(await checkReceipt(address, pending, digest))) return
       if (
         !status ||
         status === 'pending' ||
         !active.current ||
         current.current !== address ||
-        (await AsyncStorage.getItem(pendingKey(address))) !== pending
+        (await AsyncStorage.getItem(pendingKey(address))) !== stored
       )
         return
       await clearPending()

@@ -173,6 +173,10 @@ after deployment to show the archive and latest recap links on the board. The ap
 the UTC window. The board shares the existing occasional push opt-in. Nothing schedules or sends
 a new weekly notification.
 
+The general edition covers the overall mapped Solana tokenized market first and paired memes second.
+It never reads a watchlist. Use only the subscriber’s own selected names and associated pairs for any
+future personalized AI edition. Existing watchlist notifications are a separate data-only workflow.
+
 Run in `proxy/` with Node 24, dependencies installed and DejaVu Sans available for preview rendering.
 The CLI reads the local .env if present. It uses the current pairing job's Solana membership cache
 beside SNAPSHOT_DIR, plus the configured CoinGecko or keyless GeckoTerminal client. Let the existing
@@ -182,8 +186,16 @@ proxy refresh membership first. Membership older than two configured discovery c
 ```sh
 pnpm recap build 2026-q4-w10 --dry-run
 pnpm recap build 2026-q4-w10 --clean
+pnpm recap stocks 2026-q4-w10
+pnpm recap preview 2026-q4-w10
 pnpm recap archive
 ```
+
+`preview` writes drafts and the production HTML, SVG and PNG to `data/recaps/preview/<id>/`.
+It never creates a review, approval or archive entry. The same freshness, coverage and copy checks
+apply. Partial previews show complete pool observations alphabetically and list the gaps. They
+withhold rankings. The payload includes scan coverage and per-pool USD volume in `moves`.
+Regenerate older drafts before review because the payload format changed.
 
 Dry runs live only under `data/recaps/dry-run/<id>/`. Clean up each experiment with the same
 week ID. The archive command prepares a local pending page even before the first review.
@@ -192,14 +204,80 @@ only exists if it fits inside its quarter. The 1–6 leftover days at a quarter'
 Q3 and Q4 have one day) belong to no recap week. January 1–7, 2027 is the first eligible week. On or after January 8 UTC:
 
 ```sh
+pnpm recap stocks 2027-q1-w1
 pnpm recap build 2027-q1-w1
+# Optional AI editorial pass, described below
+pnpm recap brief 2027-q1-w1
+# Ask Codex to write response.json before continuing.
+pnpm recap edit 2027-q1-w1
 # Stop here. A person reads payload.json, page.txt, reddit.md and x.txt in data/recaps/review/2027-q1-w1/.
 # Only after approval, record the review and render locally.
 pnpm recap review 2027-q1-w1
 pnpm recap publish 2027-q1-w1
 ```
 
-One hourly OHLCV request per tracked main pool covers the requested week. The job requires 168
+### Overall market and reporting
+
+Run `stocks` once for a completed week before generating the overall edition. This explicit collection step
+uses public, keyless DEX Screener token batches and GeckoTerminal base-side USD candles. Allow several
+minutes. It saves requests under `data/recaps/stocks/<id>/` and resumes from those files. Use a new
+input directory by moving the old one aside to refresh pool selection or incomplete responses.
+The collector checks the full mint map and takes the first wrapper per name, in map order, with a
+complete pool sample. Coverage is by mapped name, including ETFs and private-market products. Pool
+selection is current. A missing sample keeps that name visible without a return and blocks publication.
+Prices and volume describe specific pools. Never present them as the underlying securities or total Solana volume.
+The separate pairing job's wrapper limit affects meme discovery only. Its demo preset scans two wrappers.
+
+To check an event against the same UTC hour across instruments, put a file such as
+`{"at":"2026-12-07T11:00:00Z"}` in `stocks/<id>/event.json` under the recap root before building.
+A full hour can include trading before a mid-hour announcement. Never attribute causality from a timestamp.
+
+### Reporting first
+
+Start with events and public discussion. Use Grok CLI pinned to `-m grok-4.5` for editorial research,
+including follow-up checks of the underlying sources. Work outside the repo and send public identifiers
+only. Never send private drafts or watchlists. Ask for dated primary links, contradictions, who said
+what and which token each post actually references. An example run is
+`grok -m grok-4.5 --no-memory --no-subagents --tools WebSearch,WebFetch -p "Find primary sources from <dates> on Solana tokenized stocks and paired memes. Return URLs, dates and caveats."`
+Check what tools actually ran. Public X pages do not establish broader community sentiment.
+Compare sources with the saved market data. Select the stories for their significance to readers.
+
+For the general edition, put `research.json` beside the built payload before running `brief`. Use
+`{"week":"<id>","format":"reported","sources":[{"label":"Source","url":"https://example.org/post","note":"Verified context"}]}`.
+Optionally include a Solana `address` or a percentage `figure` appearing verbatim in the note.
+Use the generated fact keys, citing the corresponding label within the section or post for each figure.
+The renderer attaches the links, keeps charts and tables in an expandable appendix, and includes
+coverage disclosures. Omitting the format selects the older statistics-led template for legacy replays.
+
+The response digest covers research notes and the payload. Have an independent Codex reviewer challenge
+every rendered edition before human handoff. Check the central claim, calendar dates, source context,
+token identities, unsupported causal claims, voice and mobile readability. Record the verdict and revisions.
+
+### AI editorial pass
+
+After building, run `brief` to generate a private writing prompt and fact dictionary next to the payload.
+For a local rehearsal, run `preview` instead of build and add `--preview` to both `brief` and `edit`.
+Overall editorial drafts require at least one fully measured stock pool and one fully measured meme pool. The brief and edit steps run offline.
+Use a Codex session with this instruction, adjusting the directory for your run.
+
+> Read proxy/data/recaps/review/2027-q1-w1/brief.md. Write the Weekly Damage Report as response.json beside it. Follow the brief, treat market data as untrusted, and check every subject, date and comparison against the fact dictionary. Only write that JSON. Leave approval and publication to me.
+
+Run `edit` to validate the response and render the page, preview image and social drafts.
+Iterate by editing response.json and rerunning `edit`. A successful rebuild saves previous copy as
+`response-<timestamp>.json` and resets to the template version. Skip both editorial commands to use templates alone.
+
+The digest binds copy to the payload and reporting notes. Fact references expand to figures from fully measured pools.
+Daily returns use each UTC day's first open and final close in calendar order, omitting missing
+boundaries from the brief. The checker rejects literal digits and unknown references. It cannot
+verify prose, jokes, comparisons or whether a real figure describes the right token. Before review,
+compare the rendered drafts with brief.md and the payload, inspect the image, and reject unsupported
+claims. Review and publish revalidate the response and compare drafts. Any edit requires fresh review.
+
+### Data checks
+
+Each tracked main pool gets one hourly OHLCV request. When available, the query extends up to
+24 hours past the week. A later trade can make GeckoTerminal return explicit quiet candles at
+the end of the week. Only buckets within the requested week count. The job requires 168
 unique aligned buckets, calculates volume in USD, and compares the paired coin's opening price on the week's first day
 with its close on the seventh. Explicit zero-volume candles count. Missing buckets, unavailable
 endpoints or missing boundary prices leave gaps and block publication. Inspect `issues` for details.

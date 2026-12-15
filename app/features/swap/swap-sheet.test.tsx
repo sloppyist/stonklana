@@ -1,5 +1,6 @@
+import { checkReceipt } from './wallet-receipt'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { verifySwap, verifiedSignature } from './verify'
+import { verifySwap, verifiedSignature, VerificationError } from './verify'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import metis from './fixtures/order-sol-bonk-metis.json'
@@ -19,7 +20,12 @@ const wallet = vi.hoisted(() => ({
   current: undefined as unknown,
 }))
 vi.mock('@/features/wallet/use-wallet', () => ({ useWallet: () => wallet.current }))
-vi.mock('./verify', () => ({ verifySwap: vi.fn(async () => {}), verifiedSignature: vi.fn(() => 'SigConfirmed1') }))
+vi.mock('./wallet-receipt', () => ({ checkReceipt: vi.fn(), swapDigest: () => 'digest' }))
+vi.mock('./verify', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./verify')>()),
+  verifySwap: vi.fn(async () => {}),
+  verifiedSignature: vi.fn(() => 'SigConfirmed1'),
+}))
 vi.mock('expo-web-browser', () => ({ openBrowserAsync: vi.fn() }))
 
 function makeWallet(connected: boolean) {
@@ -197,17 +203,126 @@ describe('swap flow with a connected wallet', () => {
     expect(screen.getByLabelText('View transaction on Solscan')).toBeTruthy()
   })
 
+  it.each(['confirmed', 'unknown', 'invalid receipt'])(
+    'native RPC swap %s sends exactly once via the wallet',
+    async (outcome) => {
+      const w = makeWallet(true)
+      const signAndSendWire = vi.fn(async () => {
+        expect(await AsyncStorage.getItem('stonklana.pending.' + TAKER)).toBeTruthy()
+        if (outcome === 'unknown') throw new Error('lost connection')
+        return new Uint8Array(outcome === 'invalid receipt' ? 0 : 64)
+      })
+      wallet.current = { ...w, signAndSendWire }
+      const api = makeApi()
+      const waitForConfirmation = vi.fn(async (signature: string) => ({ ok: true as const, signature }))
+      api.order.mockImplementation(async (req) => ({
+        ...orderWith({}, req.taker ? 'A'.repeat(144) : null),
+        landing: 'rpc' as const,
+      }))
+      await open({ ...api, waitForConfirmation })
+      await typeAmount()
+      await screen.findByLabelText('Swap quote')
+      await fireEvent.press(screen.getByRole('button', { name: 'Buy BONK' }))
+      if (outcome === 'confirmed') {
+        await screen.findByText('Swap confirmed')
+        expect(waitForConfirmation).toHaveBeenCalledWith('SigConfirmed1')
+        expect(await AsyncStorage.getItem('stonklana.pending.' + TAKER)).toBeNull()
+      } else {
+        await screen.findByText('Outcome unknown')
+        expect(screen.queryByText('Check status')).toBeNull()
+        expect(await AsyncStorage.getItem('stonklana.pending.' + TAKER)).toBeTruthy()
+        expect(waitForConfirmation).not.toHaveBeenCalled()
+      }
+      expect(signAndSendWire).toHaveBeenCalledOnce()
+      expect(api.execute).not.toHaveBeenCalled()
+      expect(w.signTransaction).not.toHaveBeenCalled()
+    },
+  )
+
+  it('requires a matching wallet receipt on recovery even when the network reports success', async () => {
+    const w = makeWallet(true)
+    const signAndSendWire = vi.fn(async () => new Uint8Array(64).fill(5))
+    wallet.current = { ...w, signAndSendWire }
+    const api = makeApi()
+    api.order.mockImplementation(async (req) => ({
+      ...orderWith({}, req.taker ? 'A'.repeat(144) : null),
+      landing: 'rpc' as const,
+    }))
+    const waitForConfirmation = vi.fn(async (signature: string) => ({ ok: true as const, signature }))
+    vi.mocked(verifiedSignature).mockImplementationOnce(() => {
+      throw new VerificationError('invalid signature')
+    })
+    vi.mocked(checkReceipt).mockResolvedValueOnce(false).mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+    const view = await render(
+      <SwapSheet target={target} onClose={() => {}} config={cfg} api={{ ...api, waitForConfirmation }} />,
+    )
+    await typeAmount()
+    await screen.findByLabelText('Swap quote')
+    await fireEvent.press(screen.getByRole('button', { name: 'Buy BONK' }))
+    await screen.findByText('Outcome unknown')
+    const key = 'stonklana.pending.' + TAKER
+    const id = waitForConfirmation.mock.calls[0]![0]
+    expect(await AsyncStorage.getItem(key)).toBe(id + ':digest')
+    await view.unmount()
+    const status = vi.fn(async () => 'confirmed' as const)
+    await open({ ...api, status })
+    await fireEvent.press(await screen.findByText('Check status'))
+    await screen.findByText('Still waiting for confirmation.')
+    expect(await AsyncStorage.getItem(key)).toBe(id + ':digest')
+    await fireEvent.press(screen.getByText('Check status'))
+    await screen.findByText('Swap confirmed')
+    expect(checkReceipt).toHaveBeenLastCalledWith(TAKER, id, 'digest')
+    expect(await AsyncStorage.getItem(key)).toBeNull()
+    expect(signAndSendWire).toHaveBeenCalledOnce()
+    expect(api.execute).not.toHaveBeenCalled()
+  })
+
+  it('reviews new intermediate account deposits before signing the same prepared order', async () => {
+    const w = makeWallet(true)
+    const api = makeApi()
+    await open(api)
+    await typeAmount()
+    await screen.findByLabelText('Swap quote')
+    const routePlan = [
+      { swapInfo: { outputMint: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN' } },
+      { swapInfo: { outputMint: target.mint } },
+    ]
+    api.order.mockResolvedValueOnce(orderWith({ routePlan }, 'AQID'))
+    await fireEvent.press(screen.getByRole('button', { name: 'Buy BONK' }))
+    await screen.findByText(/Via JUP.*SOL deposits/)
+    expect(w.signTransaction).not.toHaveBeenCalled()
+    await fireEvent.press(screen.getByRole('button', { name: 'Buy BONK' }))
+    await screen.findByText('Swap confirmed')
+    expect(w.signTransaction).toHaveBeenCalledOnce()
+    expect(api.order).toHaveBeenCalledTimes(2)
+  })
+
   it('does not submit when the signed message has changed', async () => {
     makeWallet(true)
     const api = makeApi()
     vi.mocked(verifiedSignature).mockImplementationOnce(() => {
-      throw new Error()
+      throw new VerificationError('changed message')
     })
     await open(api)
     await typeAmount()
     await screen.findByLabelText('Swap quote')
     await fireEvent.press(screen.getByRole('button', { name: 'Buy BONK' }))
-    await screen.findByText(/Unable to verify or save/)
+    await screen.findByText(/wallet returned a different transaction.*Nothing was submitted/)
+    expect(api.execute).not.toHaveBeenCalled()
+  })
+  it('distinguishes local storage failure and never submits without a saved signature', async () => {
+    makeWallet(true)
+    const api = makeApi()
+    await open(api)
+    await typeAmount()
+    await screen.findByLabelText('Swap quote')
+    const save = vi.spyOn(AsyncStorage, 'setItem').mockRejectedValueOnce(new Error('private'))
+    try {
+      await fireEvent.press(screen.getByRole('button', { name: 'Buy BONK' }))
+      await screen.findByText(/Could not save the transaction ID.*Nothing was submitted/)
+    } finally {
+      save.mockRestore()
+    }
     expect(api.execute).not.toHaveBeenCalled()
   })
   it('blocks signing when the transaction cannot be verified', async () => {
@@ -291,6 +406,51 @@ describe('swap flow with a connected wallet', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Buy BONK' }))
     await waitFor(() => expect(screen.getByText(/Nothing was sent/)).toBeTruthy(), TIMEOUT)
     expect(api.execute).not.toHaveBeenCalled()
+  })
+
+  it.each(['minimum', 'route'])('reconfirms a changed %s using the exact order once', async (change) => {
+    const w = makeWallet(true)
+    const api = makeApi()
+    const initial = orderWith({})
+    const updated = { ...initial, transaction: 'BAUG', requestId: 'revised' }
+    if (change === 'minimum') updated.minOutAmount -= 1n
+    else updated.landing = 'rpc'
+    api.order.mockResolvedValueOnce(initial).mockResolvedValueOnce(updated)
+    await open(api)
+    await typeAmount()
+    await screen.findByLabelText('Swap quote')
+    const press = () => fireEvent.press(screen.getByRole('button', { name: 'Buy BONK' }))
+    await press()
+    await screen.findByText(/review the new quote/i)
+    expect(w.signTransaction).not.toHaveBeenCalled()
+    await press()
+    await screen.findByText('Swap confirmed')
+    expect(api.order).toHaveBeenCalledTimes(2)
+    expect(w.signTransaction).toHaveBeenCalledExactlyOnceWith(new Uint8Array([4, 5, 6]))
+    expect(api.execute).toHaveBeenCalledWith(expect.objectContaining({ requestId: 'revised', via: updated.landing }))
+  })
+
+  it('rebuilds an expired revised order before signing', async () => {
+    makeWallet(true)
+    const api = makeApi()
+    const initial = orderWith({})
+    api.order
+      .mockResolvedValueOnce(initial)
+      .mockResolvedValueOnce({ ...initial, minOutAmount: initial.minOutAmount - 1n, transaction: 'BAUG' })
+    await open(api)
+    await typeAmount()
+    await screen.findByLabelText('Swap quote')
+    const press = () => fireEvent.press(screen.getByRole('button', { name: 'Buy BONK' }))
+    await press()
+    await screen.findByText(/review the new quote/i)
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 21000)
+    try {
+      await press()
+    } finally {
+      now.mockRestore()
+    }
+    await screen.findByText('Swap confirmed')
+    expect(api.order).toHaveBeenCalledTimes(3)
   })
 
   it('asks for a fresh confirm when the price moved against the user while preparing', async () => {

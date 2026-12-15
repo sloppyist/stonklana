@@ -24,7 +24,7 @@ patchedDependencies:
     hash: cf0432c2dca90a0ff9658c7c19e52561bba8059e7588eb56a15f7a5e0760c094
     path: patches/query-string.patch
   react-native-share@12.3.1:
-    hash: bdf88972b39b6adaf63083ef04f19168c18a5f7b797830ee01c0412592912c31
+    hash: 2a803288061bec155756c776950e06d50cdd777fd4e07af991f91bf8735a2d21
     path: patches/react-native-share@12.3.1.patch
 
 importers:
@@ -150,7 +150,7 @@ importers:
         version: 4.26.2(react-native@0.86.2(@babel/core@7.29.7)(@react-native/metro-config@0.86.2(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)
       react-native-share:
         specifier: 12.3.1
-        version: 12.3.1(patch_hash=bdf88972b39b6adaf63083ef04f19168c18a5f7b797830ee01c0412592912c31)
+        version: 12.3.1(patch_hash=2a803288061bec155756c776950e06d50cdd777fd4e07af991f91bf8735a2d21)
       react-native-svg:
         specifier: 15.15.4
         version: 15.15.4(react-native@0.86.2(@babel/core@7.29.7)(@react-native/metro-config@0.86.2(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)
@@ -11880,7 +11880,7 @@ snapshots:
       react-native: 0.86.2(@babel/core@7.29.7)(@react-native/metro-config@0.86.2(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3)
       warn-once: 0.1.1
 
-  react-native-share@12.3.1(patch_hash=bdf88972b39b6adaf63083ef04f19168c18a5f7b797830ee01c0412592912c31): {}
+  react-native-share@12.3.1(patch_hash=2a803288061bec155756c776950e06d50cdd777fd4e07af991f91bf8735a2d21): {}
 
   react-native-svg@15.15.4(react-native@0.86.2(@babel/core@7.29.7)(@react-native/metro-config@0.86.2(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3):
     dependencies:

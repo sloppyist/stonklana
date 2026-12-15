@@ -131,6 +131,12 @@ export function AppFrame({ children, onRefresh, refreshing = false, sources }: A
                 <Text style={[s.footerText, s.footerLinkText]}>CoinGecko</Text>
               </ExternalLink>
             )}
+            {used.coingecko && <Text style={s.footerText}> and </Text>}
+            {used.coingecko && (
+              <ExternalLink url={GECKOTERMINAL_URL} label="GeckoTerminal" style={s.footerLink}>
+                <Text style={[s.footerText, s.footerLinkText]}>GeckoTerminal</Text>
+              </ExternalLink>
+            )}
             {used.coingecko && used.dexscreener && <Text style={s.footerText}> and </Text>}
             {used.dexscreener && (
               <ExternalLink url={DEXSCREENER_ATTRIBUTION_URL} label="DEX Screener" style={s.footerLink}>

@@ -34,10 +34,15 @@ The wallet is only asked to sign single-signer v0 Jupiter RouteV2 exact-input me
 that pass the checks in `features/swap/verify.ts`. The proxy requests Metis routes.
 Sponsored transactions, other layouts, tips, unexpected instructions and unverifiable
 lookups are blocked. The app independently reads public mint and lookup accounts via
-Solana mainnet RPC on Android and PublicNode on web. The RPC provider sees the IP and public
+Solana mainnet RPC on Android with PublicNode as a fallback for network outages. Web uses PublicNode. The RPC provider sees the IP and public
 account queries. This check does not submit a transaction. An RPC outage prevents signing.
 
-The client records the first signature per wallet locally before submission. A pending
+For locally assembled RPC routes on Android, the client saves a pending marker before asking the wallet
+to sign and send. It checks the returned signature against the reviewed message and polls the network
+before reporting success. When a wallet appends assertion instructions, the client sends the public
+transaction ID to PublicNode and compares the signed on-chain swap with the reviewed instructions.
+This comparison is only for reconciling receipts and cannot authorize a submission. A lost wallet reply requires manual review. The client never resubmits.
+Web and Jupiter-managed orders save the verified signature locally before submission. A pending
 result can be checked again after reopening the sheet. Verify the outcome in the wallet
 before clearing an unresolved signature. Do not repeat a swap on the assumption that a timeout means failure.
 

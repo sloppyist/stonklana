@@ -69,7 +69,8 @@ export function imageStats({ detail, board, wrappers, coinSlug, now }: Input): S
     if (!coin) return []
     const name = `${coin.coin.symbol} / ${stock.symbol}`
     const source = supplier(detail, coin.source)
-    add(detail, name, 'Week move', coin.weekMove, change, '7d · hourly closes', 'CoinGecko')
+    // Week move comes from GeckoTerminal pool OHLCV (proxy pairing-history), not CoinGecko.
+    add(detail, name, 'Week move', coin.weekMove, change, '7d · hourly closes', 'GeckoTerminal')
     if (priceWrapper && coin.change24h !== null && detail.data.change24h !== null) {
       add(
         detail,
@@ -132,4 +133,20 @@ export function imageStats({ detail, board, wrappers, coinSlug, now }: Input): S
       )
   }
   return result
+}
+
+// Manual entries are user content. Future AI data search has no UI or requests yet.
+export function customStat(asset: string, value: string, context: string): Stat | undefined {
+  if (!value.trim()) return undefined
+  return {
+    asset,
+    label: 'Custom',
+    value: value.trim(),
+    window: context.trim() || 'User-entered stat',
+    source: 'CoinGecko',
+  }
+}
+
+export function credit(stat: Stat) {
+  return 'Powered by ' + stat.source + ' + UGC' + (stat.label === 'Custom' ? ' · User-entered stat' : '')
 }

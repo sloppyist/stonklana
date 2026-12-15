@@ -81,6 +81,7 @@ describe('wallet seam (native pass-through)', () => {
       signIn: mobileWallet.signIn,
       signMessages: mobileWallet.signMessages,
       signTransaction: expect.any(Function),
+      signAndSendWire: expect.any(Function),
     })
   })
 
@@ -100,7 +101,8 @@ describe('wallet seam (native pass-through)', () => {
     )
     const wire = new Uint8Array(getTransactionEncoder().encode(tx))
     const signTransaction = vi.fn(async (t: Transaction) => t)
-    kit.mobileWallet = { ...buildMobileWallet(), signTransaction }
+    const send = vi.fn(async () => new Uint8Array(64).fill(2))
+    kit.mobileWallet = { ...buildMobileWallet(), signTransaction, signAndSendTransactions: send }
     let seen: UseWalletReturn | undefined
     function Reader() {
       seen = useWallet()
@@ -111,6 +113,9 @@ describe('wallet seam (native pass-through)', () => {
     expect(signTransaction).toHaveBeenCalledOnce()
     expect(signTransaction.mock.calls[0]![0].messageBytes).toEqual(tx.messageBytes)
     expect(out).toEqual(wire)
+    expect(await seen!.signAndSendWire!(wire)).toEqual(new Uint8Array(64).fill(2))
+    expect(send).toHaveBeenCalledOnce()
+    expect(send).toHaveBeenCalledWith({ messageBytes: tx.messageBytes, signatures: tx.signatures }, 0n)
   })
 
   describe('when the wallet refuses to reauthorize the stored token (code -1)', () => {

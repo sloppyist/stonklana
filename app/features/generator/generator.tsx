@@ -19,8 +19,9 @@ import { useStonks, useTokenizedStocks } from '@/features/snapshot/hooks'
 import type { Envelope, StonkDetailPayload } from '@/features/snapshot/types'
 import { capturePng, ImageCard } from './image-card'
 import { ShareActions } from './share-actions'
-import { imageStats, type Stat } from './stats'
-import { captionLimit, templates } from './templates'
+import { MemeCard, memeSize } from './meme-card'
+import { imageStats, customStat, type Stat } from './stats'
+import { captionLimit, templates, type Template } from './templates'
 
 type Props = {
   detail: Envelope<StonkDetailPayload>
@@ -75,6 +76,8 @@ function StockEditor({ detail, now }: Pick<Props, 'detail'> & { now: number | nu
   )
 }
 
+// Future search entry point. No client, requests or suggestions are enabled.
+const SHOW_AI_DATA_SEARCH = false
 const NO_STAT = '\u0000none'
 
 function Editor({
@@ -91,10 +94,18 @@ function Editor({
   const svg = useRef<Svg>(null)
   const [selected, setSelected] = useState<string>()
   const [caption, setCaption] = useState('')
-  const [image, setImage] = useState<number | string>()
+  const [image, setImage] = useState<string>()
   const [loaded, setLoaded] = useState<number | string>()
   const [error, setError] = useState('')
-  const stat = stats.find((item) => item.label === selected)
+  const [template, setTemplate] = useState<Template>()
+  function choose(next?: Template, photo?: string) {
+    setTemplate(next)
+    setImage(photo)
+  }
+  const [value, setValue] = useState('')
+  const [context, setContext] = useState('')
+  const custom = selected === 'Custom'
+  const stat = custom ? customStat(asset, value, context) : stats.find((item) => item.label === selected)
   const plain = selected === NO_STAT
 
   async function pick() {
@@ -108,8 +119,8 @@ function Editor({
         URL.revokeObjectURL(asset.uri)
         if (!asset.base64 || !/^image\/(png|jpeg|webp)$/.test(asset.mimeType ?? ''))
           throw new Error('Unsupported format')
-        setImage(`data:${asset.mimeType};base64,${asset.base64}`)
-      } else setImage(asset.uri)
+        choose(undefined, `data:${asset.mimeType};base64,${asset.base64}`)
+      } else choose(undefined, asset.uri)
     } catch {
       setError('Couldn’t open that photo. Try a JPEG or PNG.')
     }
@@ -133,8 +144,8 @@ function Editor({
     <>
       <Text style={ui.label}>1 · Template</Text>
       <View style={s.options}>
-        {option('Stonklana', image === undefined, () => setImage(undefined))}
-        {templates.map((template) => option(template.name, image === template.image, () => setImage(template.image)))}
+        {option('Stonklana', !template && image === undefined, () => choose())}
+        {templates.map((item) => option(item.name, template === item, () => choose(item)))}
         {option('＋ Upload', typeof image === 'string', pick)}
       </View>
       {error ? (
@@ -145,9 +156,38 @@ function Editor({
       <Text style={s.note}>Use a photo you have rights to. It stays on this device until shared.</Text>
       <Text style={ui.label}>2 · Pick a stat</Text>
       <View style={s.options}>
+        {option('Custom', custom, () => setSelected('Custom'))}
+        {SHOW_AI_DATA_SEARCH && (
+          <Pressable accessibilityRole="button" disabled style={s.option}>
+            <Text style={s.note}>AI data search</Text>
+          </Pressable>
+        )}
         {stats.map((item) => option(item.label, item === stat, () => setSelected(item.label)))}
         {option('No stat', plain, () => setSelected(NO_STAT))}
       </View>
+      {custom && (
+        <>
+          <TextInput
+            accessibilityLabel="Custom stat"
+            style={s.input}
+            maxLength={40}
+            placeholder="Enter your own stat"
+            placeholderTextColor={colors.dim}
+            value={value}
+            onChangeText={setValue}
+          />
+          <TextInput
+            accessibilityLabel="Stat context"
+            style={s.input}
+            maxLength={44}
+            placeholder="Metric and dates (optional)"
+            placeholderTextColor={colors.dim}
+            value={context}
+            onChangeText={setContext}
+          />
+          <Text style={s.note}>Custom figures are user-generated. Check them before sharing.</Text>
+        </>
+      )}
       {loadingMore ? (
         <View accessibilityLiveRegion="polite" style={[ui.row, { gap: 10 }]}>
           <ActivityIndicator color={colors.lime} />
@@ -156,11 +196,10 @@ function Editor({
       ) : failed ? (
         <Text style={s.note}>Couldn’t load more figures. Reopen to retry, or make one without a stat.</Text>
       ) : !stats.length ? (
-        <Text style={s.note}>
-          No fresh figures for this asset. You can still make one without a stat.
-        </Text>
+        <Text style={s.note}>No fresh figures for this asset. You can still make one without a stat.</Text>
       ) : null}
       <Text style={ui.label}>3 · Your caption</Text>
+      {template && <Text style={s.note}>First line on top; new line for the punchline.</Text>}
       <TextInput
         accessibilityLabel="Your caption"
         style={s.input}
@@ -173,21 +212,67 @@ function Editor({
       />
       {(stat || plain) && (
         <>
-          <ImageCard
-            ref={svg}
-            stat={stat ?? null}
-            asset={asset}
-            caption={caption}
-            image={image}
-            onLoad={() => setLoaded(image)}
-          />
-          {stat && (
-            <ExternalLink label="Data provided by CoinGecko" url="https://www.coingecko.com/en/api" style={s.close}>
+          {template ? (
+            <MemeCard ref={svg} stat={stat ?? null} asset={asset} caption={caption} template={template} />
+          ) : (
+            <ImageCard
+              ref={svg}
+              stat={stat ?? null}
+              asset={asset}
+              caption={caption}
+              image={image}
+              onLoad={() => setLoaded(image)}
+            />
+          )}
+          {stat && stat.label !== 'Custom' && stat.source === 'CoinGecko' && (
+            <ExternalLink
+              label="Data provided by CoinGecko"
+              url="https://www.coingecko.com/en/api?utm_source=stonklana&utm_medium=referral"
+              style={s.close}
+            >
               <Text style={[s.note, { textDecorationLine: 'underline' }]}>Data provided by CoinGecko</Text>
             </ExternalLink>
           )}
+          {stat && stat.source === 'GeckoTerminal' && (
+            <ExternalLink
+              label="On-chain data provided by GeckoTerminal"
+              url="https://www.geckoterminal.com"
+              style={s.close}
+            >
+              <Text style={[s.note, { textDecorationLine: 'underline' }]}>On-chain data provided by GeckoTerminal</Text>
+            </ExternalLink>
+          )}
+          {stat && stat.source === 'DexScreener' && (
+            <ExternalLink
+              label="Data provided by DEX Screener"
+              url="https://dexscreener.com/?utm_source=stonklana&utm_medium=referral"
+              style={s.close}
+            >
+              <Text style={[s.note, { textDecorationLine: 'underline' }]}>Data provided by DEX Screener</Text>
+            </ExternalLink>
+          )}
+          {stat && stat.source === 'CoinGecko + DexScreener' && (
+            <View style={[ui.row, { gap: 4, flexWrap: 'wrap', justifyContent: 'center' }]}>
+              <Text style={s.note}>Data provided by </Text>
+              <ExternalLink
+                label="CoinGecko"
+                url="https://www.coingecko.com/en/api?utm_source=stonklana&utm_medium=referral"
+                style={s.close}
+              >
+                <Text style={[s.note, { textDecorationLine: 'underline' }]}>CoinGecko</Text>
+              </ExternalLink>
+              <Text style={s.note}> and </Text>
+              <ExternalLink
+                label="DEX Screener"
+                url="https://dexscreener.com/?utm_source=stonklana&utm_medium=referral"
+                style={s.close}
+              >
+                <Text style={[s.note, { textDecorationLine: 'underline' }]}>DEX Screener</Text>
+              </ExternalLink>
+            </View>
+          )}
           {image === undefined || image === loaded ? (
-            <ShareActions capture={() => capturePng(svg.current)} caption={caption} />
+            <ShareActions capture={() => capturePng(svg.current, template ? memeSize : undefined)} caption={caption} />
           ) : (
             <Text style={ui.body}>Loading image…</Text>
           )}

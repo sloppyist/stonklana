@@ -1,12 +1,11 @@
-// Add a bundled asset only after review. Keep pending candidates outside Metro's import graph.
-export type Template = {
-  name: string
-  source: string
-  licence: 'cleared'
-  image: number
-}
-
-export const templates: readonly Template[] = []
+// Vector art drawn in scenes.tsx. No downloaded meme images in the bundle.
+export const templates = [
+  { name: 'Are Ya Winning, Son?', source: 'site/index.html · inline illustration' },
+  { name: 'Stonks', source: 'Original vector · scenes.tsx' },
+  { name: 'Two Buttons', source: 'Original vector · scenes.tsx' },
+  { name: 'Expanding Brain', source: 'Original vector · scenes.tsx' },
+] as const
+export type Template = (typeof templates)[number]
 export const captionLimit = 84
 
 /** Up to four lines. Break near a word boundary only if the rest still fits. */

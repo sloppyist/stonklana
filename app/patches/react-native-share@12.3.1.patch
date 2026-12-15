@@ -89,3 +89,14 @@ index 78d7ff4c6ac2c71fa72587c9631ff6bd8735d014..26cd445ff2f202593bdc5a212f0f33e2
      @Override
      protected String getPackage() {
          return PACKAGE;
+diff --git a/src/codegenSpec/NativeRNShare.ts b/src/codegenSpec/NativeRNShare.ts
+--- a/src/codegenSpec/NativeRNShare.ts
++++ b/src/codegenSpec/NativeRNShare.ts
+@@ -6,6 +6,7 @@ export interface Spec extends TurboModule {
+     FACEBOOK?: string;
+     FACEBOOKSTORIES?: string;
+     TWITTER?: string;
++    REDDIT?: string;
+     GOOGLEPLUS?: string;
+     WHATSAPP?: string;
+     INSTAGRAM?: string;

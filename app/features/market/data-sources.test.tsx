@@ -35,26 +35,26 @@ function transportFor(build: (path: string) => unknown, sources?: DataSource[]):
 
 async function openAbout() {
   await waitFor(() => expect(screen.getByText(/^As of/)).toBeTruthy())
-  fireEvent.press(screen.getAllByLabelText('About this data').at(-1)!)
+  await fireEvent.press(screen.getAllByLabelText('About this data').at(-1)!)
   await screen.findByText('ABOUT THIS DATA')
 }
 
 describe('attribution follows the sources the snapshot reports', () => {
   it('names only CoinGecko and GeckoTerminal for an old snapshot without `sources`', async () => {
-    renderWithProviders(
+    await renderWithProviders(
       <SnapshotTransportProvider transport={transportFor(() => tokenizedStocksPayload(at))}>
         <StocksScreen />
       </SnapshotTransportProvider>,
     )
     await openAbout()
     expect(screen.getAllByLabelText('CoinGecko').length).toBeGreaterThan(0)
-    expect(screen.getByLabelText('GeckoTerminal')).toBeTruthy()
+    expect(screen.getAllByLabelText('GeckoTerminal')).toHaveLength(2) // footer and sheet
     expect(screen.queryByLabelText('DEX Screener')).toBeNull()
     expect(screen.queryByText(/DEX Screener/)).toBeNull()
   })
 
   it('names DEX Screener (and not CoinGecko) when only DexScreener supplied the data', async () => {
-    renderWithProviders(
+    await renderWithProviders(
       <SnapshotTransportProvider transport={transportFor(() => tokenizedStocksPayload(at), ['dexscreener'])}>
         <StocksScreen />
       </SnapshotTransportProvider>,
@@ -69,7 +69,7 @@ describe('attribution follows the sources the snapshot reports', () => {
   })
 
   it('names all three when both supplied data', async () => {
-    renderWithProviders(
+    await renderWithProviders(
       <SnapshotTransportProvider
         transport={transportFor(() => tokenizedStocksPayload(at), ['coingecko', 'dexscreener'])}
       >
@@ -89,7 +89,7 @@ describe('DEX Screener row links', () => {
     const payload = tokenizedStocksPayload(at)
     payload.tokens[0] = { ...payload.tokens[0], source: 'dexscreener', dexscreenerUrl: DS_URL }
     payload.tokens[1] = { ...payload.tokens[1], source: 'coingecko', dexscreenerUrl: DS_URL } // never shown: not DexScreener's
-    renderWithProviders(
+    await renderWithProviders(
       <SnapshotTransportProvider transport={transportFor(() => payload, ['coingecko', 'dexscreener'])}>
         <StocksScreen />
       </SnapshotTransportProvider>,
@@ -105,7 +105,7 @@ describe('DEX Screener row links', () => {
     payload.coins[0] = { ...payload.coins[0], source: 'dexscreener', dexscreenerUrl: DS_URL }
     payload.coins[1] = { ...payload.coins[1], source: 'mixed', dexscreenerUrl: 'javascript:alert(1)' }
     payload.coins[2] = { ...payload.coins[2], source: 'mixed', dexscreenerUrl: DS_URL }
-    renderWithProviders(
+    await renderWithProviders(
       <SnapshotTransportProvider transport={transportFor(() => payload, ['coingecko', 'dexscreener'])}>
         <StonkDetailScreen slug="spacex" />
       </SnapshotTransportProvider>,
@@ -118,7 +118,7 @@ describe('DEX Screener row links', () => {
 
 describe('social links', () => {
   it('links Stonklana on X and Reddit from the footer and the About sheet', async () => {
-    renderWithProviders(
+    await renderWithProviders(
       <SnapshotTransportProvider transport={transportFor(() => tokenizedStocksPayload(at))}>
         <StocksScreen />
       </SnapshotTransportProvider>,

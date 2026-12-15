@@ -58,12 +58,12 @@ describe('prototype framing is retired', () => {
   afterEach(cleanup)
 
   it.each(screens)('%s, its footer and its about sheet never call the data sample or not live', async (_n, ui) => {
-    renderWithProviders(<SnapshotTransportProvider transport={transport}>{ui}</SnapshotTransportProvider>)
+    await renderWithProviders(<SnapshotTransportProvider transport={transport}>{ui}</SnapshotTransportProvider>)
     // Loaded: the "as of" line only exists once a snapshot has arrived.
     await waitFor(() => expect(renderedStrings().some((t) => /as of/i.test(t))).toBe(true))
     expect(screen.getAllByText('CoinGecko').length).toBeGreaterThan(0)
     expect(screen.getByText(/Data provided by/)).toBeTruthy()
-    fireEvent.press(screen.getAllByLabelText('About this data').at(-1)!)
+    await fireEvent.press(screen.getAllByLabelText('About this data').at(-1)!)
     expect(await screen.findByText('ABOUT THIS DATA')).toBeTruthy()
     expect(await screen.findByText('A pairing implies neither ownership nor endorsement.')).toBeTruthy()
     expect(renderedStrings().filter((t) => PROTOTYPE_COPY.test(t))).toEqual([])

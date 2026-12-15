@@ -63,6 +63,7 @@ export type Order = {
   /** Fee amount in `feeMint` base units, when Jupiter reports it. */
   feeAmount: bigint | null
   router: string | null
+  routeLegs?: { input: string; output: string; pool: string }[]
   routeLabels: string[]
   inUsdValue: number | null
   /** Base64 unsigned transaction; `null` for a quote-only request. */
@@ -145,6 +146,14 @@ export function parseOrder(json: unknown): Order {
     feeMint: str(o.feeMint) ?? str(platformFee.feeMint),
     feeAmount: big(platformFee.amount),
     router: str(o.router),
+    routeLegs: route.map((leg) => {
+      const swapInfo = leg?.swapInfo
+      return {
+        input: str(swapInfo?.inputMint) ?? '',
+        output: str(swapInfo?.outputMint) ?? '',
+        pool: str(swapInfo?.ammKey) ?? '',
+      }
+    }),
     routeLabels: labels,
     inUsdValue: numOrNull(o.inUsdValue),
     transaction: str(o.transaction),
@@ -183,6 +192,7 @@ export function parseExecute(json: unknown): ExecuteResult {
 }
 
 export type SwapApi = {
+  waitForConfirmation?(signature: string): Promise<ExecuteResult>
   status?(signature: string): Promise<'confirmed' | 'failed' | 'pending'>
   order(request: OrderRequest, signal?: AbortSignal): Promise<Order>
   /** SPL / Token-2022 mint decimals, read server-side. */
@@ -301,6 +311,10 @@ async function landViaRpc(base: string, signedTransaction: string, wire: Wire): 
   }
   const signature = str(sent?.signature)
   if (!signature) throw new SwapApiError('The network did not confirm receiving the transaction.', sendRes.status)
+  return waitForConfirmation(base, signature, wire)
+}
+
+async function waitForConfirmation(base: string, signature: string, wire: Wire): Promise<ExecuteResult> {
   const deadline = wire.now() + LAND_TIMEOUT_MS
   while (wire.now() < deadline) {
     await wire.sleep(POLL_MS)
@@ -376,6 +390,7 @@ export function createSwapApi(
     return res.ok && out?.ok === true && typeof out.unitsConsumed === 'number' ? out.unitsConsumed : null
   }
   return {
+    waitForConfirmation: (signature) => waitForConfirmation(base, signature, wire),
     async status(signature) {
       const res = await fetchImpl(base + '/v1/swap/status?signature=' + encodeURIComponent(signature))
       const data = (await readJson(res)) as { status?: unknown } | null

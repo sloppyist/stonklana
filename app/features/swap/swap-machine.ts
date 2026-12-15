@@ -4,10 +4,11 @@ import type { Order } from './jupiter'
  * The swap flow as a pure state machine. The one rule that matters: nothing past `quoted` happens
  * without an explicit user press, and an ambiguous submit outcome is never retried automatically.
  */
+export type Prepared = { taker: string; expiresAt: number; order: Order }
 export type SwapState =
   | { phase: 'idle' }
   | { phase: 'quoting'; previous: Order | null; notice: string | null }
-  | { phase: 'quoted'; quote: Order; notice: string | null }
+  | { phase: 'quoted'; quote: Order; notice: string | null; prepared?: Prepared }
   | { phase: 'quote-failed'; message: string }
   | { phase: 'building'; quote: Order }
   | { phase: 'signing'; order: Order }
@@ -24,7 +25,7 @@ export type SwapEvent =
   /** Fresh order with a transaction came back and matches the quote closely enough to sign. */
   | { type: 'built'; order: Order }
   /** Fresh order is materially worse than what the user saw: show it again, require a new press. */
-  | { type: 'moved'; quote: Order; notice: string }
+  | { type: 'moved'; quote: Order; notice: string; prepared?: Prepared }
   | { type: 'build-fail'; message: string; quote: Order }
   | { type: 'signed'; signature: string | null }
   | { type: 'declined'; quote: Order }
@@ -95,7 +96,9 @@ export function swapReducer(state: SwapState, event: SwapEvent): SwapState {
     case 'built':
       return state.phase === 'building' ? { phase: 'signing', order: event.order } : state
     case 'moved':
-      return state.phase === 'building' ? { phase: 'quoted', quote: event.quote, notice: event.notice } : state
+      return state.phase === 'building'
+        ? { phase: 'quoted', quote: event.quote, notice: event.notice, prepared: event.prepared }
+        : state
     case 'build-fail':
       return state.phase === 'building' ? { phase: 'quoted', quote: event.quote, notice: event.message } : state
     case 'signed':

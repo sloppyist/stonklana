@@ -3,18 +3,18 @@ import { Platform, View } from 'react-native'
 import Svg, { Circle, Image, Path, Rect, Text } from 'react-native-svg'
 import { colors, mono } from '@/constants/theme'
 import { captionLines, valueSize } from './templates'
-import type { Stat } from './stats'
+import { credit, type Stat } from './stats'
 
 const size = { width: 1200, height: 1000 }
 
-export async function capturePng(svg: Svg | null) {
+export async function capturePng(svg: Svg | null, dimensions = size) {
   if (!svg) throw new Error('Preview unavailable')
   const png = await new Promise<string>((resolve, reject) => {
     const timeout = setTimeout(() => reject(new Error('Image export timed out')), 10000)
     svg.toDataURL((data) => {
       clearTimeout(timeout)
       resolve(data)
-    }, size)
+    }, dimensions)
   })
   if (Platform.OS === 'web') return `data:image/png;base64,${png}`
   const { File, Paths } = await import('expo-file-system')
@@ -89,7 +89,13 @@ export function ImageCard({ ref, stat, asset, caption, image, onLoad }: Props) {
         ))}
         <Path d="M62 825 H1138" stroke={colors.border} strokeWidth={3} />
         {stat && (
-          <Text fontFamily="sans-serif" x={62} y={892} fontSize={35} fill={colors.muted}>
+          <Text
+            fontFamily="sans-serif"
+            x={62}
+            y={892}
+            fontSize={Math.min(35, 1520 / stat.window.length)}
+            fill={colors.muted}
+          >
             {stat.window}
           </Text>
         )}
@@ -97,14 +103,16 @@ export function ImageCard({ ref, stat, asset, caption, image, onLoad }: Props) {
           stonklana
         </Text>
         {stat && (
-          <>
-            <Text fontFamily="sans-serif" x={250} y={953} fontSize={31} fill={colors.muted}>
-              {stat.source}
-            </Text>
-            <Text fontFamily="sans-serif" x={1138} y={953} textAnchor="end" fontSize={32} fill={colors.text}>
-              Powered by CoinGecko
-            </Text>
-          </>
+          <Text
+            fontFamily="sans-serif"
+            x={1138}
+            y={953}
+            textAnchor="end"
+            fontSize={Math.min(32, 1220 / credit(stat).length)}
+            fill={colors.text}
+          >
+            {credit(stat)}
+          </Text>
         )}
       </Svg>
     </View>
