@@ -8,6 +8,7 @@ weekly recap push notifications to your phone, with optional in-app swaps via Ju
 
 - Landing page: https://stonklana.com
 - Web app: https://app.stonklana.com
+- Android APK (Solana Seeker / arm64-v8a): [GitHub Release `v0.1.0`](https://github.com/sloppyist/stonklana/releases/tag/v0.1.0) ([direct APK download](https://github.com/sloppyist/stonklana/releases/download/v0.1.0/stonklana-share-release.apk))
 - Community: [@stonklana on X](https://x.com/stonklana) · [r/stonklana on Reddit](https://www.reddit.com/r/stonklana)
 - App deep-dive: [`app/README.md`](app/README.md) · Proxy deep-dive: [`proxy/README.md`](proxy/README.md) · Screenshots: [below](#screenshots)
 
@@ -199,8 +200,8 @@ cd proxy && pnpm typecheck && pnpm test
 ## Status & limitations (preview)
 
 - Deployed preview: landing page, web app and API are live; the Android app
-  is a signed release APK for testing, **not yet in any store** (dApp Store
-  submission pending).
+  is available as a signed release APK on [GitHub Releases (`v0.1.0`)](https://github.com/sloppyist/stonklana/releases/tag/v0.1.0),
+  **not yet in any store** (dApp Store submission pending).
 - No licensed underlying-equity feed yet: `UNDERLYING_FEED=none`, so
   premium/discount reads "Unavailable" rather than showing unlicensed data.
 - CoinGecko runs on the **Demo budget** for the preview — partial coverage,
@@ -217,5 +218,5 @@ cd proxy && pnpm typecheck && pnpm test
 ![Tokenized stocks on Solana](screenshots/03-tokenized-stocks.png)
 ![Jupiter swap quote for a tokenized stock](screenshots/04-swap-quote.png)
 
-_Release APK on a Solana Seeker, 2026-12-11. Numbers are from the CoinGecko
+_Release APK on a Solana Seeker, 2026-12-15. Numbers are from the CoinGecko
 Demo-budget preview, so coverage is partial and labelled as such in-app._
