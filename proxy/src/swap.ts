@@ -39,6 +39,8 @@ export type SwapConfig = {
   /** Quote-only `/build` needs some taker; this address is only ever used to price, never to sign. */
   quoteTaker: string
   statusPerMinute: number
+  /** Ceiling across all clients on client-triggered upstream calls (Jupiter + Solana RPC) per minute. */
+  globalPerMinute: number
 }
 
 const num = (env: NodeJS.ProcessEnv, key: string, fallback: number): number => {
@@ -72,6 +74,7 @@ export function loadSwapConfig(env: NodeJS.ProcessEnv = process.env): SwapConfig
     feeAccounts: parseFeeAccounts(env.SWAP_FEE_ACCOUNTS),
     quoteTaker: env.SWAP_QUOTE_TAKER?.trim() || 'E1UPn58B6iK4Aw6QWiRSVboTCchRoe9xVVaSnB43xKvj',
     statusPerMinute: num(env, 'SWAP_STATUS_PER_MINUTE', 90),
+    globalPerMinute: num(env, 'SWAP_GLOBAL_PER_MINUTE', 300),
   }
 }
 
@@ -174,6 +177,9 @@ export function parseTransactionBody(raw: string, field: 'transaction' | 'signed
   return { tx }
 }
 
+/** Cap on tracked fixed windows; beyond it, expired then oldest-started windows are evicted. */
+const MAX_RATE_LIMIT_WINDOWS = 10_000
+
 /** Fixed-window counter per key; small and good enough for a single process. */
 export class RateLimiter {
   private windows = new Map<string, { start: number; count: number }>()
@@ -182,12 +188,29 @@ export class RateLimiter {
     private readonly windowMs = 60_000,
     private readonly now: () => number = Date.now,
   ) {}
+  /**
+   * Drop expired windows first; if still over the cap, drop the oldest-started ones.
+   * Entries stay in start order (a reset deletes before re-inserting), so the first
+   * entry is the oldest-started. Live counters are never cleared wholesale.
+   */
+  private evict(t: number): void {
+    for (const [key, w] of this.windows) {
+      if (this.windows.size <= MAX_RATE_LIMIT_WINDOWS) break
+      if (t - w.start >= this.windowMs) this.windows.delete(key)
+    }
+    while (this.windows.size > MAX_RATE_LIMIT_WINDOWS) {
+      const oldest = this.windows.keys().next().value
+      if (oldest === undefined) break
+      this.windows.delete(oldest)
+    }
+  }
   /** Seconds to wait when over the limit, else 0. */
   hit(key: string): number {
     const t = this.now()
     const w = this.windows.get(key)
     if (!w || t - w.start >= this.windowMs) {
-      if (this.windows.size > 10_000) this.windows.clear()
+      if (this.windows.size > MAX_RATE_LIMIT_WINDOWS) this.evict(t)
+      this.windows.delete(key)
       this.windows.set(key, { start: t, count: 1 })
       return 0
     }
@@ -219,8 +242,13 @@ export function createSwapHandler(
   const orderLimit = new RateLimiter(cfg.orderPerMinute, 60_000, now)
   const executeLimit = new RateLimiter(cfg.executePerMinute, 60_000, now)
   const statusLimit = new RateLimiter(cfg.statusPerMinute, 60_000, now)
+  const globalLimit = new RateLimiter(cfg.globalPerMinute, 60_000, now)
   const cache = new Map<string, { at: number; result: SwapResult }>()
   const decimalsCache = new Map<string, number>()
+  /** Our own global-limit 429s from `upstream()`, so `/route` does not mistake one for a failed `/build` (which falls back to `/order`). */
+  const globalLimited = new WeakSet<SwapResult>()
+  const tooManyUpstream = (wait: number): SwapResult =>
+    fail(429, 'too many requests', { 'retry-after': String(wait) })
 
   const clientKey = (req: IncomingMessage): string => {
     if (cfg.trustForwardedFor) {
@@ -233,6 +261,12 @@ export function createSwapHandler(
   }
 
   async function upstream(method: 'GET' | 'POST', path: string, search: string, body?: string): Promise<SwapResult> {
+    const wait = globalLimit.hit('global')
+    if (wait) {
+      const limited = tooManyUpstream(wait)
+      globalLimited.add(limited)
+      return limited
+    }
     const headers: Record<string, string> = { accept: 'application/json' }
     if (body !== undefined) headers['content-type'] = 'application/json'
     if (cfg.apiKey) headers['x-api-key'] = cfg.apiKey
@@ -262,7 +296,12 @@ export function createSwapHandler(
     }
   }
 
-  async function rpc(method: string, params: unknown[]): Promise<{ result?: unknown; error?: { code?: number; message?: string } } | null> {
+  async function rpc(
+    method: string,
+    params: unknown[],
+  ): Promise<{ result?: unknown; error?: { code?: number; message?: string } } | { globalWait: number } | null> {
+    const wait = globalLimit.hit('global')
+    if (wait) return { globalWait: wait }
     try {
       const res = await doFetch(cfg.rpcUrl, {
         method: 'POST',
@@ -299,6 +338,7 @@ export function createSwapHandler(
     let buildBody: unknown = null
     if ('feeBps' in plan) {
       const b = await upstream('GET', '/build', `?${buildQueryFor(params, taker ?? cfg.quoteTaker, plan).toString()}`)
+      if (globalLimited.has(b)) return b
       if (b.status === 200) buildBody = JSON.parse(b.body)
       else log.warn('swap.build_failed', { status: b.status })
     }
@@ -358,6 +398,7 @@ export function createSwapHandler(
           parsed.tx,
           { encoding: 'base64', sigVerify: false, replaceRecentBlockhash: true, commitment: 'processed' },
         ])
+        if (res && 'globalWait' in res) return tooManyUpstream(res.globalWait)
         const value = (res?.result as { value?: { err?: unknown; unitsConsumed?: unknown } } | undefined)?.value
         if (!value) return fail(502, 'could not simulate')
         const units = typeof value.unitsConsumed === 'number' ? value.unitsConsumed : null
@@ -374,6 +415,7 @@ export function createSwapHandler(
         if (!isJupiterSwapTransaction(parsed.tx)) return fail(400, NOT_A_SWAP)
         // Preflight on: a transaction that would fail is refused before it can cost the user a fee.
         const res = await rpc('sendTransaction', [parsed.tx, { encoding: 'base64', skipPreflight: false, preflightCommitment: 'confirmed' }])
+        if (res && 'globalWait' in res) return tooManyUpstream(res.globalWait)
         if (res === null) return fail(502, 'could not reach the network')
         if (typeof res.result === 'string' && SIGNATURE.test(res.result)) {
           return { status: 200, body: JSON.stringify({ signature: res.result }), headers: { 'cache-control': 'no-store' } }
@@ -389,6 +431,7 @@ export function createSwapHandler(
         const signature = url.searchParams.get('signature')
         if (!signature || !SIGNATURE.test(signature)) return fail(400, 'signature must be a base58 signature')
         const res = await rpc('getSignatureStatuses', [[signature], { searchTransactionHistory: false }])
+        if (res && 'globalWait' in res) return tooManyUpstream(res.globalWait)
         const entry = (res?.result as { value?: ({ err?: unknown; confirmationStatus?: string } | null)[] } | undefined)?.value
         if (!entry) return fail(502, 'could not read transaction status')
         const st = entry[0]
@@ -409,6 +452,8 @@ export function createSwapHandler(
         if (known !== undefined) return ok(known)
         const wait = orderLimit.hit(clientKey(req))
         if (wait) return fail(429, 'too many requests', { 'retry-after': String(wait) })
+        const globalWait = globalLimit.hit('global')
+        if (globalWait) return tooManyUpstream(globalWait)
         try {
           const res = await doFetch(cfg.rpcUrl, {
             method: 'POST',

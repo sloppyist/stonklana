@@ -40,6 +40,12 @@ describe('swap order params', () => {
     expect(String(buildOrderParams(q(`inputMint=${SOL}&outputMint=${USDC}&amount=1`), { ...cfg, referralAccount: null }))).not.toContain('referral')
     expect(() => loadSwapConfig({ SWAP_REFERRAL_ACCOUNT: 'not-an-address' })).toThrow(/SWAP_REFERRAL_ACCOUNT/)
   })
+  it('parses and validates SWAP_GLOBAL_PER_MINUTE, defaulting to 300', () => {
+    expect(loadSwapConfig({}).globalPerMinute).toBe(300)
+    expect(loadSwapConfig({ SWAP_GLOBAL_PER_MINUTE: '7' }).globalPerMinute).toBe(7)
+    expect(() => loadSwapConfig({ SWAP_GLOBAL_PER_MINUTE: 'abc' })).toThrow(/SWAP_GLOBAL_PER_MINUTE/)
+    expect(() => loadSwapConfig({ SWAP_GLOBAL_PER_MINUTE: '-1' })).toThrow(/SWAP_GLOBAL_PER_MINUTE/)
+  })
   it('validates the execute body', () => {
     expect(parseExecuteBody(JSON.stringify({ signedTransaction: 'AQAB', requestId: REQ_ID }))).toMatch(/base64/)
     expect(parseExecuteBody(JSON.stringify({ signedTransaction: 'A'.repeat(100), requestId: 'x' }))).toMatch(/UUID/)
@@ -53,6 +59,34 @@ describe('swap order params', () => {
     expect(rl.hit('b')).toBe(0)
     t = 1500
     expect(rl.hit('a')).toBe(0)
+  })
+  it('rate limiter keeps a live counter at the limit when a new key triggers eviction over the cap', () => {
+    const rl = new RateLimiter(2, 60_000, () => 0)
+    for (let i = 0; i < 10_000; i++) rl.hit(`fill-${i}`)
+    expect(rl.hit('active')).toBe(0)
+    expect(rl.hit('active')).toBe(0) // at the limit, window live
+    expect(rl.hit('trigger')).toBe(0) // 10,001st key: over the cap, evicts fill-0 only
+    expect(rl.hit('active')).toBe(60) // counter survived: 3rd hit over limit 2
+  })
+  it('rate limiter evicts only the single oldest window at the cap, not all of them', () => {
+    const rl = new RateLimiter(1, 60_000, () => 0)
+    for (let i = 0; i < 10_000; i++) rl.hit(`fill-${i}`)
+    expect(rl.hit('newest')).toBe(0)
+    expect(rl.hit('trigger')).toBe(0) // over the cap → fill-0 evicted
+    expect(rl.hit('newest')).toBe(60) // survived
+    expect(rl.hit('fill-1')).toBe(60) // second-oldest survived too
+    expect(rl.hit('fill-0')).toBe(0) // only the oldest was dropped
+  })
+  it('rate limiter evicts expired windows before live ones', () => {
+    let t = 0
+    const rl = new RateLimiter(1, 10_000, () => t)
+    for (let i = 0; i < 10_000; i++) rl.hit(`fill-${i}`)
+    t = 5_000
+    expect(rl.hit('mid')).toBe(0) // 10,001st key, not over the cap yet
+    t = 10_000 // fill-* expired; 'mid' has 5s left
+    expect(rl.hit('mid')).toBe(5)
+    expect(rl.hit('trigger')).toBe(0) // over the cap → expired fill-0 goes, not 'mid'
+    expect(rl.hit('mid')).toBe(5) // same window
   })
 })
 
@@ -76,6 +110,7 @@ describe('swap passthrough over HTTP', () => {
       const a = await fetch(s.base + path)
       const b = await fetch(s.base + path)
       expect(a.status).toBe(200)
+      expect(a.headers.get('access-control-allow-origin')).toBe('*')
       expect(await b.text()).not.toContain('secret-key')
       expect(seen).toHaveLength(1) // second call served from the short quote cache
       expect(seen[0]?.key).toBe('secret-key')
@@ -90,6 +125,8 @@ describe('swap passthrough over HTTP', () => {
       expect(seen.at(-1)?.url).toBe('https://api.jup.ag/swap/v2/execute')
       expect((await fetch(s.base + '/v1/swap/execute')).status).toBe(405)
       const pre = await fetch(s.base + '/v1/swap/execute', { method: 'OPTIONS' })
+      expect(pre.status).toBe(204)
+      expect(pre.headers.get('access-control-allow-origin')).toBe('*')
       expect(pre.headers.get('access-control-allow-methods')).toContain('POST')
     } finally {
       await s.close()
@@ -108,6 +145,107 @@ describe('swap passthrough over HTTP', () => {
       expect(statuses).toEqual([200, 200, 200, 429])
       // A different real client has its own window.
       expect((await from('1.1.1.1, 198.51.100.9')).status).toBe(200)
+    } finally {
+      await s.close()
+    }
+  })
+
+  it('caps client-triggered upstream calls globally across distinct clients', async () => {
+    let calls = 0
+    const upstream = (async () => {
+      calls += 1
+      return new Response(JSON.stringify({ requestId: REQ_ID, outAmount: '1' }))
+    }) as unknown as typeof fetch
+    const s = await start(upstream, { ...cfg, trustForwardedFor: true, orderCacheMs: 0, orderPerMinute: 100, globalPerMinute: 3 })
+    const path = `/v1/swap/order?inputMint=${SOL}&outputMint=${USDC}&amount=100`
+    const from = (ip: string) => fetch(s.base + path, { headers: { 'x-forwarded-for': ip } })
+    try {
+      expect((await from('203.0.113.1')).status).toBe(200)
+      expect((await from('203.0.113.2')).status).toBe(200)
+      expect((await from('203.0.113.3')).status).toBe(200)
+      const blocked = await from('203.0.113.4')
+      expect(blocked.status).toBe(429)
+      expect(blocked.headers.get('retry-after')).toMatch(/^[1-9][0-9]*$/)
+      expect(await blocked.json()).toEqual({ error: 'too many requests' })
+      expect(calls).toBe(3) // the blocked request never reached Jupiter
+    } finally {
+      await s.close()
+    }
+  })
+
+  it('keeps per-client limits independent of each other', async () => {
+    const upstream = (async () => new Response(JSON.stringify({ requestId: REQ_ID, outAmount: '1' }))) as unknown as typeof fetch
+    const s = await start(upstream, { ...cfg, trustForwardedFor: true, orderCacheMs: 0 })
+    const path = `/v1/swap/order?inputMint=${SOL}&outputMint=${USDC}&amount=100`
+    const from = (ip: string) => fetch(s.base + path, { headers: { 'x-forwarded-for': ip } })
+    try {
+      for (let i = 0; i < 3; i++) expect((await from('203.0.113.7')).status).toBe(200)
+      expect((await from('203.0.113.7')).status).toBe(429) // per-client limit (3) for this client
+      expect((await from('198.51.100.9')).status).toBe(200) // a different client has its own window
+    } finally {
+      await s.close()
+    }
+  })
+
+  it('does not charge the global budget for cached order responses', async () => {
+    let calls = 0
+    const upstream = (async () => {
+      calls += 1
+      return new Response(JSON.stringify({ requestId: REQ_ID, outAmount: '1' }))
+    }) as unknown as typeof fetch
+    const s = await start(upstream, { ...cfg, orderPerMinute: 100, globalPerMinute: 2 })
+    const path = (amount: number) => `/v1/swap/order?inputMint=${SOL}&outputMint=${USDC}&amount=${amount}`
+    try {
+      expect((await fetch(s.base + path(100))).status).toBe(200)
+      expect((await fetch(s.base + path(100))).status).toBe(200) // served from the quote cache
+      expect(calls).toBe(1)
+      // Would be 429 if the cached response above had consumed the second global slot.
+      expect((await fetch(s.base + path(101))).status).toBe(200)
+      const blocked = await fetch(s.base + path(102))
+      expect(blocked.status).toBe(429)
+      expect(blocked.headers.get('retry-after')).toMatch(/^[1-9][0-9]*$/)
+      expect(calls).toBe(2)
+    } finally {
+      await s.close()
+    }
+  })
+
+  it('does not charge the global budget for cached mint decimals, but blocks an uncached mint over the cap', async () => {
+    let calls = 0
+    const upstream = (async () => {
+      calls += 1
+      return new Response(JSON.stringify({ result: { value: { data: { parsed: { type: 'mint', info: { decimals: 5 } } } } } }))
+    }) as unknown as typeof fetch
+    const s = await start(upstream, { ...cfg, orderPerMinute: 100, globalPerMinute: 1 })
+    try {
+      expect(await (await fetch(`${s.base}/v1/swap/mint?mint=${USDC}`)).json()).toEqual({ mint: USDC, decimals: 5 })
+      // Would be 429 if the cached decimals above had consumed/charged the global budget again.
+      expect((await fetch(`${s.base}/v1/swap/mint?mint=${USDC}`)).status).toBe(200)
+      expect(calls).toBe(1)
+      const blocked = await fetch(`${s.base}/v1/swap/mint?mint=${SOL}`)
+      expect(blocked.status).toBe(429)
+      expect(blocked.headers.get('retry-after')).toMatch(/^[1-9][0-9]*$/)
+      expect(calls).toBe(1) // the blocked mint never reached the RPC
+    } finally {
+      await s.close()
+    }
+  })
+
+  it('caps Solana RPC calls (status) under the same global budget', async () => {
+    let calls = 0
+    const upstream = (async () => {
+      calls += 1
+      return new Response(JSON.stringify({ result: { value: [{ err: null, confirmationStatus: 'confirmed' }] } }))
+    }) as unknown as typeof fetch
+    const s = await start(upstream, { ...cfg, statusPerMinute: 100, globalPerMinute: 1 })
+    const url = `${s.base}/v1/swap/status?signature=${'5'.repeat(88)}`
+    try {
+      expect(await (await fetch(url)).json()).toEqual({ status: 'confirmed', err: null })
+      const blocked = await fetch(url)
+      expect(blocked.status).toBe(429)
+      expect(blocked.headers.get('retry-after')).toMatch(/^[1-9][0-9]*$/)
+      expect(await blocked.json()).toEqual({ error: 'too many requests' })
+      expect(calls).toBe(1) // the blocked poll never reached the RPC
     } finally {
       await s.close()
     }

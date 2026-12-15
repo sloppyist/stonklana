@@ -251,6 +251,58 @@ describe('HTTP server', () => {
     }
   })
 
+  it('keeps CORS on flags and on preflight for non-push routes', async () => {
+    const s = await start()
+    try {
+      const flags = await fetch(`${s.base}/v1/flags`)
+      expect(flags.status).toBe(200)
+      expect(flags.headers.get('access-control-allow-origin')).toBe('*')
+      expect(flags.headers.get('access-control-allow-methods')).toContain('GET')
+      const preflight = await fetch(`${s.base}/v1/flags`, { method: 'OPTIONS' })
+      expect(preflight.status).toBe(204)
+      expect(preflight.headers.get('access-control-allow-origin')).toBe('*')
+      expect(preflight.headers.get('access-control-allow-methods')).toContain('GET')
+    } finally {
+      await s.close()
+    }
+  })
+
+  it('push paths carry no CORS when push is absent, and a failing push handler still sends no CORS', async () => {
+    const s = await start()
+    try {
+      const method = await fetch(`${s.base}/v1/push/subscribe`, { method: 'POST', body: '{}' })
+      expect(method.status).toBe(405)
+      expect(method.headers.get('access-control-allow-origin')).toBeNull()
+      const missing = await fetch(`${s.base}/v1/push/subscribe`)
+      expect(missing.status).toBe(404)
+      expect(missing.headers.get('access-control-allow-origin')).toBeNull()
+      const preflight = await fetch(`${s.base}/v1/push/subscribe`, { method: 'OPTIONS' })
+      expect(preflight.status).toBe(204)
+      expect(preflight.headers.get('access-control-allow-origin')).toBeNull()
+    } finally {
+      await s.close()
+    }
+
+    const { deps, publisher } = await buildDeps()
+    const failing = createApp({
+      publisher,
+      map: deps.map,
+      push: {
+        handle: async () => {
+          throw new Error('boom')
+        },
+      },
+    })
+    await new Promise<void>((resolve) => failing.listen(0, '127.0.0.1', resolve))
+    try {
+      const res = await fetch(`http://127.0.0.1:${(failing.address() as AddressInfo).port}/v1/push/subscribe`, { method: 'POST', body: '{}' })
+      expect(res.status).toBe(500)
+      expect(res.headers.get('access-control-allow-origin')).toBeNull()
+    } finally {
+      await new Promise<void>((resolve) => failing.close(() => resolve()))
+    }
+  })
+
   it('serves the published bytes with CORS, and the app parser accepts them', async () => {
     const s = await start()
     try {
