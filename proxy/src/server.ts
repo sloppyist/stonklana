@@ -28,22 +28,42 @@ const CORS = {
   'access-control-max-age': '600',
 }
 
+/** Push registration is Android-only: browsers get no CORS grant on these paths. */
+const isPushPath = (path: string) => path === '/v1/push' || path.startsWith('/v1/push/')
+
+const normalizePath = (pathname: string) => pathname.replace(/\/+$/, '') || '/'
+
+const withoutCors = (headers: Record<string, string>) =>
+  Object.fromEntries(Object.entries(headers).filter(([name]) => !/^access-control-/i.test(name)))
+
 const SLUG = /^[a-z0-9][a-z0-9-]*$/
 
-function send(res: ServerResponse, status: number, body: Buffer | string, extra: Record<string, string> = {}) {
+function send(
+  res: ServerResponse,
+  status: number,
+  body: Buffer | string,
+  extra: Record<string, string> = {},
+  opts: { cors?: boolean } = {},
+) {
   const payload = typeof body === 'string' ? Buffer.from(body) : body
+  const cors = opts.cors !== false
   res.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'content-length': String(payload.length),
     'x-content-type-options': 'nosniff',
-    ...CORS,
-    ...extra,
+    ...(cors ? CORS : {}),
+    ...(cors ? extra : withoutCors(extra)),
   })
   res.end(payload)
 }
 
-const sendError = (res: ServerResponse, status: number, message: string, extra?: Record<string, string>) =>
-  send(res, status, JSON.stringify({ error: message }), extra)
+const sendError = (
+  res: ServerResponse,
+  status: number,
+  message: string,
+  extra?: Record<string, string>,
+  opts?: { cors?: boolean },
+) => send(res, status, JSON.stringify({ error: message }), extra, opts)
 
 /**
  * Read-only HTTP surface. It serves the published files as-is (the exact bytes, so a reader of a
@@ -66,20 +86,23 @@ export function createApp(deps: ServerDeps): Server {
 
   async function handle(req: IncomingMessage, res: ServerResponse) {
     const url = new URL(req.url ?? '/', 'http://localhost')
+    const path = normalizePath(url.pathname)
     if (req.method === 'OPTIONS') {
-      res.writeHead(204, CORS)
+      // Push paths get no CORS grant, so a browser preflight fails; non-browser clients send none.
+      if (isPushPath(path)) res.writeHead(204)
+      else res.writeHead(204, CORS)
       return res.end()
     }
-    const path = url.pathname.replace(/\/+$/, '') || '/'
     if (deps.swap && path.startsWith('/v1/swap/')) {
       const result = await deps.swap.handle(req, path, url)
       return send(res, result.status, result.body, result.headers)
     }
     if (deps.push && path.startsWith('/v1/push/')) {
       const result = await deps.push.handle(req, path)
-      return send(res, result.status, result.body, result.headers)
+      return send(res, result.status, result.body, result.headers, { cors: false })
     }
-    if (req.method !== 'GET' && req.method !== 'HEAD') return sendError(res, 405, 'method not allowed', { allow: 'GET, OPTIONS' })
+    if (req.method !== 'GET' && req.method !== 'HEAD')
+      return sendError(res, 405, 'method not allowed', { allow: 'GET, OPTIONS' }, isPushPath(path) ? { cors: false } : undefined)
 
     if (path === '/v1/flags') {
       return send(res, 200, JSON.stringify(deps.flags ?? defaultFlags), { 'cache-control': 'no-store' })
@@ -95,14 +118,21 @@ export function createApp(deps: ServerDeps): Server {
       if (!SLUG.test(slug) || !slugs.has(slug)) return sendError(res, 404, 'unsupported stock')
       return serveSnapshot(res, `stonks/${slug}`)
     }
-    return sendError(res, 404, 'not found')
+    return sendError(res, 404, 'not found', undefined, isPushPath(path) ? { cors: false } : undefined)
   }
 
   return createServer((req, res) => {
     handle(req, res).catch((error: unknown) => {
       log.error('http.error', { path: req.url, error: error instanceof Error ? error.message : String(error) })
-      if (!res.headersSent) sendError(res, 500, 'internal error')
-      else res.end()
+      if (!res.headersSent) {
+        let path = '/'
+        try {
+          path = normalizePath(new URL(req.url ?? '/', 'http://localhost').pathname)
+        } catch {
+          // Keep '/' so the 500 below still goes out with the usual headers.
+        }
+        sendError(res, 500, 'internal error', undefined, isPushPath(path) ? { cors: false } : undefined)
+      } else res.end()
     })
   })
 }

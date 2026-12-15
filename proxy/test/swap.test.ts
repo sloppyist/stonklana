@@ -110,6 +110,7 @@ describe('swap passthrough over HTTP', () => {
       const a = await fetch(s.base + path)
       const b = await fetch(s.base + path)
       expect(a.status).toBe(200)
+      expect(a.headers.get('access-control-allow-origin')).toBe('*')
       expect(await b.text()).not.toContain('secret-key')
       expect(seen).toHaveLength(1) // second call served from the short quote cache
       expect(seen[0]?.key).toBe('secret-key')
@@ -124,6 +125,8 @@ describe('swap passthrough over HTTP', () => {
       expect(seen.at(-1)?.url).toBe('https://api.jup.ag/swap/v2/execute')
       expect((await fetch(s.base + '/v1/swap/execute')).status).toBe(405)
       const pre = await fetch(s.base + '/v1/swap/execute', { method: 'OPTIONS' })
+      expect(pre.status).toBe(204)
+      expect(pre.headers.get('access-control-allow-origin')).toBe('*')
       expect(pre.headers.get('access-control-allow-methods')).toContain('POST')
     } finally {
       await s.close()

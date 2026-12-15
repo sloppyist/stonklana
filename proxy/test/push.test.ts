@@ -146,6 +146,8 @@ describe('push subscribe and unsubscribe HTTP endpoints', () => {
   const post = (base: string, path: string, body: unknown) =>
     fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body && typeof body === "object" && !Array.isArray(body) ? { credential: "a".repeat(64), ...body } : body) })
 
+  const corsHeaders = (res: Response) => [...res.headers.entries()].filter(([name]) => name.startsWith('access-control-'))
+
   it('stores a valid token on subscribe and deletes it on unsubscribe', async () => {
     const s = await start()
     try {
@@ -235,6 +237,52 @@ describe('push subscribe and unsubscribe HTTP endpoints', () => {
       await limited.upsert(TOKEN_B)
       expect(limited.get(TOKEN_A)).toBeNull()
     } finally { await s.close(); await off.close() }
+  })
+
+  it('carries no CORS headers on push success, errors, or preflight', async () => {
+    const s = await start()
+    const off = await start(20, false)
+    try {
+      const ok = await post(s.base, '/v1/push/subscribe', { token: TOKEN_A })
+      expect(ok.status).toBe(200)
+      expect(ok.headers.get('access-control-allow-origin')).toBeNull()
+      expect(corsHeaders(ok)).toEqual([])
+
+      const forbidden = await post(s.base, '/v1/push/subscribe', { token: TOKEN_A, credential: 'b'.repeat(64) })
+      expect(forbidden.status).toBe(403)
+      expect(corsHeaders(forbidden)).toEqual([])
+
+      const invalid = await post(s.base, '/v1/push/subscribe', { token: 'native-fcm-token' })
+      expect(invalid.status).toBe(400)
+      expect(corsHeaders(invalid)).toEqual([])
+
+      const unsubscribed = await post(s.base, '/v1/push/unsubscribe', { token: TOKEN_A })
+      expect(unsubscribed.status).toBe(200)
+      expect(corsHeaders(unsubscribed)).toEqual([])
+
+      const method = await fetch(`${s.base}/v1/push/subscribe`, { method: 'GET' })
+      expect(method.status).toBe(405)
+      expect(corsHeaders(method)).toEqual([])
+
+      const unknown = await post(s.base, '/v1/push/nope', { token: TOKEN_A })
+      expect(unknown.status).toBe(404)
+      expect(corsHeaders(unknown)).toEqual([])
+
+      const disabled = await post(off.base, '/v1/push/subscribe', { token: TOKEN_A })
+      expect(disabled.status).toBe(503)
+      expect(corsHeaders(disabled)).toEqual([])
+
+      for (const path of ['/v1/push/subscribe', '/v1/push/unsubscribe']) {
+        const preflight = await fetch(s.base + path, { method: 'OPTIONS' })
+        expect(preflight.status).toBe(204)
+        expect(preflight.headers.get('access-control-allow-origin')).toBeNull()
+        expect(preflight.headers.get('access-control-allow-methods')).toBeNull()
+        expect(corsHeaders(preflight)).toEqual([])
+      }
+    } finally {
+      await s.close()
+      await off.close()
+    }
   })
 
   it('rate-limits registration writes per client', async () => {
