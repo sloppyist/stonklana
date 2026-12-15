@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { writeFile, stat } from 'node:fs/promises'
 import type { AddressInfo } from 'node:net'
 import { describe, expect, it, vi } from 'vitest'
@@ -80,7 +81,10 @@ describe('push token store', () => {
     expect(store.get(TOKEN_A)?.token).toBe(TOKEN_A)
     await expect(stat(path)).rejects.toMatchObject({ code: 'ENOENT' })
     await expect(store.upsert(TOKEN_A, [], 'new-owner')).rejects.toMatchObject({ status: 403 })
-    await store.remove(TOKEN_A)
+    await expect(store.remove(TOKEN_A)).rejects.toMatchObject({ status: 403 })
+    expect(store.get(TOKEN_A)?.token).toBe(TOKEN_A)
+    // Pruning (e.g. DeviceNotRegistered) deletes without going through authorize().
+    await store.removeMany([TOKEN_A])
     await writeFile(path, raw)
     const again = new PushTokenStore(path, () => NOW)
     await again.load()
@@ -91,9 +95,9 @@ describe('push token store', () => {
     const dir = await tempDir()
     let t = Date.parse('2026-10-22T06:00:00.000Z')
     const store = new PushTokenStore(`${dir}/push-tokens.json`, () => new Date(t))
-    await store.upsert(TOKEN_A)
+    await store.upsert(TOKEN_A, [], 'owner-hash')
     t += 5_000
-    await store.upsert(TOKEN_A)
+    await store.upsert(TOKEN_A, [], 'owner-hash')
     const record = store.get(TOKEN_A)!
     expect(record.createdAt).toBe('2026-10-22T06:00:00.000Z')
     expect(record.updatedAt).toBe('2026-10-22T06:00:05.000Z')
@@ -104,8 +108,24 @@ describe('push token store', () => {
     const reloaded = new PushTokenStore(store.path, () => new Date(t))
     await reloaded.load()
     expect(reloaded.get(TOKEN_A)?.lastSentAt).toBe(new Date(t).toISOString())
-    expect(await reloaded.remove(TOKEN_A)).toBe(true)
+    expect(await reloaded.remove(TOKEN_A, 'owner-hash')).toBe(true)
     expect(reloaded.get(TOKEN_A)).toBeNull()
+  })
+
+  it('requires a matching credential to remove a registration and never deletes legacy rows', async () => {
+    const dir = await tempDir()
+    const store = new PushTokenStore(`${dir}/push-tokens.json`, () => NOW)
+    await store.upsert(TOKEN_A) // legacy registration: owner=NULL
+    await expect(store.remove(TOKEN_A)).rejects.toMatchObject({ status: 403 })
+    await expect(store.remove(TOKEN_A, 'some-owner-hash')).rejects.toMatchObject({ status: 403 })
+    expect(store.get(TOKEN_A)?.token).toBe(TOKEN_A)
+    await expect(store.upsert(TOKEN_A, [], 'some-owner-hash')).rejects.toMatchObject({ status: 403 })
+    await store.upsert(TOKEN_B, [], 'owner-hash')
+    await expect(store.remove(TOKEN_B)).rejects.toMatchObject({ status: 403 })
+    await expect(store.remove(TOKEN_B, 'wrong-owner-hash')).rejects.toMatchObject({ status: 403 })
+    expect(store.get(TOKEN_B)?.token).toBe(TOKEN_B)
+    expect(await store.remove(TOKEN_B, 'owner-hash')).toBe(true)
+    expect(store.get(TOKEN_B)).toBeNull()
   })
 })
 
@@ -134,6 +154,25 @@ describe('push subscribe and unsubscribe HTTP endpoints', () => {
       expect((await post(s.base, '/v1/push/unsubscribe', { token: TOKEN_A })).status).toBe(200)
       expect(s.store.get(TOKEN_A)).toBeNull()
       expect((await post(s.base, '/v1/push/unsubscribe', { token: TOKEN_A })).status).toBe(200)
+    } finally {
+      await s.close()
+    }
+  })
+
+  it('rejects anonymous unsubscribe of a legacy registration', async () => {
+    const s = await start()
+    try {
+      await s.store.upsert(TOKEN_A) // legacy registration: owner=NULL
+      const anonymous = await fetch(`${s.base}/v1/push/unsubscribe`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ token: TOKEN_A }),
+      })
+      expect(anonymous.status).toBe(403)
+      expect(s.store.get(TOKEN_A)).not.toBeNull()
+      // No credential can match a NULL owner, so a credentialed request is rejected too.
+      expect((await post(s.base, '/v1/push/unsubscribe', { token: TOKEN_A })).status).toBe(403)
+      expect(s.store.get(TOKEN_A)).not.toBeNull()
     } finally {
       await s.close()
     }
@@ -185,7 +224,7 @@ describe('push subscribe and unsubscribe HTTP endpoints', () => {
         expect((await post(s.base, '/v1/push/' + path, { token: TOKEN_A, credential: 'b'.repeat(64) })).status).toBe(403)
       }
       expect((await post(off.base, '/v1/push/subscribe', { token: TOKEN_A })).status).toBe(503)
-      await off.store.upsert(TOKEN_A)
+      await off.store.upsert(TOKEN_A, [], createHash('sha256').update('a'.repeat(64)).digest('hex'))
       expect((await post(off.base, '/v1/push/unsubscribe', { token: TOKEN_A })).status).toBe(200)
       expect(off.store.get(TOKEN_A)).toBeNull()
       let time = NOW.getTime()
@@ -312,7 +351,8 @@ describe('push recap sending', () => {
     const id = String(e.store.reviews()[0]!.id)
     expect(e.store.decideReview(id, action === 'reject' ? 'rejected' : 'approved')).toBe(true)
     if (action === 'unsubscribe') {
-      await e.store.remove(TOKEN_A)
+      // Simulate the registration being gone; legacy fixtures have no matching credential.
+      await e.store.removeMany([TOKEN_A])
       await e.store.upsert(TOKEN_A, ['stock/nvidia'])
     }
     if (action === 'edit') await e.store.upsert(TOKEN_A, ['stock/other'])

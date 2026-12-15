@@ -167,8 +167,10 @@ export class PushTokenStore {
   private authorize(token: string, owner: string | undefined, deleting: boolean) {
     const row = this.db.prepare('SELECT owner FROM registrations WHERE token=?').get(token)
     if (!row) return
-    // Old clients can opt out of legacy registrations, but cannot claim them.
-    if (row.owner === null && (deleting || owner === undefined)) return
+    // Legacy registrations (owner=NULL) have no credential that can match, so they
+    // cannot be claimed or deleted — only pruned. An anonymous upsert may still
+    // refresh a legacy row, but deletion always requires a matching credential.
+    if (row.owner === null && !deleting && owner === undefined) return
     if (owner !== row.owner) throw new RegistrationError(403, 'Registration belongs to another installation')
   }
 
