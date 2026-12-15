@@ -70,6 +70,7 @@ To point the app at it: `cd app && EXPO_PUBLIC_SNAPSHOT_BASE_URL=http://localhos
 | `SWAP_FEE_ACCOUNTS` | unset | Fee mode `match`: `MINT:TOKEN_ACCOUNT,...` token accounts (owned by the fee wallet) that collect our platform fee on `GET /v1/swap/route` when `/build` is used. The account's mint must be the swap's input or output mint. Unset = `/route` always answers with Jupiter's normal `/order` (we earn nothing, the user pays what jup.ag charges). Recommended: wSOL and USDC. |
 | `SWAP_QUOTE_TAKER` | built-in throwaway address | Taker used only to price `/build` for quote-only requests; never signs. |
 | `SWAP_STATUS_PER_MINUTE` | `90` | Per-client limit on `GET /v1/swap/status` (the app polls it while a `/build` swap confirms). |
+| `SWAP_GLOBAL_PER_MINUTE` | `300` | Global ceiling, across all clients, on client-triggered upstream calls per minute: each Jupiter `/order`, `/build` and `/execute` call and each Solana RPC call (`simulate`, `send`, `status`, and the uncached part of `mint` decimals) counts once. Exceeding it returns `429` with `Retry-After` without reaching the upstream. Cached quote and mint-decimals responses do not count. |
 | `UNDERLYING_FEED` | `none` | `none`: `underlyingPrice: null`, `marketSession: 'unknown'`. `yahoo`: Yahoo chart price + Pyth Hermes keyless market hours. |
 
 ### `UNDERLYING_FEED=yahoo` is for private testing only
