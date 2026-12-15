@@ -32,6 +32,7 @@ export function CommunityCard() {
       <Text accessibilityRole="header" style={ui.label}>
         Community
       </Text>
+      <Text style={ui.body}>Share your memes. Tell r/stonklana what fans did — and who it helped.</Text>
       {links.map(([label, url]) => (
         <ExternalLink key={url} label={label} url={url} style={{ minHeight: 48, justifyContent: 'center' }}>
           <Text style={{ color: colors.lime, fontWeight: '600' }}>{label} ↗</Text>

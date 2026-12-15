@@ -113,7 +113,7 @@ export function AppFrame({ children, onRefresh, refreshing = false, sources }: A
         <View style={[s.footer, compact && { alignItems: 'flex-start' }]}>
           <View style={[ui.row, { gap: 7 }]}>
             <SolanaMark />
-            <Text style={s.footerText}>On Solana. In your orbit.</Text>
+            <Text style={s.footerText}>Where the trenches meet stonks.</Text>
             <Text style={s.footerText}> · Follow </Text>
             {SOCIAL_LINKS.map((link, i) => (
               <View key={link.id} style={ui.row}>
@@ -154,7 +154,7 @@ export function AppFrame({ children, onRefresh, refreshing = false, sources }: A
         </SafeAreaView>
       )}
       {showInfo && (
-        <Sheet title="Stocks. Memes. One orbit." kicker="ABOUT THIS DATA" onClose={() => setShowInfo(false)}>
+        <Sheet title="Where the trenches meet stonks." kicker="ABOUT THIS DATA" onClose={() => setShowInfo(false)}>
           <View style={{ gap: 8 }}>
             {ABOUT_POINTS.map((point) => (
               <View key={point} style={[ui.row, { gap: 10, alignItems: 'flex-start' }]}>
@@ -166,11 +166,10 @@ export function AppFrame({ children, onRefresh, refreshing = false, sources }: A
           <PushRecapToggle />
           <Text style={[ui.label, { marginTop: 4 }]}>SOURCES AND FRESHNESS</Text>
           <Text style={ui.body}>
-            {marketDataSentence(used)} Prices and volumes refresh regularly, and which memecoins pair to which stock is
-            re-checked less often.
-            {' \u201cAs of\u201d'} shows the age of the oldest source reading behind a screen, not when your device last
-            loaded it, and a stale badge appears when a scheduled refresh has been missed. Data can be delayed,
-            incomplete or wrong. It is information, not financial advice.
+            {marketDataSentence(used)} Prices refresh regularly; pairings are re-checked less often.
+            {' \u201cAs of\u201d'} is the age of the oldest source reading here — not when your device loaded it. A
+            stale badge means a scheduled refresh was missed. Data can be delayed, incomplete or wrong. Information, not
+            financial advice.
           </Text>
           <Text style={ui.body}>{attributionSentence(used)}</Text>
           <View style={[ui.row, { gap: 10, flexWrap: 'wrap' }]}>
@@ -191,9 +190,9 @@ export function AppFrame({ children, onRefresh, refreshing = false, sources }: A
             )}
           </View>
           <Text style={[ui.label, { marginTop: 4 }]}>WHAT A PAIRING MEANS</Text>
-          <Text style={ui.body}>A liquidity pairing does not imply equity ownership or company endorsement.</Text>
+          <Text style={ui.body}>A pairing implies neither ownership nor endorsement.</Text>
           <Text style={ui.body}>{ownershipSentence(used)}</Text>
-          <Text style={ui.body}>Follow Stonklana for updates and to tell us what to build next.</Text>
+          <Text style={ui.body}>Follow @stonklana — tell us what to build next.</Text>
           <View style={[ui.row, { gap: 10, flexWrap: 'wrap' }]}>
             {SOCIAL_LINKS.map((link) => (
               <ExternalLink key={link.id} url={link.url} label={link.label} style={s.aboutLink}>
@@ -213,17 +212,17 @@ type Used = ReturnType<typeof usedSources>
 /** Which suppliers the About sheet names follows what the snapshot says was used. */
 /** The three views in one line each, ahead of the sources and caveats (UX audit U-12). */
 const ABOUT_POINTS = [
-  'Stonks ranks stocks by the memecoins trading against their tokens.',
-  'Each stock’s page lists the memecoins in its orbit, from their main liquidity pools.',
-  'Tokenized stocks shows the stocks themselves as tokens on Solana.',
+  'Discover stonks: see which stocks get the most memecoin action.',
+  'Each stock’s page lists its paired memecoins.',
+  'Tokenized stocks are stocks as tokens on Solana — not the shares themselves.',
 ]
 
 function marketDataSentence({ coingecko, dexscreener }: Used) {
   if (coingecko && dexscreener) {
-    return 'Market data is provided by CoinGecko and on-chain pool data by GeckoTerminal, with gaps filled and extra pairs added from DEX Screener.'
+    return 'Market data: CoinGecko. On-chain pool data: GeckoTerminal, with gaps filled from DEX Screener.'
   }
-  if (dexscreener) return 'Market and on-chain pool data is provided by DEX Screener.'
-  return 'Market data is provided by CoinGecko and on-chain pool data by GeckoTerminal.'
+  if (dexscreener) return 'Market and pool data: DEX Screener.'
+  return 'Market data: CoinGecko. On-chain pool data: GeckoTerminal.'
 }
 
 function attributionSentence({ coingecko, dexscreener }: Used) {
@@ -231,12 +230,12 @@ function attributionSentence({ coingecko, dexscreener }: Used) {
   const names: string[] = []
   if (coingecko) {
     parts.push(
-      'Powered by CoinGecko API. Market data provided by CoinGecko (coingecko.com/en/api). On-chain data provided by GeckoTerminal (geckoterminal.com).',
+      'Powered by CoinGecko API — market data from CoinGecko (coingecko.com/en/api); on-chain data from GeckoTerminal (geckoterminal.com).',
     )
     names.push('CoinGecko', 'GeckoTerminal')
   }
   if (dexscreener) {
-    parts.push('Pair and price data provided by DEX Screener (dexscreener.com).')
+    parts.push('Pair and price data from DEX Screener (dexscreener.com).')
     names.push('DEX Screener')
   }
   parts.push(`Stonklana is independent and is not affiliated with or endorsed by ${names.join(' or ')}.`)
@@ -245,12 +244,12 @@ function attributionSentence({ coingecko, dexscreener }: Used) {
 
 function ownershipSentence({ coingecko, dexscreener }: Used) {
   if (coingecko && dexscreener) {
-    return 'CoinGecko API and its data are the property of CoinGecko, and DEX Screener data is the property of DEX Screener. Use of this app is at your own risk, and neither has any liability for how this information is used.'
+    return 'CoinGecko API and its data are the property of CoinGecko, and DEX Screener data is the property of DEX Screener. Use at your own risk; neither is liable for its use.'
   }
   if (dexscreener) {
-    return 'DEX Screener data is the property of DEX Screener. Use of this app is at your own risk, and DEX Screener has no liability for how this information is used.'
+    return 'DEX Screener data is the property of DEX Screener. Use at your own risk; DEX Screener is not liable for its use.'
   }
-  return 'CoinGecko API and its data are the property of CoinGecko. Use of this app is at your own risk, and CoinGecko has no liability for how this information is used.'
+  return 'CoinGecko API and its data are the property of CoinGecko. Use at your own risk; CoinGecko is not liable for its use.'
 }
 
 const s = StyleSheet.create({

@@ -89,7 +89,7 @@ export function StocksScreen() {
       )}
       <View style={[ui.row, { gap: 8, marginBottom: 18 }]}>
         <SolanaMark />
-        <Text style={ui.label}>EQUITIES, REIMAGINED ON-CHAIN</Text>
+        <Text style={ui.label}>TOKENIZED STOCKS ON SOLANA</Text>
       </View>
       <View style={[ui.between, { gap: 20 }]}>
         <Text accessibilityRole="header" style={[s.headline, compact && { fontSize: 39, lineHeight: 44 }]}>
@@ -103,8 +103,7 @@ export function StocksScreen() {
         )}
       </View>
       <Text style={[ui.body, { marginTop: 14, maxWidth: 580, fontSize: 15 }]}>
-        Familiar companies. A different way to explore them.{compact ? '\n' : ' '}Discover their tokenized counterparts
-        in one place.
+        Follow tokenized stocks and the memecoins paired with them. Support the companies you love — tokenized.
       </Text>
       <View style={[s.stats, compact && { flexWrap: 'wrap', gap: 24, padding: 22 }]}>
         {(loading || payload?.totals.marketCap != null) && (
@@ -167,8 +166,7 @@ export function StocksScreen() {
             The stock collection
           </Text>
           <Text style={[ui.body, { fontSize: 11, marginTop: 4 }]}>
-            Tokenized stocks are tokens on Solana made to track a real stock&apos;s price, not the shares themselves.
-            These are token prices, not underlying share prices.
+            Tokens made to track a real stock&apos;s price — not the shares themselves. These are token prices.
             {hasDeviation && ' Premium / discount compares the Solana token price with the equity reference price.'}
           </Text>
         </View>
@@ -200,10 +198,7 @@ export function StocksScreen() {
       </View>
       <View style={s.table}>
         {payload && all.length === 0 ? (
-          <EmptyState
-            title="No tokenized stocks yet"
-            body="No tokenized stocks are listed in the current snapshot. This is not an error — check back soon."
-          />
+          <EmptyState title="No tokenized stocks yet" body="No tokenized stocks right now. Check back soon." />
         ) : (
           <>
             <View style={s.tableHeader}>
@@ -240,8 +235,8 @@ export function StocksScreen() {
       <View style={[ui.row, { gap: 8, marginTop: 17, alignItems: 'flex-start' }]}>
         <Icon name="external" size={14} />
         <Text style={{ color: colors.dim, fontSize: 11, lineHeight: 18, flex: 1 }}>
-          Rows with a CoinGecko page link out to it. Tokenized assets carry issuer-specific rights and risks; they are
-          not the underlying shares.{partial ? ' Totals cover only the tokens with data in this snapshot.' : ''}
+          Tokenized assets carry issuer-specific rights and risks — not the underlying shares.
+          {partial ? ' Totals cover only the tokens with data in this snapshot.' : ''}
         </Text>
       </View>
       {showSort && (

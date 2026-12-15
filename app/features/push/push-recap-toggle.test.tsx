@@ -55,7 +55,7 @@ describe('PushRecapToggle', () => {
     ;(notifications.getPermissionsAsync as ReturnType<typeof vi.fn>).mockResolvedValue(granted)
     ;(notifications.getExpoPushTokenAsync as ReturnType<typeof vi.fn>).mockResolvedValue({ data: TOKEN })
     await flip(true)
-    await waitFor(() => expect(screen.getByText(/Recaps are on/)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/Recaps on/)).toBeTruthy())
     vi.stubEnv('EXPO_PUBLIC_EAS_PROJECT_ID', '')
     await render(<PushRecapToggle baseUrl={BASE_URL} notifications={notifications} />)
     await waitFor(() => expect(screen.getByLabelText('Get stonk recaps')).toBeTruthy())
@@ -76,7 +76,7 @@ describe('PushRecapToggle', () => {
     const fetchMock = mockFetch()
     await render(<PushRecapToggle baseUrl={BASE_URL} notifications={notifications} />)
     await flip(true)
-    await waitFor(() => expect(screen.getByText(/Android did not allow notifications/)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/Notifications are off in Android/)).toBeTruthy())
     expect(notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1)
     expect(notifications.getExpoPushTokenAsync).not.toHaveBeenCalled()
     expect(fetchMock).not.toHaveBeenCalled()
@@ -90,7 +90,7 @@ describe('PushRecapToggle', () => {
     const fetchMock = mockFetch()
     await render(<PushRecapToggle baseUrl={BASE_URL} notifications={notifications} />)
     await flip(true)
-    await waitFor(() => expect(screen.getByText(/Recaps are on/)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/Recaps on/)).toBeTruthy())
     expect(notifications.setNotificationChannelAsync).toHaveBeenCalledWith(
       'stonk-recaps',
       expect.objectContaining({ name: 'Stonk recaps' }),
@@ -108,7 +108,7 @@ describe('PushRecapToggle', () => {
     })
 
     await flip(false)
-    await waitFor(() => expect(screen.getByText(/Recaps are off/)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/Recaps off/)).toBeTruthy())
     expect(String(fetchMock.mock.calls[1]?.[0])).toBe(`${BASE_URL}/v1/push/unsubscribe`)
     expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({ credential: 'a'.repeat(64), token: TOKEN })
     expect(JSON.parse((await AsyncStorage.getItem('stonklana.push-recaps.v1'))!)).toEqual({
@@ -129,10 +129,10 @@ describe('PushRecapToggle', () => {
     )
     const switches = () => screen.getAllByLabelText('Get stonk recaps')
     await fireEvent(switches()[0], 'onValueChange', true)
-    await waitFor(() => expect(screen.getByText(/Recaps are on/)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/Recaps on/)).toBeTruthy())
     await fireEvent(switches()[1], 'onValueChange', false)
     await waitFor(() => expect(requests.mock.calls[1]?.[0]).toBe(BASE_URL + '/v1/push/unsubscribe'))
-    expect(screen.queryByText(/Recaps are on/)).toBeNull()
+    expect(screen.queryByText(/Recaps on/)).toBeNull()
   })
 
   it('keeps the opt-in on when unregistering fails, so the user can retry', async () => {
@@ -146,6 +146,6 @@ describe('PushRecapToggle', () => {
       enabled: true,
       token: TOKEN,
     })
-    expect(screen.queryByText(/Recaps are off/)).toBeNull()
+    expect(screen.queryByText(/Recaps off/)).toBeNull()
   })
 })

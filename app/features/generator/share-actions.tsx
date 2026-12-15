@@ -133,7 +133,7 @@ export function ShareActions({ capture, caption }: Props) {
         setRetry({ url, caption })
       }
     } catch {
-      setNotice('Couldn’t save the image. Check your storage and try again.')
+      setNotice('Couldn’t save the image. Check storage and retry.')
     } finally {
       setBusy(false)
     }
@@ -168,8 +168,8 @@ export function ShareActions({ capture, caption }: Props) {
       <Text style={ui.body} accessibilityLiveRegion="polite">
         {notice ||
           (web
-            ? 'Post buttons save the image, copy your caption and open a draft. Attach the saved image there.'
-            : 'Open X or choose Reddit in the share sheet. Review the image and caption before posting.')}
+            ? 'Post saves the image, copies your caption, and opens a draft — attach the image there.'
+            : 'Review image and caption before posting.')}
       </Text>
       {retry?.caption === caption && (
         <ExternalLink label="Open composer" url={retry.url} style={styles.button}>

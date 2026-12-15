@@ -65,9 +65,7 @@ describe('prototype framing is retired', () => {
     expect(screen.getByText(/Data provided by/)).toBeTruthy()
     fireEvent.press(screen.getAllByLabelText('About this data').at(-1)!)
     expect(await screen.findByText('ABOUT THIS DATA')).toBeTruthy()
-    expect(
-      await screen.findByText('A liquidity pairing does not imply equity ownership or company endorsement.'),
-    ).toBeTruthy()
+    expect(await screen.findByText('A pairing implies neither ownership nor endorsement.')).toBeTruthy()
     expect(renderedStrings().filter((t) => PROTOTYPE_COPY.test(t))).toEqual([])
     expect(screen.queryAllByText(PROTOTYPE_COPY)).toEqual([])
     expect(screen.queryAllByLabelText(PROTOTYPE_COPY)).toEqual([])

@@ -44,7 +44,7 @@ export function Generator({ detail, coinSlug, onClose }: Props) {
             </Text>
           </View>
           <Text accessibilityRole="header" style={ui.title}>
-            Generate an image
+            Make a meme
           </Text>
           {coinSlug === undefined ? (
             <StockEditor detail={detail} now={now} />
@@ -142,8 +142,8 @@ function Editor({
           {error}
         </Text>
       ) : null}
-      <Text style={s.note}>Choose a photo you can use. It stays on this device until you share it.</Text>
-      <Text style={ui.label}>2 · Stat from the data</Text>
+      <Text style={s.note}>Use a photo you have rights to. It stays on this device until shared.</Text>
+      <Text style={ui.label}>2 · Pick a stat</Text>
       <View style={s.options}>
         {stats.map((item) => option(item.label, item === stat, () => setSelected(item.label)))}
         {option('No stat', plain, () => setSelected(NO_STAT))}
@@ -151,13 +151,13 @@ function Editor({
       {loadingMore ? (
         <View accessibilityLiveRegion="polite" style={[ui.row, { gap: 10 }]}>
           <ActivityIndicator color={colors.lime} />
-          <Text style={s.note}>Loading more figures. You can carry on without them.</Text>
+          <Text style={s.note}>Loading more figures — you can start without them.</Text>
         </View>
       ) : failed ? (
-        <Text style={s.note}>Couldn’t load more figures. Reopen to retry, or make an image without a stat.</Text>
+        <Text style={s.note}>Couldn’t load more figures. Reopen to retry, or make one without a stat.</Text>
       ) : !stats.length ? (
         <Text style={s.note}>
-          No fresh figures available for this asset. You can still make an image without a stat.
+          No fresh figures for this asset. You can still make one without a stat.
         </Text>
       ) : null}
       <Text style={ui.label}>3 · Your caption</Text>

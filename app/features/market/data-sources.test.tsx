@@ -61,7 +61,7 @@ describe('attribution follows the sources the snapshot reports', () => {
     )
     await openAbout()
     expect(screen.getAllByLabelText('DEX Screener').length).toBeGreaterThan(1) // footer and sheet
-    expect(screen.getByText(/Market and on-chain pool data is provided by DEX Screener\./)).toBeTruthy()
+    expect(screen.getByText(/Market and pool data: DEX Screener\./)).toBeTruthy()
     expect(screen.queryByLabelText('CoinGecko')).toBeNull()
     expect(screen.queryByLabelText('GeckoTerminal')).toBeNull()
     expect(screen.queryByText(/Powered by CoinGecko|CoinGecko API/)).toBeNull()
@@ -80,7 +80,7 @@ describe('attribution follows the sources the snapshot reports', () => {
     expect(screen.getByText(/Data provided by/)).toBeTruthy()
     for (const name of ['CoinGecko', 'GeckoTerminal', 'DEX Screener'])
       expect(screen.getAllByLabelText(name).length).toBeGreaterThan(0)
-    expect(screen.getByText(/gaps filled and extra pairs added from DEX Screener/)).toBeTruthy()
+    expect(screen.getByText(/gaps filled from DEX Screener/)).toBeTruthy()
   })
 })
 

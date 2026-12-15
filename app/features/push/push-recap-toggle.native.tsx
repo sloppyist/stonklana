@@ -8,8 +8,7 @@ const CHANNEL_ID = 'stonk-recaps'
 
 type Notice = { kind: 'error' | 'denied' | 'info'; text: string } | null
 
-const DENIED_TEXT =
-  'Android did not allow notifications. Turn them on in Android Settings, then come back and switch recaps on.'
+const DENIED_TEXT = 'Notifications are off in Android. Turn them on in Settings, then switch recaps on.'
 
 const UNAVAILABLE_TEXT = 'Recaps are not available right now.'
 
@@ -42,7 +41,7 @@ function openNotificationSettings() {
 
 function errorText(error: unknown): string {
   if (error instanceof Error && error.message) return error.message
-  return 'Could not update stonk recaps. Try again.'
+  return 'Couldn’t update recaps. Try again.'
 }
 
 export function PushRecapToggle({
@@ -107,7 +106,7 @@ export function PushRecapToggle({
       })
       const pushToken = (await Notifications.getExpoPushTokenAsync({ projectId: id })).data
       await register(baseUrl, pushToken)
-      setNotice({ kind: 'info', text: 'Recaps are on. They are occasional and informational, never advice.' })
+      setNotice({ kind: 'info', text: 'Recaps on — occasional, informational, never advice.' })
     } catch (error) {
       setNotice({ kind: 'error', text: errorText(error) })
     } finally {
@@ -121,7 +120,7 @@ export function PushRecapToggle({
     try {
       const baseUrl = configuredBaseUrl
       await unregister(baseUrl, token)
-      setNotice({ kind: 'info', text: 'Recaps are off. This device token has been unregistered.' })
+      setNotice({ kind: 'info', text: 'Recaps off. Device token unregistered.' })
     } catch (error) {
       setNotice({ kind: 'error', text: `Could not unregister this device yet. ${errorText(error)}` })
     } finally {
@@ -135,9 +134,9 @@ export function PushRecapToggle({
         <View style={{ flex: 1, gap: 7 }}>
           <Text style={s.title}>Get stonk recaps</Text>
           <Text style={[ui.body, { fontSize: 13, lineHeight: 19 }]}>
-            Weekly highlights from your stars, or the overall board leader if you have none. Turning this on shares your
-            device token and starred asset IDs with Stonklana. Information only.
-            {legacy && ' You currently get overall recaps. Switch off and back on to include your stars.'}
+            Weekly highlights from your stars — or the board leader if you have none. Turning this on shares your device
+            token and starred IDs with Stonklana. Information only.
+            {legacy && ' You’re on overall recaps. Toggle off/on to include your stars.'}
           </Text>
         </View>
         <Switch

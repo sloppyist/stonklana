@@ -54,7 +54,7 @@ describe('StonkDetailScreen over the snapshot contract', () => {
       </SnapshotTransportProvider>,
     )
     await screen.findAllByText(payload.stock.name)
-    const controls = () => screen.queryAllByLabelText(/^Generate an image for /)
+    const controls = () => screen.queryAllByLabelText(/^Make a meme for /)
     expect(controls()).toHaveLength(0)
     async function refetch(value: unknown) {
       enabled = value
@@ -67,7 +67,7 @@ describe('StonkDetailScreen over the snapshot contract', () => {
     await refetch(true)
     await waitFor(() => expect(controls()).toHaveLength(payload.coins.length + 1))
     const coin = payload.coins[0]
-    await fireEvent.press(screen.getByRole('button', { name: `Generate an image for ${coin.coin.name}` }))
+    await fireEvent.press(screen.getByRole('button', { name: `Make a meme for ${coin.coin.name}` }))
     expect(screen.getByRole('button', { name: 'Stonklana', selected: true })).toBeTruthy()
     expect(screen.queryByLabelText('Save image')).toBeNull()
     await fireEvent.press(await screen.findByRole('button', { name: 'Market cap' }))
@@ -109,7 +109,7 @@ describe('StonkDetailScreen over the snapshot contract', () => {
     payload.totalPaired = 137
     await renderScreen('spacex', payload)
     await waitFor(() => expect(screen.getByText('Showing 50 of 137 pairs · main liquidity only')).toBeTruthy())
-    expect(screen.getByText(/87 more paired coins are not shown/)).toBeTruthy()
+    expect(screen.getByText(/87 more paired coins not shown/)).toBeTruthy()
   })
 
   it('shows the not-found state for an unknown slug', async () => {

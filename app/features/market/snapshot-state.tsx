@@ -297,10 +297,10 @@ export function RefreshFailedStrip({
         <Text style={s.stripTitle}>Couldn’t refresh {what}.</Text>
         <Text style={s.stripBody}>
           {since
-            ? `Showing the last good data, last updated at ${since}.`
+            ? `Last good data, updated ${since}.`
             : fallback
-              ? `Showing the data as of ${fallback}; no refresh has succeeded yet.`
-              : 'Showing the last good data; no refresh has succeeded yet.'}
+              ? `Data as of ${fallback}; no refresh yet.`
+              : 'Last good data; no refresh yet.'}
         </Text>
       </View>
       <View style={[ui.row, { gap: 8 }]}>
@@ -328,9 +328,7 @@ export function ErrorState({ what, onRetry, retrying }: { what: string; onRetry:
       <Text accessibilityRole="header" style={[ui.title, { textAlign: 'center' }]}>
         Couldn’t load {what}.
       </Text>
-      <Text style={[ui.body, { textAlign: 'center', maxWidth: 380 }]}>
-        We couldn’t reach the data service. Check your connection and try again.
-      </Text>
+      <Text style={[ui.body, { textAlign: 'center', maxWidth: 380 }]}>Check your connection and try again.</Text>
       <Action onPress={onRetry}>{retrying ? 'Retrying…' : 'Try again'}</Action>
     </View>
   )

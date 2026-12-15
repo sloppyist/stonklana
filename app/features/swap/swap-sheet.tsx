@@ -32,7 +32,7 @@ export function SwapSheet({ target, onClose, config = swapConfig, api: apiOverri
   if (target.wrapper && !matchesWrapper(target))
     return (
       <Sheet title={title} kicker="VERIFY TOKEN" onClose={onClose}>
-        <Text style={ui.body}>This token does not match the verified stock mint. Trading is unavailable.</Text>
+        <Text style={ui.body}>Token doesn’t match the verified stock mint. Trading unavailable.</Text>
       </Sheet>
     )
   if (!api) {
@@ -93,9 +93,7 @@ function SwapBody({
           >
             Connect wallet
           </Action>
-          {connectError === 'failed' && (
-            <Text style={s.error}>Couldn't connect to your wallet. Open your wallet app and try again.</Text>
-          )}
+          {connectError === 'failed' && <Text style={s.error}>Couldn't connect. Open your wallet app and retry.</Text>}
           {connectError === 'no-wallet' && (
             <View style={s.notice} accessibilityRole="alert">
               <Text style={s.noticeTitle}>No Solana wallet found in this browser</Text>
@@ -109,7 +107,7 @@ function SwapBody({
               </View>
             </View>
           )}
-          <Text style={s.small}>You can see live quotes without connecting. Connecting does not sign anything.</Text>
+          <Text style={s.small}>Quotes work without connecting. Connecting signs nothing.</Text>
         </>
       )}
       {!done && wallet.account && (
@@ -167,9 +165,7 @@ function SwapBody({
       </ExternalLink>
       {swap.pending && !swap.busy && (
         <View style={s.notice}>
-          <Text style={s.noticeText}>
-            Previous transaction awaiting verification. Check your wallet before trading again.
-          </Text>
+          <Text style={s.noticeText}>A previous swap is still unverified. Check your wallet before trading again.</Text>
           <Link signature={swap.pending} />
           <Action
             onPress={() => {
@@ -293,8 +289,8 @@ function SwapBody({
             </>
           )}
           <Text style={s.small} testID="network-costs">
-            Your wallet also charges a small Solana network fee and, if you don’t hold {outSymbol} yet, a one-time
-            deposit to open its token account. It shows the exact total before you sign.
+            Your wallet charges a small Solana network fee — plus a one-time token-account deposit if you don’t hold{' '}
+            {outSymbol} yet. Exact total shown before signing.
           </Text>
         </View>
       )}
@@ -314,7 +310,7 @@ function SwapBody({
               onPress={swap.acknowledge}
               style={s.ack}
             >
-              <Text style={s.noticeText}>{swap.acknowledged ? '☑' : '☐'} I understand and want to continue anyway</Text>
+              <Text style={s.noticeText}>{swap.acknowledged ? '☑' : '☐'} I understand — continue anyway</Text>
             </Pressable>
           )}
         </View>
@@ -352,8 +348,8 @@ function SwapBody({
       )}
 
       <Text style={s.fine}>
-        Your wallet signs every swap; Stonklana never holds your funds or keys. Powered by Jupiter. This is not
-        investment advice: memecoins and tokenized assets can lose all of their value.
+        Your wallet signs; Stonklana never holds funds or keys. Powered by Jupiter. Not investment advice — memecoins
+        and tokenized assets can lose all value.
       </Text>
     </Sheet>
   )

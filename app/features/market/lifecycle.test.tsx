@@ -58,7 +58,7 @@ const suites: Suite[] = [
     empty: { stocks: [] },
     rowText: /^View .* paired memecoins$/,
     emptyTitle: 'The board is empty',
-    furniture: ['The stonks board', 'Meet meme street.', 'Find a stock or ticker'],
+    furniture: ['The stonks board', 'meet stonks.', 'Find a stock or ticker'],
   },
   {
     name: 'StocksScreen',
@@ -79,7 +79,7 @@ const suites: Suite[] = [
     empty: { ...detail, totalPaired: 0, coins: [], activity7d: null, memeMarketCap: null },
     // Fixture memecoins carry no verified CoinGecko URL, so their rows are not links; match a coin name instead.
     rowText: detail.coins[0].coin.name,
-    emptyTitle: 'No paired memecoins indexed yet',
+    emptyTitle: 'No paired memecoins yet',
     furniture: [],
   },
 ]
@@ -152,7 +152,7 @@ describe.each(suites)('$name data lifecycle', ({ element, full, empty, rowText, 
     })
     const strip = await screen.findByTestId('refresh-failed-strip')
     expect(within(strip).getByText(/Couldn’t refresh/)).toBeTruthy()
-    expect(within(strip).getByText(/last updated at \d\d:\d\d/)).toBeTruthy()
+    expect(within(strip).getByText(/updated \d\d:\d\d/)).toBeTruthy()
     // Rows retained, original observation time unchanged, and no full-screen error.
     expect(hasRows(rowText)).toBe(true)
     expect(screen.getAllByText(asOf).length).toBeGreaterThan(0)

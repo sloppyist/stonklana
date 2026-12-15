@@ -105,15 +105,15 @@ export function StonksScreen({ watchlistFirst = false }: { watchlistFirst?: bool
           {!compact && (
             <View style={[ui.row, { gap: 10 }]}>
               <View style={s.eyebrowLine} />
-              <Text style={ui.label}>WHERE STOCKS MEET CULTURE</Text>
+              <Text style={ui.label}>WHERE THE TRENCHES MEET STONKS</Text>
             </View>
           )}
           <Text accessibilityRole="header" style={[s.headline, compact && { fontSize: 28, lineHeight: 32 }]}>
-            Wall Street.{'\n'}
-            <Text style={{ color: colors.lime }}>Meet meme street.</Text>
+            Where the trenches{'\n'}
+            <Text style={{ color: colors.lime }}>meet stonks.</Text>
           </Text>
           <Text style={[ui.body, { maxWidth: 380, fontSize: compact ? 14 : 15 }]}>
-            Follow the stocks pulling memecoins into their orbit. See the action. Find the pairings.
+            Your watchlist. Your memes. Your weekly recap. Follow tokenized stocks and their paired memecoins on Solana.
           </Text>
           {!compact && (
             <View style={[ui.row, { gap: 8, marginTop: 5 }]}>
@@ -175,8 +175,8 @@ export function StonksScreen({ watchlistFirst = false }: { watchlistFirst?: bool
         )}
       </View>
       <Text style={[ui.body, { fontSize: 13, marginBottom: 14 }]}>
-        Real stocks ranked by how much memecoin trading is paired with them on Solana. Open one to see its coins. For
-        tokens that track a stock&apos;s price, see the Tokenized stocks tab.
+        Ranked by paired-memecoin trading on Solana. Open one for its memecoins — for price-tracking tokens, see
+        Tokenized stocks.
       </Text>
       {compact && (
         <View style={{ marginBottom: 12 }}>
@@ -189,10 +189,7 @@ export function StonksScreen({ watchlistFirst = false }: { watchlistFirst?: bool
       </View>
       <View style={s.board}>
         {snapshot && stocks.length === 0 ? (
-          <EmptyState
-            title="The board is empty"
-            body="No stock has paired memecoins in the current snapshot. This is not an error — check back soon."
-          />
+          <EmptyState title="The board is empty" body="No stock has paired memecoins right now. Check back soon." />
         ) : (
           <>
             <View style={[s.tableHeader, compact && { paddingHorizontal: 12 }]}>
@@ -235,8 +232,8 @@ export function StonksScreen({ watchlistFirst = false }: { watchlistFirst?: bool
       <View style={[ui.row, { alignItems: 'flex-start', gap: 9, marginTop: 18 }]}>
         <Icon name="info" size={15} />
         <Text style={{ flex: 1, color: colors.dim, fontSize: 11, lineHeight: 18 }}>
-          Meme action is based on coins whose main liquidity pairs with a tokenized stock. Pairing is not backing or
-          company endorsement. All figures are drawn from the current snapshot.
+          Based on coins whose main liquidity pairs with a tokenized stock — not backing or endorsement. Figures are
+          from the current snapshot.
           {partial ? ' Totals cover only the coins with data in this snapshot.' : ''}
         </Text>
       </View>
@@ -324,7 +321,7 @@ function LeaderEmpty({ compact, phase }: { compact: boolean; phase: 'loading' | 
         <Text style={s.leaderLabel}>MOST MEME ACTION</Text>
       </View>
       <Text style={[s.leaderName, { marginTop: 20 }]}>No stocks yet</Text>
-      <Text style={s.leaderSymbol}>No stock has paired memecoins in this snapshot.</Text>
+      <Text style={s.leaderSymbol}>No paired memecoins right now.</Text>
     </View>
   )
 }

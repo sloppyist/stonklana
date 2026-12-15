@@ -194,11 +194,11 @@ function StonkDetail({
           {imageGenerator && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Generate an image for ${stock.name}`}
+              accessibilityLabel={`Make a meme for ${stock.name}`}
               style={s.generate}
               onPress={() => setTarget({})}
             >
-              <Text style={s.generateLabel}>✦ Generate an image</Text>
+              <Text style={s.generateLabel}>✦ Make a meme</Text>
             </Pressable>
           )}
           <BuyButton
@@ -275,10 +275,10 @@ function StonkDetail({
             </View>
           </View>
           <Text style={{ color: '#B1C39E', fontSize: 12, lineHeight: 20 }}>
-            The other side of each memecoin’s main liquidity pool is a tokenized representation of {stock.name}.
+            Each memecoin’s main pool pairs it with a token of {stock.name}.
           </Text>
           <Text style={{ color: '#A5B397', fontSize: 11, lineHeight: 17, marginTop: 9 }}>
-            A pairing is not stock ownership, backing, or company endorsement.
+            A pairing is not ownership, backing, or endorsement.
           </Text>
         </View>
       </View>
@@ -335,18 +335,14 @@ function StonkDetail({
           </View>
         ))}
         {detail.coins.length === 0 ? (
-          <EmptyState
-            title="No paired memecoins indexed yet"
-            body="No memecoin currently pairs its main liquidity with this stock’s token. This is not an error."
-          />
+          <EmptyState title="No paired memecoins yet" body="None pair with this stock’s token right now." />
         ) : (
           !visible.length && <EmptyResults onReset={() => setQuery('')} />
         )}
         {hidden > 0 && (
           <View style={s.capNote}>
             <Text style={{ color: colors.muted, fontSize: 11 }}>
-              Showing the top {capped.length} by market cap. {hidden} more paired{' '}
-              {hidden === 1 ? 'coin is' : 'coins are'} not shown.
+              Top {capped.length} by market cap — {hidden} more paired {hidden === 1 ? 'coin' : 'coins'} not shown.
             </Text>
           </View>
         )}
@@ -354,8 +350,8 @@ function StonkDetail({
       <View style={[ui.row, { gap: 8, marginTop: 18, alignItems: 'flex-start' }]}>
         <Icon name="info" size={14} />
         <Text style={{ color: colors.dim, fontSize: 11, lineHeight: 18, flex: 1 }}>
-          Pairings come from main liquidity pools and are not verified listings. Tap a memecoin to open its CoinGecko
-          page ↗; “DEX Screener” opens its pool.
+          Pairings are from main pools, not verified listings. Tap a memecoin for CoinGecko ↗; “DEX Screener” opens its
+          pool.
           {partial ? ' Totals cover only the coins with data in this snapshot.' : ''}
         </Text>
       </View>
@@ -386,11 +382,11 @@ function MemeRow({
       {onGenerate && (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Generate an image for ${coin.coin.name}`}
+          accessibilityLabel={`Make a meme for ${coin.coin.name}`}
           onPress={onGenerate}
           style={s.generate}
         >
-          <Text style={s.generateLabel}>✦ Image</Text>
+          <Text style={s.generateLabel}>✦ Meme</Text>
         </Pressable>
       )}
       {mint && (

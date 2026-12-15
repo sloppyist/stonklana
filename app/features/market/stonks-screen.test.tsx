@@ -111,10 +111,10 @@ it('stars a board row independently from its link and removes it from the recap'
   payload.stocks[0].activity7d = [1, 2, 3, 4, 5, 6, 7]
   await renderScreen(payload)
   await fireEvent.press(await screen.findByLabelText('Add ACME to watchlist'))
-  expect(await screen.findByText('YOUR WEEKLY WATCHLIST')).toBeTruthy()
+  expect(await screen.findByText('YOUR WEEKLY RECAP')).toBeTruthy()
   expect(screen.getByText(/paired volume 7d/)).toBeTruthy()
   const buttons = screen.getAllByLabelText('Remove ACME from watchlist')
   expect(buttons).toHaveLength(2)
   await fireEvent.press(buttons[0])
-  await waitFor(() => expect(screen.queryByText('YOUR WEEKLY WATCHLIST')).toBeNull())
+  await waitFor(() => expect(screen.queryByText('YOUR WEEKLY RECAP')).toBeNull())
 })

@@ -70,8 +70,7 @@ describe('SwapSheet without a wallet', () => {
     await open(makeApi())
     fireEvent.press(screen.getByText('Connect wallet'))
     await waitFor(
-      () =>
-        expect(screen.getByText("Couldn't connect to your wallet. Open your wallet app and try again.")).toBeTruthy(),
+      () => expect(screen.getByText("Couldn't connect. Open your wallet app and retry.")).toBeTruthy(),
       TIMEOUT,
     )
     expect(screen.queryByText(/ConnectionFailedException/)).toBeNull()
@@ -96,7 +95,7 @@ describe('SwapSheet without a wallet', () => {
     await view.rerender(
       <SwapSheet target={{ ...target, wrapper: { stockSlug: 'spacex' } }} onClose={() => {}} config={cfg} api={api} />,
     )
-    expect(screen.getByText(/does not match the verified/)).toBeTruthy()
+    expect(screen.getByText(/doesn’t match the verified/)).toBeTruthy()
     expect(screen.queryByLabelText('Amount')).toBeNull()
   })
   it('shows a live quote with route, impact and no app fee, and never asks the wallet to do anything', async () => {
@@ -137,9 +136,7 @@ describe('SwapSheet without a wallet', () => {
     expect(screen.queryByText('Stonklana fee')).toBeNull()
     expect(screen.getByTestId('no-markup')).toHaveTextContent('No markup: you get at least Jupiter’s own quote.')
     // The wallet's total can exceed "You pay": say why before the user meets the difference there.
-    expect(screen.getByTestId('network-costs')).toHaveTextContent(
-      /network fee.*one-time\s+deposit to open its token account/,
-    )
+    expect(screen.getByTestId('network-costs')).toHaveTextContent(/network fee.*one-time token-account deposit/)
   })
 
   it('is honest when swaps are not configured in the build', async () => {

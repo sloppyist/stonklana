@@ -66,11 +66,11 @@ function RecapRow({ item, stocks }: { item: Star; stocks: StonksPayload['stocks'
 export function WatchlistRecap({ stocks }: { stocks: StonksPayload['stocks'] }) {
   const stars = useWatchlist()
   if (!stars?.length)
-    return <Text style={[ui.body, { marginTop: 18 }]}>Star stocks or paired memes to see your weekly recap here.</Text>
+    return <Text style={[ui.body, { marginTop: 18 }]}>Star your favorites to build your weekly recap.</Text>
   return (
     <View style={{ marginTop: 20, backgroundColor: colors.panel, borderRadius: 14, padding: 14 }}>
       <Text accessibilityRole="header" style={[ui.label, { color: colors.lime, marginBottom: 12 }]}>
-        YOUR WEEKLY WATCHLIST
+        YOUR WEEKLY RECAP
       </Text>
       {stars.map((item) => (
         <RecapRow key={item.id} item={item} stocks={stocks} />

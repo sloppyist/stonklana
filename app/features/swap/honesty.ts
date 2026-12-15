@@ -27,13 +27,13 @@ export function assessSwap(input: {
   }
   const { impactPct, tradeUsd, liquidityUsd } = input
   if (impactPct === null || !Number.isFinite(impactPct)) {
-    raise('warn', 'Price impact is unavailable for this quote.')
+    raise('warn', 'No price impact for this quote.')
   } else {
     const impact = Math.abs(impactPct)
     if (impact >= IMPACT_BLOCK_PCT) {
-      raise('block', `Price impact is ${impact.toFixed(2)}%. Swaps this lossy are blocked; try a smaller amount.`)
+      raise('block', `Price impact ${impact.toFixed(2)}% — too lossy to allow. Try a smaller amount.`)
     } else if (impact > IMPACT_WARN_PCT) {
-      raise('warn', `Price impact is ${impact.toFixed(2)}%: you would receive noticeably less than the market price.`)
+      raise('warn', `Price impact ${impact.toFixed(2)}%: you'll receive noticeably less than market price.`)
     }
   }
   if (liquidityUsd !== null && Number.isFinite(liquidityUsd)) {
@@ -49,7 +49,7 @@ export function assessSwap(input: {
       }
     }
     if (liquidityUsd < THIN_LIQUIDITY_USD) {
-      raise('warn', 'Liquidity is thin: prices can move sharply and you may not be able to sell later.')
+      raise('warn', 'Thin liquidity: prices can swing, and you may not be able to sell.')
     }
   }
   return { level, reasons }
