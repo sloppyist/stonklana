@@ -1,33 +1,32 @@
 # Stonklana
 
-**Wall Street. Meet meme street.** Stonklana shows which stocks pull memecoins
-into their orbit on Solana: a live board of stocks ranked by paired-memecoin
-activity, one detail page per stock with its paired memes, and a directory of
-tokenized stocks trading on Solana — with optional in-app swaps via Jupiter.
+**Where the trenches meet stonks.** Your watchlist. Your memes. Your weekly recap.
+
+Stonklana follows tokenized stocks and their paired memecoins on Solana — turning
+live CoinGecko data into shareable memes, tracking your watchlist, and delivering
+weekly recap push notifications to your phone, with optional in-app swaps via Jupiter.
 
 - Landing page: https://stonklana.com
 - Web app: https://app.stonklana.com
+- Community: [@stonklana on X](https://x.com/stonklana) · [r/stonklana on Reddit](https://www.reddit.com/r/stonklana)
 - App deep-dive: [`app/README.md`](app/README.md) · Proxy deep-dive: [`proxy/README.md`](proxy/README.md) · Screenshots: [below](#screenshots)
 
 ## What it does
 
-- **Meme pairs board (`/`)** — stocks ranked by their paired memecoins' 24h
-  volume, with 7-day paired activity and coverage notes. Browsing needs no wallet.
-- **Stock detail (`/stonks/<slug>`)** — a stock's paired memes on their main
-  Solana pools (market cap, volume, liquidity), its tokenized wrapper, and
-  premium/discount vs the underlying where a licensed feed exists.
-- **Tokenized stocks (`/stocks`)** — every mapped wrapper (xStocks, Ondo,
-  PreStocks) with all-chain market cap and Solana volume.
-- **Swaps (optional)** — buy/sell a paired coin or wrapper with SOL/USDC via
-  Jupiter Swap V2. The app independently verifies the transaction (single
-  signer, v0, expected programs/accounts, no tips or stray instructions)
-  before asking the wallet to sign; the proxy holds the Jupiter key.
-- **Watchlists & opt-in push recaps** — star stocks for a weekly Android
-  push recap (Expo over FCM, off by default, at most daily). Personalized
-  recaps can require human approval before sending.
-- **Weekly recaps & image generator** — a coverage-checked weekly "damage
-  report" archive (reviewed static pages, social drafts) and a local meme-card
-  generator that exports a shareable PNG. Both are flag-gated in the proxy.
+- **Weekly recap push notifications (Android, opt-in)** — general weekly Solana
+  recaps or personalized recaps tailored to your starred watchlist, delivered via
+  Expo over FCM (off by default, at most daily). Personalized recaps can require
+  human approval before sending, and recaps are backed by a coverage-checked
+  weekly archive.
+- **Data-backed meme generator** — pick a live stat for a stock or paired
+  memecoin (powered by CoinGecko/GeckoTerminal), pair it with your own image and
+  caption, export a PNG locally, and share directly to X, Reddit, or the system
+  chooser.
+- **Watchlists, boards & optional swaps** — star stocks to build a personal
+  watchlist; browse the Meme pairs board (`/`), stock detail pages
+  (`/stonks/<slug>`), and Tokenized stocks directory (`/stocks`) with no wallet;
+  and optionally swap paired coins or wrappers against SOL/USDC via Jupiter Swap
+  V2 (client-verified v0 transactions, server-held API key).
 
 ## How CoinGecko API is used
 
@@ -85,46 +84,40 @@ Stonklana is built on Solana Mobile's Expo template
   wallet. For a swap the wallet is asked to *sign* a Jupiter v0 transaction
   the app has already verified; submission/confirmation is tracked by
   signature so a timeout is never mistaken for failure.
-- **Seeker-first builds:** release APKs are arm64-v8a only, signed with the
-  release key, and shrunk with R8. Device QA evidence (including Phantom
-  connect/sign flows) were tested on device. A Solana dApp Store
+- **Seeker-first native features & builds:** opt-in weekly push recaps (general
+  or watchlist-personalized) are Android-only; release APKs are arm64-v8a only,
+  signed with the release key, shrunk with R8, and support self-hosted signed
+  OTA updates (Expo Updates + AWS KMS). Device QA (including Phantom
+  connect/sign flows and OTA) ran on a Solana Seeker. A Solana dApp Store
   submission is prepared for but not yet filed.
 
 ## What was built from 1 Dec onwards
 
-Stonklana existed as research and an MVP before December. Everything below
-landed **8–15 Dec 2026** (32 commits on this branch; nothing was committed
-1–7 Dec) and took it from a local demo to a deployed preview:
+Before December, Stonklana was little more than a starter — redisplaying data
+already on CoinGecko and wiring up swaps that Jupiter already provides, with no
+real substance yet. Everything meaningful for the hackathon tracks — the **Media
+track** (weekly recaps, the data-backed meme generator, social sharing, and the
+community launch surface) and the **Seeker track** (phone-only weekly push
+notifications, signed Seeker builds, and OTA updates) — was built **8–15 Dec
+2026**:
 
-- **8 Dec** — CI fixed to install app deps for the proxy job; research spike
-  on licensed US stock-price feeds (preview ships with `UNDERLYING_FEED=none`).
-- **10–11 Dec — deployment & hardening:** VPS deployment (Caddy behind
-  Cloudflare, systemd, ufw) with per-plan CoinGecko budget profiles; proxy
-  hardened to relay only Jupiter swap transactions, referral fees locked to
-  our account, rate limits keyed on the last `X-Forwarded-For` entry;
-  Phantom signing fixed on device, stale-data flagging, network-cost
-  disclosure; website + web app on Cloudflare Pages, release signing and the
-  `assetlinks.json` app-ownership file; arm64 release APK for the Seeker;
-  landing page on stonklana.com with the web app moving to
-  app.stonklana.com; APK shrunk 56 MB → 35.5 MB; opt-in stonk recap pushes
-  (Expo over FCM, off by default, at most daily).
-- **12 Dec — community features:** coverage-checked weekly Solana recaps
-  with private drafts and a reviewed static archive; flag-gated board card
-  and local image generator with manual sharing; launch/legal copy;
-  persistent watchlists with weekly push recaps; swap intent/signature
-  verification and secured push registrations; share-cancellation handling.
-- **13 Dec — polish & safety:** quick-crypto dropped, R8 shrinking enabled;
-  generator/community flags on in production; Reddit direct share with
-  chooser fallback; X share straight to the composer; pre-launch UX audit
-  fixes; copy explaining "Meme pairs" vs "Tokenized stocks" and the
-  premium/discount column.
-- **14–15 Dec — launch surface & hardening:** landing page relaunched with
-  social links, the weekly meme and featured stories; app copy aligned with
-  it; optional **human-approval queue for personalized push recaps** (nothing
-  personalized sends without a person approving the exact text); self-hosted
-  signed OTA updates (Expo Updates + AWS KMS); and proxy security hardening
-  (per-window rate-limit eviction, a global swap-call cap, credentialed push
-  unsubscribe, and no CORS grants on push routes).
+- **10–11 Dec — Live deployment & Seeker push foundation:** Deployed the VPS
+  proxy (Caddy/Cloudflare, per-plan CoinGecko budgets, hardened Jupiter relay),
+  web app (`app.stonklana.com`), and landing page (`stonklana.com` +
+  `assetlinks.json`). Shipped the first signed arm64 Seeker APK (shrunk
+  56 MB → 35.5 MB, Phantom signing fixed on device) and added the phone-only
+  opt-in push recap pipeline (Expo over FCM).
+- **12–13 Dec — Media track & watchlists:** Built coverage-checked weekly Solana
+  recaps (private drafts + reviewed static archive), persistent watchlists tied
+  to personalized weekly push recaps, and the local meme-card generator using
+  live CoinGecko/GeckoTerminal stats with direct sharing to X and Reddit. Added
+  swap intent/signature verification, R8 shrinking, and pre-launch UX fixes.
+- **14–15 Dec — Launch surface, approval queue & OTA:** Relaunched the landing
+  page and aligned app copy around watchlists, memes, and weekly recaps; added
+  an optional human-approval queue for personalized push recaps; shipped
+  self-hosted signed OTA updates (Expo Updates + AWS KMS); and completed proxy
+  security hardening (rate-limit eviction, global swap cap, credentialed push
+  unsubscribe, push CORS removal).
 
 ## Setup
 
